@@ -3077,6 +3077,7 @@ export default function AreaAluno() {
           </div>
         </div>
       </div>
+      </div>
         <nav className="app-bottom-nav shrink-0" aria-label="Menu do aluno">
           {[
             { icon: Home, label: 'Início', tab: 'home' as const },
@@ -3086,8 +3087,6 @@ export default function AreaAluno() {
             { icon: User, label: 'Perfil', tab: 'perfil' as const },
           ].map((item) => <button key={item.tab} type="button" aria-current={activeTab === item.tab ? 'page' : undefined} onClick={() => { setActiveTab(item.tab); if (item.tab === 'home') setSecaoInicio(null); if (item.tab === 'perfil') setVoltarPerfilInicio(false); if (item.tab === 'treino') fetchTreinos(); }}><item.icon aria-hidden="true" />{item.label}</button>)}
         </nav>
-
-      </div>
       {printAula && (
         <PrintModal 
           aula={printAula} 
