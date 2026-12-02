@@ -36,5 +36,23 @@ export function useAppTheme() {
     }
   };
 
-  return { theme: choice || systemTheme, choice, setTheme };
+  const theme = choice || systemTheme;
+
+  // Pinta o fundo da página e a barra do navegador com a cor do app
+  // (evita faixas brancas em cima e embaixo no iPhone/Android)
+  useEffect(() => {
+    const cor = theme === 'dark' ? '#1a0f0a' : '#fff8f6';
+    const html = document.documentElement, body = document.body;
+    const antes = { html: html.style.background, body: body.style.background };
+    html.style.background = cor; body.style.background = cor;
+    const meta = document.querySelector('meta[name="theme-color"]');
+    const metaAntes = meta?.getAttribute('content') || '';
+    meta?.setAttribute('content', cor);
+    return () => {
+      html.style.background = antes.html; body.style.background = antes.body;
+      if (meta && metaAntes) meta.setAttribute('content', metaAntes);
+    };
+  }, [theme]);
+
+  return { theme, choice, setTheme };
 }

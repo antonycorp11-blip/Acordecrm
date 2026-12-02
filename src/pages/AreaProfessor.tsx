@@ -357,6 +357,22 @@ export default function AreaProfessor() {
   const [isPlayingRitmoPro, setIsPlayingRitmoPro] = useState(false);
   const [isPlayingVoiceRush, setIsPlayingVoiceRush] = useState(false);
   const [isPlayingCifrasMusicais, setIsPlayingCifrasMusicais] = useState(false);
+
+  // Accord Land: os personagens abrem cada jogo direto; ao sair do jogo, volta para a vila
+  const [voltarVila, setVoltarVila] = useState(false);
+  const abrirDaVila = (acao: string) => {
+    setShowAccordLand(false);
+    const jogos: Record<string, (v: boolean) => void> = {
+      metrobird: setIsPlayingMetronomeBird, ritmopro: setIsPlayingRitmoPro, chordrush: setIsPlayingChordRush,
+      triadeninja: setIsPlayingTriadeNinja, acordegenius: setIsPlayingAcordeGenius, cifras: setIsPlayingCifrasMusicais, voicerush: setIsPlayingVoiceRush,
+    };
+    if (jogos[acao]) { setActiveProfessorTab('jogos'); jogos[acao](true); setVoltarVila(true); }
+    else { setActiveProfessorTab('jogos'); }
+  };
+  const algumJogoAberto = isPlayingAcordeGenius || isPlayingChordRush || isPlayingTriadeNinja || isPlayingRitmoPro || isPlayingVoiceRush || isPlayingMetronomeBird || isPlayingCifrasMusicais;
+  useEffect(() => {
+    if (voltarVila && !algumJogoAberto) { setVoltarVila(false); setShowAccordLand(true); }
+  }, [voltarVila, algumJogoAberto]);
   const [geniusState, setGeniusState] = useState<'idle' | 'playback' | 'playing' | 'gameover'>('idle');
   const [geniusSequence, setGeniusSequence] = useState<number[]>([]);
   const [geniusUserSequence, setGeniusUserSequence] = useState<number[]>([]);
@@ -6077,7 +6093,7 @@ export default function AreaProfessor() {
 
       {/* Modal de Ferramentas */}
       {showAccordLand && (
-        <AccordLand nomeJogador={String(user?.nome || '').split(' ')[0]} onSair={() => setShowAccordLand(false)} onAbrir={() => { setShowAccordLand(false); setActiveProfessorTab('jogos'); }} />
+        <AccordLand nomeJogador={String(user?.nome || '').split(' ')[0]} onSair={() => setShowAccordLand(false)} onAbrir={abrirDaVila} />
       )}
       {showTools && (
         <div className="fixed inset-0 bg-black/75 flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">

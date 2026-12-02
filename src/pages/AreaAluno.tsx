@@ -150,6 +150,7 @@ export default function AreaAluno() {
   const [feed, setFeed] = useState<any[]>([]);
   const [showTools, setShowTools] = useState(false);
   const [showAccordLand, setShowAccordLand] = useState(false);
+  const [fotoQuebrada, setFotoQuebrada] = useState(false);
   const [toolsTab, setToolsTab] = useState<MusiclassTab>('metronome');
   const abrirFerramentas = (tab: MusiclassTab) => {
     setToolsTab(tab);
@@ -253,6 +254,22 @@ export default function AreaAluno() {
   const [isPlayingVoiceRush, setIsPlayingVoiceRush] = useState(false);
   const [isPlayingMetronomeBird, setIsPlayingMetronomeBird] = useState(false);
   const [isPlayingCifrasMusicais, setIsPlayingCifrasMusicais] = useState(false);
+
+  // Accord Land: os personagens abrem cada jogo direto; ao sair do jogo, volta para a vila
+  const [voltarVila, setVoltarVila] = useState(false);
+  const abrirDaVila = (acao: string) => {
+    setShowAccordLand(false);
+    const jogos: Record<string, (v: boolean) => void> = {
+      metrobird: setIsPlayingMetronomeBird, ritmopro: setIsPlayingRitmoPro, chordrush: setIsPlayingChordRush,
+      triadeninja: setIsPlayingTriadeNinja, acordegenius: setIsPlayingAcordeGenius, cifras: setIsPlayingCifrasMusicais, voicerush: setIsPlayingVoiceRush,
+    };
+    if (jogos[acao]) { setSecaoInicio(null); setActiveTab('jogos'); jogos[acao](true); setVoltarVila(true); }
+    else { setSecaoInicio(null); setActiveTab('aulas'); }
+  };
+  const algumJogoAberto = isPlayingAcordeGenius || isPlayingChordRush || isPlayingTriadeNinja || isPlayingRitmoPro || isPlayingVoiceRush || isPlayingMetronomeBird || isPlayingCifrasMusicais;
+  useEffect(() => {
+    if (voltarVila && !algumJogoAberto) { setVoltarVila(false); setShowAccordLand(true); }
+  }, [voltarVila, algumJogoAberto]);
   const [geniusState, setGeniusState] = useState<'idle' | 'playback' | 'playing' | 'gameover'>('idle');
   const [geniusSequence, setGeniusSequence] = useState<number[]>([]);
   const [geniusUserSequence, setGeniusUserSequence] = useState<number[]>([]);
@@ -1360,14 +1377,18 @@ export default function AreaAluno() {
         
 
         <header className="app-header flex items-center justify-between shrink-0">
-          <img className="app-logo" src="/logo-studio-acorde.png" alt="Studio Acorde" />
+          {activeTab !== 'home' || secaoInicio ? (
+            <button type="button" onClick={() => { setActiveTab('home'); setSecaoInicio(null); }} className="flex items-center gap-1 h-11 pl-2 pr-4 rounded-2xl bg-white/10 text-[#fff8f6] font-bold" aria-label="Voltar ao início">
+              <ChevronLeft size={22} /> Início
+            </button>
+          ) : <img className="app-logo" src="/logo-studio-acorde.png" alt="Studio Acorde" />}
           <button type="button" onClick={() => setActiveTab('perfil')} aria-label="Abrir perfil" className="w-11 h-11 border-2 border-black bg-[#ffcc22] text-black font-bold flex items-center justify-center">
-            {alunoData?.foto_url ? <img src={alunoData.foto_url} alt="Minha foto" className="w-full h-full object-cover" /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}
+            {alunoData?.foto_url && !fotoQuebrada ? <img src={alunoData.foto_url} alt="Minha foto" className="w-full h-full object-cover" onError={() => setFotoQuebrada(true)} /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}
           </button>
         </header>
 
         {/* SCROLL CONTENT */}
-        <div className="app-scroll flex-1 overflow-auto pb-24 scrollbar-hide">
+        <div className="app-scroll flex-1 overflow-auto scrollbar-hide" style={{ paddingBottom: 'max(24px, env(safe-area-inset-bottom))' }}>
 
 
           {/* ===== ABA: RANKING ===== */}
@@ -2170,7 +2191,7 @@ export default function AreaAluno() {
           {activeTab === 'home' && (
             <div className="app-content student-home">
               {secaoInicio ? <div className="home-section-head"><button onClick={() => setSecaoInicio(null)} aria-label="Voltar ao início"><ChevronLeft size={20} /> Início</button><h1>{{agenda:'Minha agenda', fichas:'Fichas e tarefas', progresso:'Meu progresso', conquistas:'Conquistas', atividade:'Atividades'}[secaoInicio]}</h1></div> : <>
-                <div className="home-greeting"><div className="home-avatar" aria-hidden="true">{alunoData?.foto_url ? <img src={alunoData.foto_url} alt="" /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}</div><div className="home-greeting-copy"><p>Bom te ver por aqui,</p><h1>{String(alunoData?.nome || user?.nome || 'aluno').split(' ')[0]}!</h1><span><Sparkles size={13} /> {Number(xp).toLocaleString('pt-BR')} XP <span aria-hidden="true">·</span> <Flame size={13} /> {Number(treinos?.[0]?.streak_count || 0)} dias</span></div></div>
+                <div className="home-greeting"><div className="home-avatar" aria-hidden="true">{alunoData?.foto_url && !fotoQuebrada ? <img src={alunoData.foto_url} alt="" onError={() => setFotoQuebrada(true)} /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}</div><div className="home-greeting-copy"><p>Bom te ver por aqui,</p><h1>{String(alunoData?.nome || user?.nome || 'aluno').split(' ')[0]}!</h1><span><Sparkles size={13} /> {Number(xp).toLocaleString('pt-BR')} XP <span aria-hidden="true">·</span> <Flame size={13} /> {Number(treinos?.[0]?.streak_count || 0)} dias</span></div></div>
                 {aulasHoje[0] && (() => { const prox = aulasHoje[0]; const dt = prox.data ? new Date(prox.data + 'T12:00:00') : null; return <div className="home-next-class"><div className="home-next-icon"><CalendarDays size={24} /></div><div><span>Próxima aula</span><h2>{prox.curso_nome || alunoData?.matriculas?.[0]?.cursos?.nome || 'Aula'}</h2><p>{dt ? format(dt, "EEEE, d 'de' MMMM", { locale: ptBR }) : ''} {String(prox.horario || '').slice(0, 5)}</p>{prox.professor_nome && <p>Com {String(prox.professor_nome).split(' ')[0]}</p>}{prox.status === 'confirmada' && <p className="home-confirmed">✓ Presença confirmada</p>}{prox.status !== 'confirmada' && <button className="home-confirm" onClick={() => handleConfirmarPresenca(prox.id)}>Confirmar presença</button>}</div><ChevronRight size={19} /></div>; })()}
                 <button type="button" onClick={() => setShowAccordLand(true)} className="w-full text-left rounded-3xl p-4 flex items-center gap-4 text-white shadow-lg" style={{ background: 'linear-gradient(135deg,#2e7d32,#6fbf4a 55%,#ffcc22)' }}>
                   <span className="text-5xl" aria-hidden="true">🏰</span>
@@ -2932,7 +2953,7 @@ export default function AreaAluno() {
             <AccordLand
               nomeJogador={String(alunoData?.nome || user?.nome || '').split(' ')[0]}
               onSair={() => setShowAccordLand(false)}
-              onAbrir={(destino) => { setShowAccordLand(false); setSecaoInicio(null); setActiveTab(destino === 'aulas' ? 'aulas' : 'jogos'); }}
+              onAbrir={abrirDaVila}
             />
           )}
           {showTools && (
@@ -3101,15 +3122,6 @@ export default function AreaAluno() {
         </div>
       </div>
       </div>
-        <nav className="app-bottom-nav shrink-0" aria-label="Menu do aluno">
-          {[
-            { icon: Home, label: 'Início', tab: 'home' as const },
-            { icon: BookOpen, label: 'Aulas', tab: 'aulas' as const },
-            { icon: Flame, label: 'Praticar', tab: 'treino' as const },
-            { icon: Gamepad2, label: 'Jogos', tab: 'jogos' as const },
-            { icon: User, label: 'Perfil', tab: 'perfil' as const },
-          ].map((item) => <button key={item.tab} type="button" aria-current={activeTab === item.tab ? 'page' : undefined} onClick={() => { setActiveTab(item.tab); if (item.tab === 'home') setSecaoInicio(null); if (item.tab === 'perfil') setVoltarPerfilInicio(false); if (item.tab === 'treino') fetchTreinos(); }}><item.icon aria-hidden="true" />{item.label}</button>)}
-        </nav>
       {printAula && (
         <PrintModal 
           aula={printAula} 
