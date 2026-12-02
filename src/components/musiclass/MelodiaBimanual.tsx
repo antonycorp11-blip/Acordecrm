@@ -73,9 +73,13 @@ export default function MelodiaBimanual({ mel, tamanho = 'normal' }: { mel: any;
                       ))}
                     </div>
                   ) : bimanual ? <span className={peq ? 'h-[18px]' : 'h-[20px]'} /> : null}
-                  <span className={`bg-[#1e40af] text-white rounded-lg font-black uppercase flex items-center justify-center shadow-[0_3px_0_#1e3a8a] ${chip}`}>
-                    {nomeNota(nota)}
-                  </span>
+                  {/^[A-G]/.test(String(nota || '')) ? (
+                    <span className={`bg-[#1e40af] text-white rounded-lg font-black uppercase flex items-center justify-center shadow-[0_3px_0_#1e3a8a] ${chip}`}>
+                      {nomeNota(nota)}
+                    </span>
+                  ) : (
+                    <span title="Pausa na mão direita" className={`border-2 border-dashed border-gray-300 text-gray-400 rounded-lg font-black flex items-center justify-center ${chip}`}>–</span>
+                  )}
                 </div>
               );
             })}

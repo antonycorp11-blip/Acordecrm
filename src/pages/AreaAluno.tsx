@@ -4,10 +4,11 @@ import FichaAula from '../components/musiclass/FichaAula';
 import { baixarFichaPdf, nomeArquivoFicha } from '../utils/fichaPdf';
 import { useState, useEffect, useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { Bell, Home, Trophy, BookOpen, Target, ChevronRight, ChevronLeft, Play, HelpCircle, LogOut, Camera, Upload, Sparkles, Volume2, User, FileText, Printer, Gamepad2, Flame, Video, StopCircle, Award, X, RefreshCw, Crown, CalendarDays, CreditCard, ScrollText, Activity, LockKeyhole, CheckCircle2, Clock3, Music2 } from 'lucide-react';
+import { Bell, Home, Trophy, BookOpen, Target, ChevronRight, ChevronLeft, Play, HelpCircle, LogOut, Camera, Upload, Sparkles, Volume2, User, FileText, Printer, Gamepad2, Flame, Video, StopCircle, Award, X, RefreshCw, Crown, CalendarDays, CreditCard, ScrollText, Activity, LockKeyhole, CheckCircle2, Clock3, Music2, Gauge, Mic, Timer, Castle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChordVisualizer } from '../components/musiclass/ChordVisualizers';
-import { MusiclassTools } from '../components/musiclass/MusiclassTools';
+import { MusiclassTools, type MusiclassTab } from '../components/musiclass/MusiclassTools';
+import AccordLand from '../components/acordeland/AccordLand';
 import { ChordRush } from '../components/jogos/ChordRush';
 import { TriadeNinja } from '../components/jogos/TriadeNinja';
 import { DailyMissions } from '../components/alunos/DailyMissions';
@@ -148,6 +149,12 @@ export default function AreaAluno() {
   const [selectedTemporada, setSelectedTemporada] = useState<number>(3);
   const [feed, setFeed] = useState<any[]>([]);
   const [showTools, setShowTools] = useState(false);
+  const [showAccordLand, setShowAccordLand] = useState(false);
+  const [toolsTab, setToolsTab] = useState<MusiclassTab>('metronome');
+  const abrirFerramentas = (tab: MusiclassTab) => {
+    setToolsTab(tab);
+    setShowTools(true);
+  };
   const [selectedFicha, setSelectedFicha] = useState<any | null>(null);
 
   // Estados EAD Trilha Candy Crush
@@ -2114,7 +2121,7 @@ export default function AreaAluno() {
                 )}
               </div>
               <div className="section-row"><h4>Ferramentas</h4></div>
-              <button className="compact-row w-full text-left" onClick={() => setShowTools(true)}><span className="icon-box">♩</span><span className="flex-1"><strong>Metrônomo e afinador</strong><small>Abra as ferramentas para praticar</small></span><b>→</b></button>
+              <button className="compact-row w-full text-left" onClick={() => abrirFerramentas('metronome')}><span className="icon-box">♩</span><span className="flex-1"><strong>Metrônomo e afinador</strong><small>Abra as ferramentas para praticar</small></span><b>→</b></button>
             </div>
           )}
 
@@ -2165,12 +2172,21 @@ export default function AreaAluno() {
               {secaoInicio ? <div className="home-section-head"><button onClick={() => setSecaoInicio(null)} aria-label="Voltar ao início"><ChevronLeft size={20} /> Início</button><h1>{{agenda:'Minha agenda', fichas:'Fichas e tarefas', progresso:'Meu progresso', conquistas:'Conquistas', atividade:'Atividades'}[secaoInicio]}</h1></div> : <>
                 <div className="home-greeting"><div className="home-avatar" aria-hidden="true">{alunoData?.foto_url ? <img src={alunoData.foto_url} alt="" /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}</div><div className="home-greeting-copy"><p>Bom te ver por aqui,</p><h1>{String(alunoData?.nome || user?.nome || 'aluno').split(' ')[0]}!</h1><span><Sparkles size={13} /> {Number(xp).toLocaleString('pt-BR')} XP <span aria-hidden="true">·</span> <Flame size={13} /> {Number(treinos?.[0]?.streak_count || 0)} dias</span></div></div>
                 {aulasHoje[0] && (() => { const prox = aulasHoje[0]; const dt = prox.data ? new Date(prox.data + 'T12:00:00') : null; return <div className="home-next-class"><div className="home-next-icon"><CalendarDays size={24} /></div><div><span>Próxima aula</span><h2>{prox.curso_nome || alunoData?.matriculas?.[0]?.cursos?.nome || 'Aula'}</h2><p>{dt ? format(dt, "EEEE, d 'de' MMMM", { locale: ptBR }) : ''} {String(prox.horario || '').slice(0, 5)}</p>{prox.professor_nome && <p>Com {String(prox.professor_nome).split(' ')[0]}</p>}{prox.status === 'confirmada' && <p className="home-confirmed">✓ Presença confirmada</p>}{prox.status !== 'confirmada' && <button className="home-confirm" onClick={() => handleConfirmarPresenca(prox.id)}>Confirmar presença</button>}</div><ChevronRight size={19} /></div>; })()}
+                <button type="button" onClick={() => setShowAccordLand(true)} className="w-full text-left rounded-3xl p-4 flex items-center gap-4 text-white shadow-lg" style={{ background: 'linear-gradient(135deg,#2e7d32,#6fbf4a 55%,#ffcc22)' }}>
+                  <span className="text-5xl" aria-hidden="true">🏰</span>
+                  <span className="flex-1 min-w-0"><span className="block text-xs font-bold uppercase tracking-wider opacity-90">Novo · jogo da escola</span><span className="block text-2xl font-black leading-tight">Accord Land</span><span className="block text-sm opacity-95">Crie seu personagem, explore a vila e suba de nível!</span></span>
+                  <span className="shrink-0 h-11 px-4 rounded-2xl bg-[#ff6b00] font-black flex items-center">Jogar ▶</span>
+                </button>
                 <section className="home-apps"><div className="home-apps-heading"><h2>Seus apps</h2><p>Tudo para sua jornada musical</p></div><div className="home-app-grid">
                   {[
                     {label:'Vídeo-aulas', icon:BookOpen, tone:'orange', action:() => setActiveTab('aulas')},
                     {label:'Treinos', icon:Target, tone:'gold', action:() => {setActiveTab('treino'); fetchTreinos();}},
                     {label:'Fichas e tarefas', icon:FileText, tone:'peach', action:() => setSecaoInicio('fichas')},
+                    {label:'Accord Land', icon:Castle, tone:'green', action:() => setShowAccordLand(true)},
                     {label:'Jogos', icon:Gamepad2, tone:'purple', action:() => setActiveTab('jogos')},
+                    {label:'Metrônomo', icon:Gauge, tone:'orange', action:() => abrirFerramentas('metronome')},
+                    {label:'Afinador', icon:Mic, tone:'green', action:() => abrirFerramentas('tuner')},
+                    {label:'Cronômetro', icon:Timer, tone:'blue', action:() => abrirFerramentas('stopwatch')},
                     {label:'Ranking', icon:Trophy, tone:'gold', action:() => {setActiveTab('ranking'); fetchRanking();}},
                     {label:'Conquistas', icon:Award, tone:'green', action:() => setSecaoInicio('conquistas')},
                     {label:'Contrato', icon:ScrollText, tone:'brown', action:() => {setVoltarPerfilInicio(true); setActiveTab('perfil'); setTimeout(() => document.getElementById('aluno-contrato')?.scrollIntoView({behavior:'smooth'}), 50);}},
@@ -2912,10 +2928,17 @@ export default function AreaAluno() {
           )}
 
           {/* Modal de Ferramentas */}
+          {showAccordLand && (
+            <AccordLand
+              nomeJogador={String(alunoData?.nome || user?.nome || '').split(' ')[0]}
+              onSair={() => setShowAccordLand(false)}
+              onAbrir={(destino) => { setShowAccordLand(false); setSecaoInicio(null); setActiveTab(destino === 'aulas' ? 'aulas' : 'jogos'); }}
+            />
+          )}
           {showTools && (
-            <div className="fixed md:absolute inset-0 bg-black/90 flex items-center justify-center p-4 z-[100] animate-in fade-in duration-200">
-              <div className="w-full max-w-[500px] md:max-w-[560px]">
-                <MusiclassTools onClose={() => setShowTools(false)} />
+            <div className="fixed md:absolute inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-2.5 sm:p-4 z-[100] animate-in fade-in duration-200">
+              <div className="w-full max-w-[460px]">
+                <MusiclassTools initialTab={toolsTab} onClose={() => setShowTools(false)} />
               </div>
             </div>
           )}

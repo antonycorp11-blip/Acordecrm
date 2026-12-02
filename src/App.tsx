@@ -30,6 +30,7 @@ import Relatorios from './pages/Relatorios';
 import Privacidade from './pages/Privacidade';
 import CadastroLead from './pages/CadastroLead';
 import EntrarTeste from './pages/EntrarTeste';
+import AccordLand from './components/acordeland/AccordLand';
 import Remarketing from './pages/Remarketing';
 import { AssistenteIA } from './components/AssistenteIA';
 
@@ -253,6 +254,7 @@ export default function App() {
           <Route path="/termos" element={<Privacidade tipo="termos" />} />
           <Route path="/cadastro" element={<CadastroLead />} />
           <Route path="/entrar-teste/:chave" element={<EntrarTeste />} />
+          {import.meta.env.DEV && <Route path="/accord-dev" element={<AccordLand onSair={() => history.back()} />} />}
 
           {/* Rotas Privadas */}
           <Route path="/*" element={
