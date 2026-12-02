@@ -1,4 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
+import MelodiaBimanual from '../components/musiclass/MelodiaBimanual';
+import FichaAula from '../components/musiclass/FichaAula';
+import { baixarFichaPdf, nomeArquivoFicha, gerarArquivoFicha, enviarArquivoWhatsApp } from '../utils/fichaPdf';
+import { lerCifra, normalizarNota } from '../lib/acordes';
 import { useReactToPrint } from 'react-to-print';
 import { getMediaStreamUrl, getGoogleDrivePreviewUrl } from '../utils/mediaUtils';
 import { 
@@ -476,6 +480,11 @@ export default function AreaProfessor() {
   const [currentGroupName, setCurrentGroupName] = useState('INTRO');
   const [newMelodyName, setNewMelodyName] = useState('SOLO PRINCIPAL');
   const [newMelodyNotes, setNewMelodyNotes] = useState<string[]>([]);
+  // Mão esquerda: para cada nota da direita, as notas da esquerda tocadas junto (ficam em cima)
+  const [newMelodyLeft, setNewMelodyLeft] = useState<string[][]>([]);
+  const [melodyPhrasesLeft, setMelodyPhrasesLeft] = useState<string[][][]>([]);
+  const [melodyHand, setMelodyHand] = useState<'direita' | 'esquerda'>('direita');
+  const [leftTarget, setLeftTarget] = useState<number | null>(null);
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
   const [selectedBeatTablatura, setSelectedBeatTablatura] = useState<{ strIdx: number, beat: number } | null>(null);
 
@@ -519,6 +528,7 @@ export default function AreaProfessor() {
   const [selType, setSelType] = useState('maj');
   const [selExt, setSelExt] = useState('none');
   const [selBass, setSelBass] = useState('none');
+  const [cifraDigitada, setCifraDigitada] = useState('');
   const [mcPlaygroundInstrument, setMcPlaygroundInstrument] = useState<string>('Teclado');
   
   // Estados para seleção de escala
@@ -1067,13 +1077,67 @@ export default function AreaProfessor() {
     }
   };
 
+  // Lê a ficha guardada (JSON) e devolve um resumo legível
+  const lerFicha = (conteudoBruto: string | null | undefined): any => {
+    const txt = String(conteudoBruto || '').trim();
+    if (txt.startsWith('{') && txt.endsWith('}')) {
+      try { const r = JSON.parse(txt); if (r && r.isRich) return r; } catch { /* texto comum */ }
+    }
+    return { isRich: false, conteudoText: txt };
+  };
+  const resumoFicha = (aula: any) => {
+    const r = lerFicha(aula.conteudo);
+    const itens: string[] = [];
+    if (r.chords?.length) itens.push(`🎸 Acordes: ${r.chords.map((c: any) => c.name || (c.isCustom ? (c.root || '') : (c.root || '') + (c.typeId === 'min' ? 'm' : c.typeId && !['maj', 'custom', 'cifra'].includes(c.typeId) ? c.typeId : '') + (c.bass && c.bass !== 'none' ? '/' + c.bass : ''))).slice(0, 10).join(', ')}`);
+    if (r.melody?.length) itens.push(`🎹 Melodia: ${r.melody.length} trecho(s)`);
+    if (r.scales?.length) itens.push(`🎼 Escalas: ${r.scales.map((x: any) => x.name || x.nome || [x.root, x.type].filter(Boolean).join(' ')).filter(Boolean).slice(0, 6).join(', ') || r.scales.length}`);
+    if (r.tablatures?.length) itens.push(`🎶 Tablatura: ${r.tablatures.length} trecho(s)`);
+    if (r.drums?.length) itens.push(`🥁 Ritmos: ${r.drums.length}`);
+    if (r.exercises?.length) itens.push(`🏆 Desafios: ${r.exercises.map((x: any) => x.title || x.titulo).filter(Boolean).slice(0, 4).join(', ') || r.exercises.length}`);
+    if (r.recordings?.length) itens.push(`🎙️ Áudios: ${r.recordings.length}`);
+    return { texto: String(r.conteudoText || '').trim(), tarefa: String(r.tarefaCasaText || aula.tarefa_casa || '').trim(), itens };
+  };
+
+  // Coloca uma ficha antiga na aula que está sendo registrada (para repetir ou ajustar)
+  const usarFichaAntiga = (aulaAntiga: any) => {
+    const r = lerFicha(aulaAntiga.conteudo);
+    setConteudo(r.conteudoText || '');
+    setTarefaCasa(r.tarefaCasaText || aulaAntiga.tarefa_casa || '');
+    setMcChords(r.chords || []);
+    setMcScales(r.scales || []);
+    setMcExercises(r.exercises || []);
+    setMcRecordings(r.recordings || []);
+    setMcTablatures(r.tablatures || []);
+    setMcDrums(r.drums || []);
+    setMcMelody(r.melody || []);
+    setMcImages(r.images || []);
+    setMcChecklist(r.checklist || []);
+    try {
+      const m = typeof aulaAntiga.midias === 'string' ? JSON.parse(aulaAntiga.midias) : aulaAntiga.midias;
+      setMidias(Array.isArray(m) ? m : []);
+    } catch { setMidias([]); }
+    setShowFichaChoice(false);
+    setMcActiveTab('geral');
+    setIsHistoricoModalOpen(false);
+    toast.success('Ficha copiada! Mude o que precisar e toque em Salvar ficha.');
+  };
+
   const openRegistroModal = (aula: any) => {
     setSelectedAula(aula);
-    setStatusAula(aula.status === 'realizada' || aula.status === 'pendente' ? 'realizada' : aula.status);
+    setStatusAula(['realizada', 'pendente', 'confirmada', 'aguardando_confirmacao'].includes(aula.status) ? 'realizada' : aula.status);
     setXpGanho(Number(aula.xp_ganho) || 10000);
+
+    // Se ficou um rascunho sem salvar (tela fechou sem querer), recupera
+    let conteudoOrigem = aula.conteudo || '';
+    let rascunhoRecuperado = false;
+    try {
+      const rasc = JSON.parse(localStorage.getItem(`acorde_rascunho_ficha_${aula.id}`) || 'null');
+      if (rasc?.conteudo && rasc.conteudo !== aula.conteudo) { conteudoOrigem = rasc.conteudo; rascunhoRecuperado = true; }
+    } catch { /* ignora */ }
+    if (rascunhoRecuperado) toast.info('Recuperamos a ficha que você estava preenchendo. Confira e toque em Salvar ficha.');
     
     // Tenta decodificar dados ricos do Musiclass de dentro de conteudo
-    let conteudoText = aula.conteudo || '';
+    let conteudoText = conteudoOrigem;
     let tarefaCasaText = aula.tarefa_casa || '';
     let chords: any[] = [];
     let scales: any[] = [];
@@ -1086,8 +1150,8 @@ export default function AreaProfessor() {
     let checklist: string[] = [];
 
     try {
-      if (aula.conteudo && aula.conteudo.trim().startsWith('{') && aula.conteudo.trim().endsWith('}')) {
-        const richData = JSON.parse(aula.conteudo);
+      if (conteudoOrigem && conteudoOrigem.trim().startsWith('{') && conteudoOrigem.trim().endsWith('}')) {
+        const richData = JSON.parse(conteudoOrigem);
         if (richData.isRich) {
           conteudoText = richData.conteudoText || '';
           tarefaCasaText = richData.tarefaCasaText || '';
@@ -1132,7 +1196,7 @@ export default function AreaProfessor() {
     }
     
     // Se a aula for pendente e não tiver conteúdo, oferece a escolha de cópia
-    if (aula.status === 'pendente' && !conteudoText) {
+    if (aula.status !== 'realizada' && !conteudoText && !rascunhoRecuperado) {
       setShowFichaChoice(true);
     } else {
       setShowFichaChoice(false);
@@ -1352,14 +1416,13 @@ export default function AreaProfessor() {
         }
       };
 
-      if (safeIsTypeSupported('audio/webm;codecs=opus')) {
-        options = { mimeType: 'audio/webm;codecs=opus' };
+      // mp4 toca no iPhone e no Android; qualidade 48 kbps para caber ~12 min no limite de envio (4,5 MB)
+      if (safeIsTypeSupported('audio/mp4')) {
+        options = { mimeType: 'audio/mp4', audioBitsPerSecond: 48000 };
+      } else if (safeIsTypeSupported('audio/webm;codecs=opus')) {
+        options = { mimeType: 'audio/webm;codecs=opus', audioBitsPerSecond: 48000 };
       } else if (safeIsTypeSupported('audio/webm')) {
-        options = { mimeType: 'audio/webm' };
-      } else if (safeIsTypeSupported('audio/ogg')) {
-        options = { mimeType: 'audio/ogg' };
-      } else if (safeIsTypeSupported('audio/mp4')) {
-        options = { mimeType: 'audio/mp4' };
+        options = { mimeType: 'audio/webm', audioBitsPerSecond: 48000 };
       }
 
       const recorder = new MediaRecorder(stream, options);
@@ -1396,6 +1459,10 @@ export default function AreaProfessor() {
   };
 
   const uploadStudioFile = async (file: File) => {
+    if (file.size > 4.4 * 1024 * 1024) {
+      toast.error(`O áudio tem ${(file.size / 1024 / 1024).toFixed(1)} MB e o limite é 4,4 MB. Grave em partes menores (até uns 10 minutos cada).`);
+      return;
+    }
     setStudioLoading(true);
     const formData = new FormData();
     formData.append('file', file);
@@ -1414,8 +1481,10 @@ export default function AreaProfessor() {
           name: file.name.toUpperCase(),
           url: data.url
         }]);
+        toast.success('Áudio adicionado à ficha. Lembre de tocar em Salvar ficha no final.');
       } else {
-        alert('Erro ao enviar arquivo do estúdio.');
+        const err = await res.json().catch(() => ({}));
+        toast.error(`Não foi possível enviar o áudio: ${err.error || (res.status === 413 ? 'arquivo grande demais' : 'erro no servidor')}.`);
       }
     } catch (err) {
       console.error(err);
@@ -1452,67 +1521,95 @@ export default function AreaProfessor() {
     }
   };
 
-  const handleDownloadPdf = useReactToPrint({
-    contentRef: pdfRef,
-    documentTitle: () => {
-      const studentName = isCreateModalOpen 
-        ? (alunosList.find(a => a.id === newAulaAlunoId)?.nome || 'Aluno')
-        : (selectedAula?.nome || selectedAula?.aluno_nome || 'Aluno');
-        
-      const dateStr = isCreateModalOpen 
-        ? (newAulaData ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(newAulaData)) : '')
-        : (selectedAula?.data ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(selectedAula.data)) : '');
+  const [gerandoPdfFicha, setGerandoPdfFicha] = useState(false);
+  const [enviandoWhats, setEnviandoWhats] = useState(false);
 
-      const safeName = studentName.replace(/[^a-zA-Z0-9 ]/g, "").trim().replace(/\s+/g, "_");
-      const safeDate = dateStr.replace(/\//g, "-");
-      return `Ficha_${safeName}_${safeDate}`;
-    },
+  const [salvandoFicha, setSalvandoFicha] = useState(false);
+
+  const montarFichaRica = () => JSON.stringify({
+    isRich: true,
+    conteudoText: conteudo,
+    tarefaCasaText: tarefaCasa,
+    chords: mcChords,
+    scales: mcScales,
+    exercises: mcExercises,
+    recordings: mcRecordings,
+    tablatures: mcTablatures,
+    drums: mcDrums,
+    melody: mcMelody,
+    images: mcImages,
+    checklist: mcChecklist
   });
+
+  // Rascunho automático: se a tela fechar sem querer, nada se perde
+  const chaveRascunho = (aula: any) => aula ? `acorde_rascunho_ficha_${aula.id}` : '';
+  useEffect(() => {
+    if (!isModalOpen || !selectedAula) return;
+    const t = setTimeout(() => {
+      try {
+        if (conteudo || tarefaCasa || mcChords.length || mcMelody.length || mcScales.length || mcTablatures.length || mcDrums.length || mcExercises.length) {
+          localStorage.setItem(chaveRascunho(selectedAula), JSON.stringify({ conteudo: montarFichaRica(), salvoEm: Date.now() }));
+        }
+      } catch { /* armazenamento cheio ou bloqueado */ }
+    }, 600);
+    return () => clearTimeout(t);
+  }, [isModalOpen, selectedAula, conteudo, tarefaCasa, mcChords, mcScales, mcExercises, mcRecordings, mcTablatures, mcDrums, mcMelody, mcImages, mcChecklist]);
+
+  const normalizarLink = (u: string) => {
+    const t = String(u || '').trim();
+    if (!t) return '';
+    return /^https?:\/\//i.test(t) ? t : `https://${t}`;
+  };
 
   const salvarDiarioAula = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAula) return;
-    
-    const richContent = JSON.stringify({
-      isRich: true,
-      conteudoText: conteudo,
-      tarefaCasaText: tarefaCasa,
-      chords: mcChords,
-      scales: mcScales,
-      exercises: mcExercises,
-      recordings: mcRecordings,
-      tablatures: mcTablatures,
-      drums: mcDrums,
-      melody: mcMelody,
-      images: mcImages
-    });
+    if (!selectedAula || salvandoFicha) return;
+    // Só salva quando o professor toca no botão "Salvar ficha" (ou aperta Enter fora de um campo de texto)
+    const submitter = (e.nativeEvent as any)?.submitter as HTMLElement | null | undefined;
+    if (submitter && submitter.getAttribute('data-salvar-ficha') !== 'sim') return;
 
-    const token = localStorage.getItem('acorde_token');
+    if (statusAula === 'realizada' && !conteudo.trim() && !tarefaCasa.trim() && mcChords.length === 0 && mcMelody.length === 0 && mcScales.length === 0 && mcTablatures.length === 0 && mcDrums.length === 0) {
+      toast.error('Escreva o que foi visto na aula ou adicione algum conteúdo antes de salvar.');
+      setMcActiveTab('geral');
+      return;
+    }
+
+    const richContent = montarFichaRica();
+    const isExperimental = selectedAula.type === 'experimental';
+    // Link digitado mas não adicionado: entra junto ao salvar
+    const linkPendente = normalizarLink(linkUrl);
+    const midiasFinal = linkPendente ? [...midias, { titulo: linkTitulo.trim() || 'Link da aula', url: linkPendente }] : midias;
+    if (linkPendente) { setMidias(midiasFinal); setLinkUrl(''); setLinkTitulo(''); }
+    const body: any = isExperimental
+      ? { status: statusAula, type: 'experimental' }
+      : { status: statusAula, conteudo: richContent, tarefa_casa: tarefaCasa, midias: midiasFinal, xp_ganho: xpGanho };
+
+    setSalvandoFicha(true);
     try {
-      const res = await fetch(`/api/aulas/${selectedAula.originalId || selectedAula.id}/status`, {
+      const res = await apiFetch(`/api/aulas/${selectedAula.originalId || selectedAula.id}/status`, {
         method: 'PATCH',
-        headers: { 
-          'Authorization': `Bearer ${token}`, 
-          'Content-Type': 'application/json' 
-        },
-        body: JSON.stringify({
-          status: statusAula,
-          conteudo: richContent,
-          tarefa_casa: tarefaCasa,
-          midias: midias,
-          xp_ganho: xpGanho
-        })
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
       });
-      
+
       if (res.ok) {
+        // Atualiza a agenda na hora, para a ficha aparecer certa ao reabrir
+        setAgendaCompleta((prev: any[]) => prev.map((a: any) => a.id === selectedAula.id
+          ? { ...a, status: statusAula, ...(isExperimental ? {} : { conteudo: richContent, tarefa_casa: tarefaCasa, midias: midiasFinal, xp_ganho: xpGanho }) }
+          : a));
+        try { localStorage.removeItem(chaveRascunho(selectedAula)); } catch { /* ignora */ }
+        toast.success(statusAula === 'realizada' ? 'Aula registrada e ficha salva ✓' : 'Presença salva ✓');
         setIsModalOpen(false);
         loadData();
       } else {
-        alert('Erro ao registrar diário de aula.');
+        const err = await res.json().catch(() => ({}));
+        toast.error(`Não foi possível salvar a ficha: ${err.error || 'erro no servidor'}. Seus dados continuam na tela.`);
       }
     } catch (err) {
       console.error(err);
-      alert('Erro de conexão ao salvar diário.');
+      toast.error('Sem internet no momento. Seus dados continuam na tela; tente salvar de novo.');
+    } finally {
+      setSalvandoFicha(false);
     }
   };
 
@@ -1554,6 +1651,8 @@ export default function AreaProfessor() {
 
   const criarNovaAulaAvulsa = async (e: React.FormEvent) => {
     e.preventDefault();
+    const submitterAvulsa = (e.nativeEvent as any)?.submitter as HTMLElement | null | undefined;
+    if (submitterAvulsa && submitterAvulsa.getAttribute('data-salvar-ficha') !== 'sim') return;
     if (!newAulaAlunoId) {
       alert('Por favor, selecione um aluno.');
       return;
@@ -1614,6 +1713,39 @@ export default function AreaProfessor() {
     }
   };
 
+  const oitavaAbaixo = (n: string) => n.replace(/(\d+)$/, (_m, d) => String(Math.max(1, Number(d) - 1)));
+  const tocarTeclaMelodia = (note: string) => {
+    if (melodyHand === 'direita') {
+      melodySynth.playNoteByName(note);
+      setNewMelodyNotes(prev => [...prev, note]);
+      setNewMelodyLeft(prev => [...prev, []]);
+      setLeftTarget(null);
+      return;
+    }
+    if (newMelodyNotes.length === 0) {
+      toast.info('Toque primeiro a nota da mão direita. A mão esquerda fica em cima dela.');
+      return;
+    }
+    const nota = oitavaAbaixo(note);
+    melodySynth.playNoteByName(nota);
+    const idx = leftTarget ?? newMelodyNotes.length - 1;
+    setNewMelodyLeft(prev => {
+      const base = newMelodyNotes.map((_, i) => prev[i] || []);
+      base[idx] = [...base[idx], nota];
+      return base;
+    });
+  };
+  const tocarMelodiaComEsquerda = (notas: string[], esquerda: string[][]) => {
+    let time = 0;
+    notas.forEach((note, i) => {
+      setTimeout(() => {
+        melodySynth.playNoteByName(note);
+        (esquerda[i] || []).forEach(l => melodySynth.playNoteByName(l));
+      }, time);
+      time += 400;
+    });
+  };
+
   const renderMusiclassTabs = (isAvulsa: boolean) => {
     const valConteudo = isAvulsa ? newAulaConteudo : conteudo;
     const setValConteudo = isAvulsa ? setNewAulaConteudo : setConteudo;
@@ -1629,10 +1761,12 @@ export default function AreaProfessor() {
     const setValLinkUrl = isAvulsa ? setNewLinkUrl : setLinkUrl;
     
     const handleAddLinkLocal = () => {
-      if (!valLinkTitulo || !valLinkUrl) return;
-      setValMidias(prev => [...prev, { titulo: valLinkTitulo, url: valLinkUrl }]);
+      const url = normalizarLink(valLinkUrl);
+      if (!url) { toast.error('Cole o endereço do link (ex.: youtube.com/...).'); return; }
+      setValMidias(prev => [...prev, { titulo: valLinkTitulo.trim() || 'Link da aula', url }]);
       setValLinkTitulo('');
       setValLinkUrl('');
+      toast.success('Link adicionado à ficha.');
     };
 
     const handleRemoveLinkLocal = (idx: number) => {
@@ -1700,10 +1834,9 @@ export default function AreaProfessor() {
             <div className="editor-card">
               <label>O que vimos hoje · Resumo</label>
               <textarea
-                required
                 placeholder="O que o aluno aprendeu ou revisou nesta aula..."
-                rows={3}
-                className="w-full p-2.5 bg-white text-black border-2 border-black text-xs font-bold uppercase placeholder:text-black/30 focus:outline-none"
+                rows={4}
+                className="w-full p-3 bg-white text-black border-2 border-black text-base font-medium leading-relaxed placeholder:text-black/40 focus:outline-none focus:border-[#ff6b00]"
                 value={valConteudo}
                 onChange={(e) => setValConteudo(e.target.value)}
               />
@@ -1713,10 +1846,9 @@ export default function AreaProfessor() {
             <div className="editor-card">
               <label>Tarefa de casa &amp; Desafio</label>
               <textarea
-                required
                 placeholder="Exercícios, músicas ou escalas que o aluno deve treinar..."
-                rows={3}
-                className="w-full p-2.5 bg-white text-black border-2 border-black text-xs font-bold uppercase placeholder:text-black/30 focus:outline-none"
+                rows={4}
+                className="w-full p-3 bg-white text-black border-2 border-black text-base font-medium leading-relaxed placeholder:text-black/40 focus:outline-none focus:border-[#ff6b00]"
                 value={valTarefa}
                 onChange={(e) => setValTarefa(e.target.value)}
               />
@@ -1814,7 +1946,8 @@ export default function AreaProfessor() {
                     onChange={(e) => setValLinkTitulo(e.target.value)}
                   />
                   <input
-                    type="url"
+                    type="text"
+                    inputMode="url"
                     placeholder="URL (HTTPS://...)"
                     className="w-full px-2 py-1.5 bg-white border-2 border-black text-[9px] font-black placeholder:text-black/30 focus:outline-none"
                     value={valLinkUrl}
@@ -1873,6 +2006,50 @@ export default function AreaProfessor() {
                 </button>
               </div>
             </div>
+
+            {/* Digitar o acorde (ex.: E/G#, C7M(9), F#m7(b5)) */}
+            {(() => {
+              const lida = cifraDigitada.trim() ? lerCifra(cifraDigitada) : null;
+              const adicionar = () => {
+                if (!lida || !lida.root || lida.notes.length === 0) { toast.error('Digite um acorde, por exemplo E/G# ou Am7.'); return; }
+                setMcChords(prev => [...prev, {
+                  name: lida.nome,
+                  root: lida.root,
+                  typeId: 'cifra',
+                  extId: 'none',
+                  bass: lida.bass || 'none',
+                  notes: lida.notes,
+                  isCustom: false,
+                  instrument: mcPlaygroundInstrument,
+                  group: currentGroupName || 'GERAL'
+                }]);
+                toast.success(`Acorde ${lida.nome} adicionado.`);
+                setCifraDigitada('');
+              };
+              return (
+                <div className="border-4 border-black bg-white p-4 space-y-2 shadow-[4px_4px_0_#000]">
+                  <label className="text-xs font-black text-black uppercase block">✍️ Digite o acorde</label>
+                  <p className="text-[11px] text-stone-600">Ex.: E/G#, C7M(9), Am7, F#m7(b5), Bb/D, Dsus4. A nota depois da barra vira o baixo.</p>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={cifraDigitada}
+                      onChange={(e) => setCifraDigitada(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); adicionar(); } }}
+                      placeholder="E/G#"
+                      autoCapitalize="characters"
+                      className="flex-1 min-w-0 px-3 py-2.5 bg-white text-black border-2 border-black text-base font-black focus:outline-none"
+                    />
+                    <button type="button" onClick={adicionar} className="px-4 bg-[#ff6b00] text-white border-2 border-black font-black text-sm shadow-[2px_2px_0_#000] active:translate-y-[1px]">+ Adicionar</button>
+                  </div>
+                  {lida && (
+                    <p className={`text-xs font-bold ${lida.erro ? 'text-red-600' : 'text-emerald-700'}`}>
+                      {lida.root ? `Notas: ${lida.notes.join(' · ')}${lida.bass ? `  (baixo: ${lida.bass})` : ''}` : ''}{lida.erro ? ` ${lida.erro}` : ''}
+                    </p>
+                  )}
+                </div>
+              );
+            })()}
 
             {/* Nova Interface com Cards de 12 Notas */}
             <div className="border-4 border-black bg-white p-4 space-y-4 shadow-[4px_4px_0_#000]">
@@ -1974,6 +2151,23 @@ export default function AreaProfessor() {
                     );
                   })}
                 </div>
+              </div>
+            </div>
+
+            {/* Baixo (acorde invertido / com baixo) */}
+            <div className="border-4 border-black bg-white p-4 space-y-2 shadow-[4px_4px_0_#000]">
+              <label className="text-[8px] font-black text-black uppercase tracking-widest block">4. BAIXO (OPCIONAL) — EX.: {selRoot}/{selBass !== 'none' ? selBass : '…'}</label>
+              <div className="grid grid-cols-7 gap-1.5">
+                {['none', 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'].map(b => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setSelBass(b)}
+                    className={`py-2 border-2 border-black font-black text-[10px] ${selBass === b ? 'bg-sky-600 text-white shadow-[2px_2px_0_#000]' : 'bg-stone-50 text-black'} ${b === 'none' ? 'col-span-1' : ''}`}
+                  >
+                    {b === 'none' ? 'Sem' : b}
+                  </button>
+                ))}
               </div>
             </div>
 
@@ -2079,6 +2273,7 @@ export default function AreaProfessor() {
                               bass={ch.bass}
                               notesWithIndices={ch.notesWithIndices}
                               isCustom={ch.isCustom}
+                              name={ch.name}
                             />
                             <button
                               type="button"
@@ -2233,18 +2428,19 @@ export default function AreaProfessor() {
                           }
 
                           const chromaticScale = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-                          const chordNotes = customTecladoActiveKeys.map(idx => {
-                            const normalized = ((idx % 12) + 12) % 12;
-                            return chromaticScale[normalized];
-                          });
+                          const teclasOrdenadas = [...customTecladoActiveKeys].sort((a, b) => a - b);
+                          const chordNotes = teclasOrdenadas.map(idx => chromaticScale[((idx % 12) + 12) % 12]);
+                          const nomeDigitado = customTecladoName.trim();
+                          const baixoNome = nomeDigitado.includes('/') ? normalizarNota(nomeDigitado.split('/').pop() || '') : '';
 
                           setMcChords(prev => [...prev, {
-                            root: customTecladoName.toUpperCase(),
+                            name: nomeDigitado,
+                            root: nomeDigitado.toUpperCase(),
                             typeId: 'custom',
                             extId: 'none',
-                            bass: 'none',
+                            bass: baixoNome || 'none',
                             notes: chordNotes,
-                            notesWithIndices: [...customTecladoActiveKeys],
+                            notesWithIndices: teclasOrdenadas,
                             group: currentGroupName || 'GERAL',
                             isCustom: true,
                             instrument: 'Teclado'
@@ -2922,7 +3118,21 @@ export default function AreaProfessor() {
 
               {/* MINI TECLADO VIRTUAL DE 2 OITAVAS */}
               <div className="relative">
-                <span className="text-[7px] font-black text-black/50 uppercase tracking-widest block mb-2 text-center">PIANO RETRO (TOQUE PARA OUVIR E DIGITAR)</span>
+                <div className="grid grid-cols-2 gap-2 mb-2">
+                  <button type="button" onClick={() => { setMelodyHand('direita'); setLeftTarget(null); }}
+                    className={`py-2.5 border-2 border-black font-black text-xs uppercase ${melodyHand === 'direita' ? 'bg-[#1e40af] text-white shadow-[2px_2px_0_#000]' : 'bg-white text-black'}`}>
+                    ✋ Mão direita (melodia)
+                  </button>
+                  <button type="button" onClick={() => setMelodyHand('esquerda')}
+                    className={`py-2.5 border-2 border-black font-black text-xs uppercase ${melodyHand === 'esquerda' ? 'bg-[#047857] text-white shadow-[2px_2px_0_#000]' : 'bg-white text-black'}`}>
+                    🤚 Mão esquerda (em cima)
+                  </button>
+                </div>
+                <span className="text-[10px] font-bold text-black/70 block mb-2 text-center">
+                  {melodyHand === 'direita'
+                    ? 'Toque as notas da melodia (mão direita).'
+                    : `Toque as notas da mão esquerda: elas entram em cima da nota ${leftTarget !== null ? leftTarget + 1 : newMelodyNotes.length || ''} da direita. Toque numa nota da melodia abaixo para escolher outra.`}
+                </span>
                 
                 <div className="relative flex h-36 border-4 border-black bg-black p-1 overflow-x-auto select-none rounded-none shadow-[4px_4px_0_#000]">
                   <div className="relative flex" style={{ width: '560px' }}>
@@ -2933,10 +3143,7 @@ export default function AreaProfessor() {
                         <button
                           key={note}
                           type="button"
-                          onClick={() => {
-                            melodySynth.playNoteByName(note);
-                            setNewMelodyNotes(prev => [...prev, note]);
-                          }}
+                          onClick={() => tocarTeclaMelodia(note)}
                           className={`w-10 h-32 border border-black flex-shrink-0 flex flex-col justify-end pb-2 items-center font-black text-[8px] text-black transition-all ${
                             isActive 
                               ? 'bg-[#ff6b00] text-white shadow-[inset_0_2px_4px_rgba(0,0,0,0.5)]' 
@@ -2966,10 +3173,7 @@ export default function AreaProfessor() {
                         <button
                           key={note}
                           type="button"
-                          onClick={() => {
-                            melodySynth.playNoteByName(note);
-                            setNewMelodyNotes(prev => [...prev, note]);
-                          }}
+                          onClick={() => tocarTeclaMelodia(note)}
                           style={{ left: `${left}px` }}
                           className={`absolute top-0 w-6 h-20 border border-white flex-shrink-0 flex flex-col justify-end pb-1.5 items-center font-black text-[7px] text-white z-10 transition-all ${
                             isActive 
@@ -2991,9 +3195,19 @@ export default function AreaProfessor() {
                 
                 <div className="bg-black/40 p-2.5 min-h-[40px] flex flex-wrap gap-1.5 border border-black font-black text-[10px] uppercase text-[#ff6b00] tracking-wider">
                   {newMelodyNotes.length > 0 ? (
-                    newMelodyNotes.map((note, i) => (
-                      <span key={i} className="bg-[#ff6b00] text-white px-1.5 py-0.5 border border-black text-[8px]">{translateNote(note)}</span>
-                    ))
+                    newMelodyNotes.map((note, i) => {
+                      const alvo = melodyHand === 'esquerda' && (leftTarget ?? newMelodyNotes.length - 1) === i;
+                      return (
+                        <button type="button" key={i} onClick={() => { setMelodyHand('esquerda'); setLeftTarget(i); }}
+                          className={`flex flex-col items-center gap-0.5 p-0.5 ${alvo ? 'outline outline-2 outline-[#22c55e]' : ''}`}
+                          title="Toque para pôr notas da mão esquerda em cima desta">
+                          {(newMelodyLeft[i] || []).map((l, li) => (
+                            <span key={li} className="bg-[#047857] text-white px-1.5 py-0.5 border border-black text-[9px]">{translateNote(l)}</span>
+                          ))}
+                          <span className="bg-[#1e40af] text-white px-1.5 py-0.5 border border-black text-[10px]">{translateNote(note)}</span>
+                        </button>
+                      );
+                    })
                   ) : (
                     <span className="text-[#feccba]/40 italic text-[8px] uppercase">Nenhuma nota digitada. Toque nas teclas do piano acima...</span>
                   )}
@@ -3003,15 +3217,7 @@ export default function AreaProfessor() {
                   <button
                     type="button"
                     disabled={newMelodyNotes.length === 0}
-                    onClick={() => {
-                      let time = 0;
-                      newMelodyNotes.forEach((note) => {
-                        setTimeout(() => {
-                          melodySynth.playNoteByName(note);
-                        }, time);
-                        time += 300;
-                      });
-                    }}
+                    onClick={() => tocarMelodiaComEsquerda(newMelodyNotes, newMelodyLeft)}
                     className="flex-1 py-1.5 bg-emerald-500 text-white border-2 border-black font-black text-[9px] uppercase tracking-wider disabled:opacity-50 shadow-[2px_2px_0_#000] active:translate-y-[1px]"
                   >
                     🔊 PLAY PREVIEW
@@ -3019,7 +3225,16 @@ export default function AreaProfessor() {
                   <button
                     type="button"
                     disabled={newMelodyNotes.length === 0}
-                    onClick={() => setNewMelodyNotes(prev => prev.slice(0, -1))}
+                    onClick={() => {
+                      const idx = leftTarget ?? newMelodyNotes.length - 1;
+                      if (melodyHand === 'esquerda' && (newMelodyLeft[idx] || []).length > 0) {
+                        setNewMelodyLeft(prev => prev.map((l, i) => i === idx ? l.slice(0, -1) : l));
+                        return;
+                      }
+                      setNewMelodyNotes(prev => prev.slice(0, -1));
+                      setNewMelodyLeft(prev => prev.slice(0, newMelodyNotes.length - 1));
+                      setLeftTarget(null);
+                    }}
                     className="flex-1 py-1.5 bg-black text-white border-2 border-black font-black text-[9px] uppercase tracking-wider disabled:opacity-50 shadow-[2px_2px_0_#000] active:translate-y-[1px]"
                   >
                     ◀ APAGAR NOTA
@@ -3027,7 +3242,7 @@ export default function AreaProfessor() {
                   <button
                     type="button"
                     disabled={newMelodyNotes.length === 0}
-                    onClick={() => setNewMelodyNotes([])}
+                    onClick={() => { setNewMelodyNotes([]); setNewMelodyLeft([]); setLeftTarget(null); }}
                     className="flex-1 py-1.5 bg-red-600 text-white border-2 border-black font-black text-[9px] uppercase tracking-wider disabled:opacity-50 shadow-[2px_2px_0_#000] active:translate-y-[1px]"
                   >
                     🗑️ LIMPAR TUDO
@@ -3041,7 +3256,10 @@ export default function AreaProfessor() {
                   onClick={() => {
                     if (newMelodyNotes.length === 0) return;
                     setMelodyPhrases(prev => [...prev, [...newMelodyNotes]]);
+                    setMelodyPhrasesLeft(prev => [...prev, newMelodyNotes.map((_, i) => newMelodyLeft[i] || [])]);
                     setNewMelodyNotes([]);
+                    setNewMelodyLeft([]);
+                    setLeftTarget(null);
                   }}
                   className="w-full py-1.5 bg-[#261812] text-[#feccba] border-2 border-[#ff6b00] font-black text-[9px] uppercase tracking-wider disabled:opacity-50 shadow-[2px_2px_0_#ff6b00] active:translate-y-[1px] flex items-center justify-center gap-1"
                 >
@@ -3056,7 +3274,7 @@ export default function AreaProfessor() {
                       <div key={pi} className="flex items-center gap-2">
                         <span className="bg-[#ff6b00] text-white font-black text-[6px] px-1 border border-black shrink-0">F{pi+1}</span>
                         <p className="text-[7px] font-mono text-[#feccba]/80 uppercase truncate">{phrase.map(translateNote).join(' ')}</p>
-                        <button type="button" onClick={() => setMelodyPhrases(prev => prev.filter((_, i) => i !== pi))} className="text-red-400 text-[8px] shrink-0">✕</button>
+                        <button type="button" onClick={() => { setMelodyPhrases(prev => prev.filter((_, i) => i !== pi)); setMelodyPhrasesLeft(prev => prev.filter((_, i) => i !== pi)); }} className="text-red-400 text-[8px] shrink-0">✕</button>
                       </div>
                     ))}
                   </div>
@@ -3073,15 +3291,26 @@ export default function AreaProfessor() {
                     return;
                   }
                   const allNotes = allPhrases.flat();
+                  const allPhrasesLeft = [
+                    ...melodyPhrases.map((ph, i) => ph.map((_, j) => melodyPhrasesLeft[i]?.[j] || [])),
+                    ...(newMelodyNotes.length > 0 ? [newMelodyNotes.map((_, i) => newMelodyLeft[i] || [])] : [])
+                  ];
+                  const allLeft = allPhrasesLeft.flat();
+                  const temEsquerda = allLeft.some(l => l.length > 0);
                   setMcMelody(prev => [...prev, {
                     name: newMelodyName.toUpperCase(),
                     notes: allNotes,
-                    phrases: allPhrases.length > 1 ? allPhrases : undefined // só salva frases se há múltiplas
+                    phrases: allPhrases.length > 1 ? allPhrases : undefined, // só salva frases se há múltiplas
+                    ...(temEsquerda ? { left: allLeft, phrasesLeft: allPhrases.length > 1 ? allPhrasesLeft : undefined } : {})
                   }]);
                   setNewMelodyNotes([]);
+                  setNewMelodyLeft([]);
                   setMelodyPhrases([]);
+                  setMelodyPhrasesLeft([]);
+                  setLeftTarget(null);
+                  setMelodyHand('direita');
                   setNewMelodyName('NOVA MELODIA / GUIA');
-                  alert('Melodia salva com sucesso na aula!');
+                  toast.success('Melodia adicionada à ficha. Lembre de tocar em Salvar ficha no final.');
                 }}
                 className="w-full py-2 bg-[#ff6b00] text-white border-4 border-black font-black text-[10px] uppercase shadow-[4px_4px_0_#000] active:translate-y-[1px] active:shadow-none transition-all flex items-center justify-center gap-1"
               >
@@ -3097,22 +3326,12 @@ export default function AreaProfessor() {
                   <div key={idx} className="bg-[#feccba]/20 border-2 border-black p-3 relative overflow-hidden flex justify-between items-center">
                     <div>
                       <p className="text-[9px] font-black uppercase">{mel.name}</p>
-                      <p className="text-[7px] font-mono text-black/60 uppercase tracking-widest mt-1">
-                        {mel.notes?.map(translateNote).join(' ')}
-                      </p>
+                      <div className="mt-1"><MelodiaBimanual mel={{ ...mel, name: undefined }} tamanho="pequeno" /></div>
                     </div>
                     <div className="flex gap-2 shrink-0">
                       <button
                         type="button"
-                        onClick={() => {
-                          let time = 0;
-                          mel.notes?.forEach((note: string) => {
-                            setTimeout(() => {
-                              melodySynth.playNoteByName(note);
-                            }, time);
-                            time += 300;
-                          });
-                        }}
+                        onClick={() => tocarMelodiaComEsquerda(mel.notes || [], mel.left || [])}
                         className="bg-black text-[#ff6b00] border-2 border-black text-[8px] font-black px-2 py-1 uppercase"
                       >
                         PLAY 🔊
@@ -3419,7 +3638,7 @@ export default function AreaProfessor() {
                           const isPrimeira = idx === 0;
 
                           return (
-                            <div key={aula.id || idx} className="today-card">
+                            <div key={aula.id || idx} className={`today-card ${isDone ? 'feita' : isFalta ? 'faltou' : ''}`}>
                               <span className="tiny">{isPrimeira ? 'Hoje · Próxima aula' : 'Hoje'}</span>
                               <div className="time-huge">{String(aula.horario || '').slice(0, 5)}</div>
                               <div>
@@ -3509,7 +3728,7 @@ export default function AreaProfessor() {
 
                       {/* Criar Aula Avulsa - Musiclass */}
                       {localStorage.getItem('acorde_role') === 'admin' && (
-                        <button
+                        <button type="button"
                           onClick={openCreateModal}
                           className="w-full bg-[#ff6b00] text-white py-3 border-2 border-black font-black uppercase text-xs shadow-[4px_4px_0_#000] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2"
                         >
@@ -3524,17 +3743,7 @@ export default function AreaProfessor() {
 
             {activeProfessorTab === 'jogos' && (
               <div className="px-4 py-5 space-y-6">
-                <div className="app-panel app-panel--gold"><h1>Jogos</h1><p>Professores também entram na brincadeira.</p><button className="app-action app-action--light w-full mt-3" onClick={() => { setActiveProfessorTab('ranking'); fetchRanking(); fetchConquistas(); fetchSolicitacoes(); }}>🏆 Ranking da semana</button></div>
-                {/* Cabeçalho da Galeria */}
-                <div className="flex items-center gap-3">
-                  <div className="bg-[#ff6b00] border-4 border-black px-3 py-1 shadow-[4px_4px_0_#000]">
-                    <h3 className="text-white font-black text-xs uppercase tracking-widest flex items-center gap-1.5">
-                      🕹️ FLIPERAMA ACORDE
-                    </h3>
-                  </div>
-                  <div className="flex-1 border-t-2 border-dashed border-[#3d2d26]"></div>
-                </div>
-
+                <div><h1 className="text-2xl font-black">Jogos</h1><p className="app-subtle text-sm">Professores também entram na brincadeira.</p></div>
                 {showAvatarStore ? (
                   <AvatarStore 
                     xp={acordeCoins}
@@ -3548,44 +3757,20 @@ export default function AreaProfessor() {
                   />
                 ) : !isPlayingAcordeGenius && !isPlayingChordRush && !isPlayingTriadeNinja && !isPlayingRitmoPro && !isPlayingVoiceRush && !isPlayingMetronomeBird && !isPlayingCifrasMusicais ? (
                   <>
-                    {/* Botão de Acesso à Loja */}
-                    <div 
-                      onClick={() => setShowAvatarStore(true)}
-                      className="bg-[#fff8f6] border-8 border-black p-4 shadow-[8px_8px_0_#000] transition-all relative group overflow-hidden cursor-pointer hover:-translate-y-1 hover:shadow-[10px_10px_0_#000]"
-                    >
-                      <div className="absolute top-0 left-0 w-full h-2 bg-[#ff6b00]"></div>
-                      <div className="flex items-center justify-between mt-2">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-[#ffeb3b] border-4 border-black flex items-center justify-center text-2xl shadow-[2px_2px_0_#000]">
-                            🛒
-                          </div>
-                          <div>
-                            <h3 className="text-black font-black text-sm uppercase tracking-widest">LOJA DE ITENS</h3>
-                            <p className="text-[#8e7164] font-black text-[9px] uppercase mt-0.5">Compre cabelos, roupas e acessórios!</p>
-                          </div>
-                        </div>
-                        <div className="flex gap-2">
-                          <div className="bg-[#feccba] border-4 border-black px-2 py-1 flex items-center justify-center font-black text-xs text-[#3d2d26] shadow-[2px_2px_0_#000]">
-                            💰 {acordeCoins} COINS
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
                     {/* Painel de Controle de Evento do Professor */}
                     <div className="bg-[#261812] border-4 border-black p-4 text-center relative overflow-hidden shadow-[4px_4px_0_#000]">
                       <p className="text-[#feccba] font-black text-[9px] uppercase tracking-widest mb-3">
                         🎁 EVENTO DE PONTOS EM DOBRO (PAINEL DO PROFESSOR)
                       </p>
                       <div className="flex flex-wrap gap-2 justify-center">
-                        <button 
+                        <button type="button" 
                           onClick={() => handleSetDoublePoints(null)}
                           className={`px-3 py-1 border-2 border-black font-black text-[8px] uppercase ${doublePointsGame === null ? 'bg-[#ff6b00] text-white shadow-[2px_2px_0_#000]' : 'bg-white text-black'}`}
                         >
                           DESATIVAR
                         </button>
                         {['Acorde Genius', 'Chord Rush', 'Tríade Ninja', 'Ritmo Pro', 'Voice Rush', 'Metrônomo Bird'].map(jogo => (
-                          <button
+                          <button type="button"
                             key={jogo}
                             onClick={() => handleSetDoublePoints(jogo)}
                             className={`px-3 py-1 border-2 border-black font-black text-[8px] uppercase ${doublePointsGame === jogo ? 'bg-[#ff6b00] text-white shadow-[2px_2px_0_#000]' : 'bg-white text-black hover:bg-gray-200'}`}
@@ -3596,97 +3781,24 @@ export default function AreaProfessor() {
                       </div>
                     </div>
 
-                    {/* Grid de Aplicativos (Jogos) */}
-                    <div className="pt-2">
-                      <div className="flex items-center gap-3 mb-4">
-                        <h4 className="text-white font-black text-[10px] uppercase tracking-widest">MINI JOGOS (APPS)</h4>
-                        <div className="flex-1 border-t-2 border-dashed border-[#3d2d26]"></div>
+                    {/* Jogos disponíveis */}
+                    <div className="space-y-3">
+                      <div className="feature gold-bg split-feature">
+                        <div><span className="tiny">Jogar agora</span><h4>Desafio do ritmo</h4><p>Ouça a batida e marque o compasso certo.</p><button type="button" className="btn dark" onClick={() => { setIsPlayingRitmoPro(true); playRetroSound(880, 'square', 0.1); }}>Começar →</button></div>
+                        <div className="feature-art" aria-hidden="true">🥁</div>
                       </div>
-
-                      <div className="grid grid-cols-4 sm:grid-cols-5 gap-4">
-                        
-                        {/* App 1: Genius */}
-                        <button 
-                          onClick={() => {
-                            setIsPlayingAcordeGenius(true);
-                            playRetroSound(880, 'square', 0.1);
-                          }}
-                          className="flex flex-col items-center gap-2 group cursor-pointer hover:-translate-y-1 transition-all"
-                        >
-                          <div className="w-full aspect-square bg-[#ff6b00] border-4 border-black shadow-[4px_4px_0_#000] group-active:translate-y-1 group-active:shadow-none transition-all rounded-xl flex items-center justify-center text-3xl">
-                            🕹️
-                          </div>
-                          <span className="text-white font-black text-[8px] uppercase tracking-widest text-center">Acorde Genius</span>
-                        </button>
-
-                        {/* App 2: Chord Rush */}
-                        <button 
-                          onClick={() => {
-                            setIsPlayingChordRush(true);
-                            playRetroSound(880, 'square', 0.1);
-                          }}
-                          className="flex flex-col items-center gap-2 group cursor-pointer hover:-translate-y-1 transition-all"
-                        >
-                          <div className="w-full aspect-square bg-[#00ff66] border-4 border-black shadow-[4px_4px_0_#000] group-active:translate-y-1 group-active:shadow-none transition-all rounded-xl flex items-center justify-center text-3xl">
-                            🎸
-                          </div>
-                          <span className="text-white font-black text-[8px] uppercase tracking-widest text-center">Chord Rush</span>
-                        </button>
-
-                        {/* App 3: Triade Ninja */}
-                        <button 
-                          onClick={() => {
-                            setIsPlayingTriadeNinja(true);
-                            playRetroSound(880, 'square', 0.1);
-                          }}
-                          className="flex flex-col items-center gap-2 group cursor-pointer hover:-translate-y-1 transition-all"
-                        >
-                          <div className="w-full aspect-square bg-[#a855f7] border-4 border-black shadow-[4px_4px_0_#000] group-active:translate-y-1 group-active:shadow-none transition-all rounded-xl flex items-center justify-center text-3xl">
-                            ⚔️
-                          </div>
-                          <span className="text-white font-black text-[8px] uppercase tracking-widest text-center">Triade Ninja</span>
-                        </button>
-
-                        {/* App 4: MetroBird */}
-                        <button 
-                          onClick={() => {
-                            setIsPlayingMetronomeBird(true);
-                            playRetroSound(880, 'square', 0.1);
-                          }}
-                          className="flex flex-col items-center gap-2 group cursor-pointer hover:-translate-y-1 transition-all relative"
-                        >
-                          <div className="w-full aspect-square bg-[#ff5f00] border-4 border-black shadow-[4px_4px_0_#000] group-active:translate-y-1 group-active:shadow-none transition-all rounded-xl flex items-center justify-center text-3xl relative">
-                            🐦
-                            <span className="absolute -top-1 -right-1 bg-[#00ff66] text-black text-[6px] font-black px-1 py-0.5 border border-black rounded uppercase animate-pulse">
-                              NOVO! 🔥
-                            </span>
-                          </div>
-                          <span className="text-white font-black text-[8px] uppercase tracking-widest text-center">MetroBird</span>
-                        </button>
-
-                        {/* App 5: Cifras Estelares */}
-                        <div 
-                          onClick={() => {
-                            setIsPlayingCifrasMusicais(true);
-                            playRetroSound(880, 'square', 0.1);
-                          }}
-                          className="flex flex-col items-center gap-2 group cursor-pointer relative opacity-100 hover:scale-105 transition-all"
-                        >
-                          <div className="w-full aspect-square bg-[#0f172a] border-4 border-cyan-500 shadow-[4px_4px_0_#0ea5e9] rounded-xl flex items-center justify-center text-3xl relative">
-                            🚀
-                          </div>
-                          <span className="text-cyan-400 font-black text-[8px] uppercase tracking-widest text-center">Cifras Estelares</span>
-                        </div>
-
-                        {/* App 6: Rhythm Hero (Locked) */}
-                        <div className="flex flex-col items-center gap-2 opacity-50 grayscale cursor-not-allowed">
-                          <div className="w-full aspect-square bg-[#8e7164] border-4 border-black shadow-[4px_4px_0_#000] rounded-xl flex items-center justify-center text-3xl">
-                            🔒
-                          </div>
-                          <span className="text-white font-black text-[8px] uppercase tracking-widest text-center">Rhythm Hero</span>
-                        </div>
-
+                      <div className="section-row"><h4>Escolha um jogo</h4></div>
+                      <div className="tile-grid">
+                        <button type="button" className="tile" onClick={() => { setIsPlayingChordRush(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">🎸</span><strong>Chord Rush</strong><small>Acerte os acordes</small></button>
+                        <button type="button" className="tile tint" onClick={() => { setIsPlayingAcordeGenius(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">🎹</span><strong>Acorde Genius</strong><small>Repita a sequência</small></button>
+                        <button type="button" className="tile tint" onClick={() => { setIsPlayingTriadeNinja(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">⚔️</span><strong>Tríade Ninja</strong><small>Encontre as notas</small></button>
+                        <button type="button" className="tile" onClick={() => { setIsPlayingMetronomeBird(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">🐦</span><strong>MetroBird</strong><small>Siga o ritmo</small></button>
+                        <button type="button" className="tile" onClick={() => { setIsPlayingCifrasMusicais(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">🚀</span><strong>Cifras Estelares</strong><small>Explore as cifras</small></button>
+                        <button type="button" className="tile tint" onClick={() => { setIsPlayingVoiceRush(true); playRetroSound(880, 'square', 0.1); }}><span className="glyph">🎤</span><strong>Voice Rush</strong><small>Treine o ouvido</small></button>
                       </div>
+                      <div className="section-row"><h4>Comunidade</h4></div>
+                      <button type="button" className="compact-row w-full text-left" onClick={() => { setActiveProfessorTab('ranking'); fetchRanking(); fetchConquistas(); fetchSolicitacoes(); }}><span className="icon-box">🏆</span><span className="flex-1"><strong>Ranking da semana</strong><small>Veja todos os jogadores</small></span><b>→</b></button>
+                      <button type="button" className="compact-row w-full text-left" onClick={() => setShowAvatarStore(true)}><span className="icon-box">🪙</span><span className="flex-1"><strong>Loja de moedas</strong><small>{acordeCoins} moedas · itens para o avatar</small></span><b>→</b></button>
                     </div>
                   </>
                 ) : isPlayingChordRush ? (
@@ -3748,7 +3860,7 @@ export default function AreaProfessor() {
                 ) : (
                   <div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
                     <div className="flex justify-between items-center">
-                      <button
+                      <button type="button"
                         onClick={() => {
                           setIsPlayingAcordeGenius(false);
                           setGeniusState('idle');
@@ -3780,14 +3892,14 @@ export default function AreaProfessor() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-3 max-w-[200px] mx-auto w-full mt-2">
-                      <button onClick={() => handleGeniusPadClick(0)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 0 ? 'bg-[#00ff66]' : 'bg-[#006622]'}`} />
-                      <button onClick={() => handleGeniusPadClick(1)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 1 ? 'bg-[#ff9900]' : 'bg-[#995c00]'}`} />
-                      <button onClick={() => handleGeniusPadClick(2)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 2 ? 'bg-[#ff0000]' : 'bg-[#990000]'}`} />
-                      <button onClick={() => handleGeniusPadClick(3)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 3 ? 'bg-[#00ccff]' : 'bg-[#007a99]'}`} />
+                      <button type="button" onClick={() => handleGeniusPadClick(0)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 0 ? 'bg-[#00ff66]' : 'bg-[#006622]'}`} />
+                      <button type="button" onClick={() => handleGeniusPadClick(1)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 1 ? 'bg-[#ff9900]' : 'bg-[#995c00]'}`} />
+                      <button type="button" onClick={() => handleGeniusPadClick(2)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 2 ? 'bg-[#ff0000]' : 'bg-[#990000]'}`} />
+                      <button type="button" onClick={() => handleGeniusPadClick(3)} disabled={geniusState !== 'playing'} className={`h-20 border-4 border-black rounded-lg ${geniusActivePad === 3 ? 'bg-[#00ccff]' : 'bg-[#007a99]'}`} />
                     </div>
 
                     <div className="mt-4 flex justify-center gap-4">
-                      <button onClick={startGeniusGame} disabled={geniusState === 'playback' || geniusState === 'playing'} className="bg-[#ff6b00] text-black border-4 border-black px-6 py-3 font-black text-[10px] uppercase shadow-[4px_4px_0_#000] active:translate-y-1 hover:bg-white transition-all disabled:opacity-50">🕹️ INICIAR</button>
+                      <button type="button" onClick={startGeniusGame} disabled={geniusState === 'playback' || geniusState === 'playing'} className="bg-[#ff6b00] text-black border-4 border-black px-6 py-3 font-black text-[10px] uppercase shadow-[4px_4px_0_#000] active:translate-y-1 hover:bg-white transition-all disabled:opacity-50">🕹️ INICIAR</button>
                     </div>
                   </div>
                 )}
@@ -3796,30 +3908,30 @@ export default function AreaProfessor() {
 
             {activeProfessorTab === 'agenda' && (
               <div className="space-y-4 animate-fade-in">
-                <div className="app-panel"><h1>Agenda da semana</h1><p className="app-subtle">Escolha o dia e veja suas aulas.</p></div>
+                <div><h1 className="text-2xl font-black">Agenda da semana</h1><p className="app-subtle text-sm">Escolha o dia e veja suas aulas.</p></div>
                 {/* Calendário Semanal 8-Bit */}
-                <div className="bg-[#261812] border-4 border-black p-3 shadow-[6px_6px_0_#000]">
+                <div className="app-panel">
                   <div className="flex justify-between items-center mb-2">
-                    <h4 className="text-white font-black text-[9px] uppercase tracking-widest flex items-center gap-1">
-                      📅 PLANEJAMENTO SEMANAL
+                    <h4 className="app-section-title">
+                      {format(getWeekDays(agendaWeekOffset)[0], "d 'a'", { locale: ptBR })} {format(getWeekDays(agendaWeekOffset)[6], "d 'de' MMMM", { locale: ptBR })}
                     </h4>
                     <div className="flex items-center gap-1">
-                      <button type="button" onClick={() => handleMudarSemana(-1)} className="px-2 py-1 bg-stone-800 text-white text-[8px] font-black uppercase hover:bg-stone-700 transition-all border border-black shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none">&lt; ANT</button>
+                      <button type="button" onClick={() => handleMudarSemana(-1)} className="app-action app-action--light" aria-label="Semana anterior">‹</button>
                       
                       <span className="text-[#ff6b00] font-black text-[8px] uppercase px-1 hidden sm:inline">
                         {agendaWeekOffset === 0 ? 'Semana Atual' : agendaWeekOffset < 0 ? `${Math.abs(agendaWeekOffset)} Sem. Atrás` : `${agendaWeekOffset} Sem. Frente`}
                       </span>
                       
-                      <button type="button" onClick={() => handleMudarSemana(1)} className="px-2 py-1 bg-stone-800 text-white text-[8px] font-black uppercase hover:bg-stone-700 transition-all border border-black shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none">PRÓX &gt;</button>
+                      <button type="button" onClick={() => handleMudarSemana(1)} className="app-action app-action--light" aria-label="Próxima semana">›</button>
                       
                       {agendaWeekOffset !== 0 && (
-                         <button type="button" onClick={() => { setAgendaWeekOffset(0); setSelectedWeekDay(format(new Date(), 'yyyy-MM-dd')); }} className="px-2 py-1 ml-1 bg-[#ff6b00] text-white text-[8px] font-black uppercase hover:bg-orange-500 transition-all border border-black shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none">HOJE</button>
+                         <button type="button" onClick={() => { setAgendaWeekOffset(0); setSelectedWeekDay(format(new Date(), 'yyyy-MM-dd')); }} className="app-action text-xs">Hoje</button>
                       )}
                     </div>
                   </div>
                   
                   {/* Grid de 7 dias */}
-                  <div className="grid grid-cols-7 gap-1.5">
+                  <div className="week-strip mt-3 mb-0">
                     {getWeekDays(agendaWeekOffset).map((day) => {
                       const dayStr = format(day, 'yyyy-MM-dd');
                       const isSelected = selectedWeekDay === dayStr;
@@ -3829,38 +3941,35 @@ export default function AreaProfessor() {
                       const numDia = format(day, 'dd');
                       
                       // Contagem de aulas para este dia específico
-                      const numAulas = agendaCompleta.filter(
-                        (aula: any) => getAulaLocalDateStr(aula) === dayStr
-                      ).length;
+                      const aulasDia = agendaCompleta.filter(
+                        (aula: any) => getAulaLocalDateStr(aula) === dayStr && aula.status !== 'cancelada'
+                      );
+                      const numAulas = aulasDia.length;
+                      const diaTodoFeito = numAulas > 0 && aulasDia.every((a: any) => ['realizada', 'falta_aluno', 'falta', 'reposicao', 'a_repor'].includes(a.status));
                       
                       return (
                         <button
                           key={dayStr}
                           type="button"
                           onClick={() => setSelectedWeekDay(dayStr)}
-                          className={`flex flex-col items-center justify-between p-1.5 border-2 transition-all active:translate-y-[1px] relative ${
-                            isSelected
-                              ? 'bg-[#ff6b00] border-white text-white shadow-[2px_2px_0_#000] z-10'
-                              : isToday
-                              ? 'bg-[#402a20] border-[#ff6b00] text-[#feccba]'
-                              : 'bg-[#1a0f0a] border-black text-stone-400 hover:bg-[#261812]'
-                          }`}
+                          className={`relative ${isSelected ? 'chosen' : ''} ${isToday && !isSelected ? 'outline outline-2 outline-[#ff6b00]' : ''}`}
+                          aria-pressed={isSelected}
                         >
                           {/* Badge de quantidade de aulas */}
                           {numAulas > 0 && (
                             <span className={`absolute -top-1.5 -right-1 px-1 min-w-[12px] h-3 text-[7px] font-black rounded-full border border-black flex items-center justify-center leading-none ${
-                              isSelected ? 'bg-white text-black' : 'bg-[#ff6b00] text-white'
+                              diaTodoFeito ? 'bg-[#22c55e] text-white' : isSelected ? 'bg-white text-black' : 'bg-[#ff6b00] text-black'
                             }`}>
-                              {numAulas}
+                              {diaTodoFeito ? '✓' : numAulas}
                             </span>
                           )}
                           
-                          <span className="text-[7px] font-black tracking-tighter uppercase leading-none">
+                          <span className="text-[10px] font-black uppercase">
                             {labelDia}
                           </span>
-                          <span className="text-xs font-black italic mt-1 leading-none">
+                          <b>
                             {numDia}
-                          </span>
+                          </b>
                         </button>
                       );
                     })}
@@ -3868,7 +3977,7 @@ export default function AreaProfessor() {
                 </div>
 
                 {/* Filtros de Status */}
-                <div className="flex border-4 border-black bg-black p-1 gap-1 overflow-x-auto scrollbar-hide">
+                <div className="flex gap-2 overflow-x-auto pb-1">
                   {([
                     { id: 'todas', label: '🗂️ TODAS' },
                     { id: 'pendente', label: '⏳ PENDENTES' },
@@ -3879,11 +3988,12 @@ export default function AreaProfessor() {
                       key={filter.id}
                       type="button"
                       onClick={() => setFilterAgendaStatus(filter.id)}
-                      className={`flex-1 py-1.5 px-2 font-black text-[8px] uppercase tracking-wider text-center transition-all shrink-0 ${
+                      className={`min-h-11 border-2 border-black px-3 font-black text-xs text-center shrink-0 ${
                         filterAgendaStatus === filter.id
-                          ? 'bg-[#ff6b00] text-white'
-                          : 'bg-[#261812] text-[#feccba] hover:bg-stone-800'
+                          ? 'bg-[#ffcc22] text-black'
+                          : 'bg-[var(--app-card)] text-[var(--app-text)]'
                       }`}
+                      aria-pressed={filterAgendaStatus === filter.id}
                     >
                       {filter.label}
                     </button>
@@ -3906,11 +4016,7 @@ export default function AreaProfessor() {
 
                     if (aulasDoDia.length === 0) {
                       return (
-                        <div className="p-8 text-center bg-[#261812]/50 border-4 border-dashed border-[#3d2d26] rounded-none">
-                          <p className="text-[#8e7164] font-black text-[9px] uppercase italic">
-                            &gt;&gt; NENHUMA AULA PARA ESTE DIA OU FILTRO
-                          </p>
-                        </div>
+                        <div className="app-panel text-center app-subtle text-sm">Nenhuma aula para este dia ou filtro.</div>
                       );
                     }
 
@@ -3931,38 +4037,17 @@ export default function AreaProfessor() {
                       return (
                         <div
                           key={aula.id}
-                          className="bg-[#fff8f6] border-4 border-black p-4 shadow-[4px_4px_0_#000] relative overflow-hidden"
+                          className="agenda-slot"
                         >
-                          {/* Status Badges */}
-                          {isConcluida && (
-                            <div className="absolute top-0 right-0 px-2 py-0.5 bg-emerald-500 text-white font-black text-[6px] uppercase border-l-2 border-b-2 border-black">
-                              REALIZADA
-                            </div>
-                          )}
-                          {isFalta && (
-                            <div className="absolute top-0 right-0 px-2 py-0.5 bg-red-500 text-white font-black text-[6px] uppercase border-l-2 border-b-2 border-black">
-                              FALTA
-                            </div>
-                          )}
-                          {isConfirmada && (
-                            <div className="absolute top-0 right-0 px-2 py-0.5 bg-blue-500 text-white font-black text-[6px] uppercase border-l-2 border-b-2 border-black">
-                              CONFIRMADA
-                            </div>
-                          )}
-                          {isPendente && (
-                            <div className="absolute top-0 right-0 px-2 py-0.5 bg-[#ff6b00] text-white font-black text-[6px] uppercase border-l-2 border-b-2 border-black animate-pulse">
-                              AGUARDANDO
-                            </div>
-                          )}
+                          <time>{aula.horario?.substring(0, 5) || '—'}</time>
+                          <div className={`agenda-card ${isConcluida ? 'feita' : isFalta ? 'faltou' : ''}`}>
+                          <span className={`status-chip ${isConcluida ? 'done' : ''}`}>
+                            {isConcluida ? 'Realizada' : isFalta ? 'Falta' : isConfirmada ? 'Confirmada' : isPendente ? 'Aguardando' : aula.status}
+                          </span>
 
                           <div className="flex items-center gap-3">
-                            <div className="w-10 h-10 bg-[#feccba] border-4 border-black text-black flex items-center justify-center shrink-0">
-                              <span className="font-black text-lg">♪</span>
-                            </div>
                             <div className="flex-1 min-w-0">
-                              <p className="text-[#ff6b00] font-black text-[8px] uppercase tracking-wider flex items-center gap-1">
-                                <Clock className="w-2.5 h-2.5" /> {formattedDate} @ {aula.horario?.substring(0, 5)}
-                              </p>
+                              <p className="app-subtle text-xs font-bold">{formattedDate}</p>
                                <h4 
                                 onClick={() => {
                                   if (aula.aluno_id) {
@@ -3971,29 +4056,30 @@ export default function AreaProfessor() {
                                     toast.error('Aluno não vinculado a esta aula.');
                                   }
                                 }}
-                                className="text-black font-black text-sm uppercase italic leading-none my-1 truncate cursor-pointer hover:text-[#ff6b00] underline decoration-dashed decoration-2 hover:decoration-solid transition-colors"
+                                className="font-black text-sm my-1 truncate cursor-pointer underline"
                                 title="Clique para ver o histórico do aluno"
                               >
                                 {aula.nome || aula.aluno_nome || 'ALUNO'}
                               </h4>
-                              <p className="text-black/50 font-black text-[7px] uppercase">
+                              <p className="app-subtle text-xs font-bold">
                                 {aula.curso_nome || 'INSTRUMENTO'}
                               </p>
                             </div>
                           </div>
 
-                          <div className="mt-3 pt-3 border-t-2 border-black/10 flex justify-between items-center">
-                            <span className="text-[7px] font-black text-black/40 uppercase">
+                          <div className="mt-3 pt-3 border-t border-[var(--outline)] flex justify-between items-center gap-2">
+                            <span className="app-subtle text-xs font-bold">
                               XP: +{aula.xp_ganho || 50} XP
                             </span>
                             
-                            <button
+                            <button type="button"
                               onClick={() => openRegistroModal(aula)}
-                              className="bg-[#ff6b00] text-white px-2.5 py-1.5 border-2 border-black font-black uppercase text-[7px] shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none transition-all flex items-center gap-1"
+                              className="app-action text-xs"
                             >
                               <BookOpen className="w-3 h-3" /> 
-                              {isConcluida ? 'VER_DIARIO' : 'REGISTRAR_AULA'}
+                              {isConcluida ? 'Ver diário' : 'Registrar aula'}
                             </button>
+                          </div>
                           </div>
                         </div>
                       );
@@ -4006,7 +4092,7 @@ export default function AreaProfessor() {
             {activeProfessorTab === 'perfil' && (
               <div className="space-y-5 animate-fade-in">
                 {(() => { const month = format(new Date(), 'yyyy-MM'); const aulas = agendaCompleta.filter((a: any) => String(a.data || '').startsWith(month) && a.status === 'realizada').length; const bruto = aulas * 30; const teto = [2,17].includes(Number(professorData?.id)) ? 500 : null; const premio = Number(professorData?.valor_premios || 0); const total = (teto === null ? bruto : Math.min(bruto,teto)) + premio; return <div className="app-panel app-panel--brown"><p className="text-xs font-bold text-[#ffcc22]">Saldo a receber · {format(new Date(), 'MMMM', { locale: ptBR })}</p><strong className="block text-3xl mt-2">{total.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</strong><p className="text-xs mt-2">Pago no mês seguinte</p><div className="text-xs mt-4 border-t border-white/30 pt-3 space-y-1"><p>{aulas} aulas realizadas × R$ 30 = {bruto.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</p>{teto !== null && <p>Teto mensal: R$ 500,00</p>}<p>Prêmios de matrícula: {premio.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})} fora do teto</p></div></div>; })()}
-                <div className="app-panel"><h2 className="app-section-title">Aparência</h2><div className="app-theme-control mt-3"><button aria-pressed={choice === null} onClick={() => setTheme(null)}>Celular</button><button aria-pressed={choice === 'light'} onClick={() => setTheme('light')}>Claro</button><button aria-pressed={choice === 'dark'} onClick={() => setTheme('dark')}>Escuro</button></div></div>
+                <div className="app-panel"><h2 className="app-section-title">Aparência</h2><div className="app-theme-control mt-3"><button type="button" aria-pressed={choice === null} onClick={() => setTheme(null)}>Celular</button><button type="button" aria-pressed={choice === 'light'} onClick={() => setTheme('light')}>Claro</button><button type="button" aria-pressed={choice === 'dark'} onClick={() => setTheme('dark')}>Escuro</button></div></div>
                 <details className="app-details app-legacy-section"><summary>Meus dados e disponibilidade</summary><div className="space-y-5">
                 {/* Card Principal de Cadastro */}
                 <div className="bg-[#fff8f6] border-8 border-black p-6 relative shadow-[12px_12px_0_#000]">
@@ -4046,7 +4132,7 @@ export default function AreaProfessor() {
                 <div className="p-6 bg-[#261812] border-8 border-black shadow-[8px_8px_0_#000] text-white">
                   <h3 className="font-black text-[9px] uppercase tracking-widest text-[#ff6b00] mb-4 flex items-center justify-between">
                     <span className="flex items-center gap-2"><span>⚡</span> MINHAS INFORMAÇÕES FINANCEIRAS</span>
-                    <button onClick={() => setIsFinanceiroModalOpen(true)} className="bg-[#ff6b00] text-white font-black text-[7px] px-2 py-1 border-2 border-black active:translate-y-1 active:shadow-none shadow-[2px_2px_0_#000] cursor-pointer">HISTÓRICO COMPLETO</button>
+                    <button type="button" onClick={() => setIsFinanceiroModalOpen(true)} className="bg-[#ff6b00] text-white font-black text-[7px] px-2 py-1 border-2 border-black active:translate-y-1 active:shadow-none shadow-[2px_2px_0_#000] cursor-pointer">HISTÓRICO COMPLETO</button>
                   </h3>
                   <div className="space-y-4">
                     <div>
@@ -4132,7 +4218,7 @@ export default function AreaProfessor() {
                   </div>
 
                   <div className="mt-4 flex justify-end">
-                    <button 
+                    <button type="button" 
                       disabled={salvandoDisponibilidade}
                       onClick={async () => {
                          setSalvandoDisponibilidade(true);
@@ -4180,7 +4266,7 @@ export default function AreaProfessor() {
                             : 'Desativado: Jogos acumulam apenas moedas (coins).'}
                         </p>
                       </div>
-                      <button
+                      <button type="button"
                         onClick={async () => {
                           const token = localStorage.getItem('acorde_token');
                           const newVal = !godModeJogosXp;
@@ -4240,7 +4326,7 @@ export default function AreaProfessor() {
                       </div>
 
                       <div className="flex gap-2 pt-2">
-                        <button
+                        <button type="button"
                           disabled={godModeLoading}
                           onClick={async () => {
                             if (!godModeSelectedAluno || !godModeAmount) return toast.error('Selecione o aluno e o valor!');
@@ -4266,7 +4352,7 @@ export default function AreaProfessor() {
                         >
                           💰 CREDITAR MOEDAS
                         </button>
-                        <button
+                        <button type="button"
                           disabled={godModeLoading}
                           onClick={async () => {
                             if (!godModeSelectedAluno || !godModeAmount) return toast.error('Selecione o aluno e o valor!');
@@ -4298,7 +4384,7 @@ export default function AreaProfessor() {
                 )}
 
                 {/* Botão Logout Vermelho Gigante */}
-                <button
+                <button type="button"
                   onClick={logout}
                   className="w-full bg-[#ff3333] hover:bg-red-700 text-white py-4 border-8 border-black font-black uppercase text-sm shadow-[8px_8px_0_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-3 mt-5"
                 >
@@ -4309,7 +4395,24 @@ export default function AreaProfessor() {
               </div>
             )}
 
-            {activeProfessorTab === 'alunos' && <div className="app-panel"><h1>Meus alunos</h1><p className="app-subtle">Fichas, vídeos e treinos em um lugar.</p><div className="grid grid-cols-2 gap-2 mt-3"><button className="app-action" aria-pressed={studentSection === 'fichas'} onClick={() => setStudentSection('fichas')}>Fichas</button><button className="app-action" aria-pressed={studentSection === 'treinos'} onClick={() => {setStudentSection('treinos'); fetchTreinos();}}>Treinos</button></div></div>}
+            {activeProfessorTab === 'alunos' && <div className="space-y-4">
+              <div><h1 className="text-2xl font-black">Meus alunos</h1><p className="app-subtle text-sm">Veja fichas, vídeos de treino e pedidos de troféu.</p></div>
+              <input type="search" aria-label="Buscar aluno pelo nome" placeholder="Buscar aluno pelo nome" className="w-full min-h-11 border-2 border-black bg-[var(--app-card)] text-[var(--app-text)] px-3 text-sm" value={buscaFichas} onChange={e => setBuscaFichas(e.target.value)} />
+              <div className="feature gold-bg">
+                <span className="tiny">Para acompanhar</span>
+                <h4>{filteredTreinos.filter((t: any) => t.video_url && (!t.video_expira_em || new Date(t.video_expira_em).getTime() > Date.now())).length} vídeos de treino</h4>
+                <p>Ouça e assista aos trechos enviados pelos seus alunos.</p>
+                <button type="button" className="btn" onClick={() => { setStudentSection('treinos'); fetchTreinos(); }}>Ver treinos →</button>
+              </div>
+              <div className="section-row"><h4>Pedidos de troféu</h4><span className="pill">{filteredSolicitacoes.filter((s: any) => s.status === 'pendente').length} pendentes</span></div>
+              {filteredSolicitacoes.filter((s: any) => s.status === 'pendente').map((sol: any) => <div className="student-card" key={sol.id}>
+                <strong>🏅 {sol.aluno?.nome || 'Aluno'}</strong>
+                <small>{sol.conquista?.nome || 'Troféu'} · avaliar pedido</small>
+                <div className="mini-links"><button type="button" onClick={() => handleRevisarSolicitacao(sol.id, 'aprovada')}>Conceder</button><button type="button" onClick={() => handleRevisarSolicitacao(sol.id, 'rejeitada')}>Negar</button></div>
+              </div>)}
+              <div className="section-row"><h4>Alunos</h4><span className="app-subtle text-xs">{alunosList.length} no total</span></div>
+              <div className="grid grid-cols-2 gap-2"><button type="button" className="app-action" aria-pressed={studentSection === 'fichas'} onClick={() => setStudentSection('fichas')}>Fichas</button><button type="button" className="app-action" aria-pressed={studentSection === 'treinos'} onClick={() => {setStudentSection('treinos'); fetchTreinos();}}>Treinos</button></div>
+            </div>}
             {activeProfessorTab === 'alunos' && studentSection === 'fichas' && (() => {
               // Resumo das aulas realizadas de cada aluno, a partir da agenda do professor
               const resumoPorAluno: Record<string, { total: number; ultima: string | null }> = {};
@@ -4327,49 +4430,22 @@ export default function AreaProfessor() {
 
               return (
                 <div className="space-y-4 animate-fade-in pb-24">
-                  <div className="bg-[#fff8f6] border-8 border-black p-5 relative shadow-[8px_8px_0_#000]">
-                    <div className="absolute top-0 right-0 px-3 py-1 bg-emerald-600 text-white font-black text-[8px] uppercase border-l-4 border-b-4 border-black">
-                      FICHAS
-                    </div>
-                    <h3 className="text-black font-black text-lg uppercase italic tracking-tighter mt-1 flex items-center gap-2">
-                      <FileText className="w-5 h-5 text-emerald-600" /> FICHAS DOS MEUS ALUNOS
-                    </h3>
-                    <p className="text-[8px] font-black text-[#8e7164] uppercase tracking-wider mt-1">
-                      Toque em um aluno para ver todas as fichas de aula dele
-                    </p>
-                  </div>
-
-                  <input
-                    type="text"
-                    placeholder="PESQUISAR ALUNO..."
-                    className="w-full bg-white border-4 border-black p-3 font-black text-xs uppercase outline-none focus:bg-[#ffeae1] shadow-[4px_4px_0_#000]"
-                    value={buscaFichas}
-                    onChange={(e) => setBuscaFichas(e.target.value)}
-                  />
-
                   <div className="space-y-2">
-                    {alunosFiltrados.map((aluno: any) => (
-                      <button
-                        key={aluno.id}
-                        onClick={() => handleAbrirHistoricoAluno(aluno.id, aluno.nome)}
-                        className="w-full text-left bg-white border-4 border-black p-3 flex items-center justify-between gap-3 shadow-[4px_4px_0_#000] active:translate-y-[2px] active:shadow-none transition-all"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <h5 className="font-black text-xs uppercase truncate">{aluno.nome}</h5>
-                          <p className="text-[8px] font-bold text-black/60 uppercase">
-                            {aluno.resumo.total} {aluno.resumo.total === 1 ? 'ficha' : 'fichas'}
-                            {aluno.resumo.ultima ? ` • última aula ${format(new Date(aluno.resumo.ultima + 'T12:00:00'), 'dd/MM/yyyy')}` : ' • nenhuma aula realizada'}
-                          </p>
+                    {alunosFiltrados.map((aluno: any) => {
+                      const ultimaFicha = agendaCompleta.filter((a: any) => Number(a.aluno_id) === Number(aluno.id) && a.status === 'realizada').at(-1);
+                      const videos = filteredTreinos.filter((t: any) => Number(t.aluno_id) === Number(aluno.id) && t.video_url && (!t.video_expira_em || new Date(t.video_expira_em).getTime() > Date.now())).length;
+                      return <div className="student-card" key={aluno.id}>
+                        <div className="name-line"><strong>{aluno.nome}</strong><span className="app-subtle text-xs">{ultimaFicha?.curso_nome || aluno.curso || 'Música'}</span></div>
+                        <small>{ultimaFicha ? `Última ficha · ${format(new Date(ultimaFicha.data + 'T12:00:00'), 'dd/MM/yyyy')}` : 'Ainda sem ficha de aula'}</small>
+                        <div className="mini-links flex-wrap">
+                          {ultimaFicha && <button type="button" onClick={() => openPreviewModal(ultimaFicha)}>Ver última ficha →</button>}
+                          <button type="button" onClick={() => handleAbrirHistoricoAluno(aluno.id, aluno.nome)}>Todas as fichas</button>
+                          {videos > 0 && <button type="button" onClick={() => { setStudentSection('treinos'); fetchTreinos(); }}>{videos} vídeo{videos > 1 ? 's' : ''} recente{videos > 1 ? 's' : ''}</button>}
                         </div>
-                        <span className="bg-black text-white px-3 py-1.5 font-black text-[9px] uppercase flex items-center gap-1 shrink-0">
-                          <FileText className="w-3 h-3" /> VER FICHAS
-                        </span>
-                      </button>
-                    ))}
+                      </div>;
+                    })}
                     {alunosFiltrados.length === 0 && (
-                      <div className="py-6 text-center opacity-50 font-black text-[10px] uppercase border-4 border-dashed border-black/20 bg-white">
-                        NENHUM ALUNO ENCONTRADO.
-                      </div>
+                      <div className="app-panel app-subtle text-center text-sm">Nenhum aluno encontrado.</div>
                     )}
                   </div>
                 </div>
@@ -4379,28 +4455,21 @@ export default function AreaProfessor() {
             {activeProfessorTab === 'alunos' && studentSection === 'treinos' && (
               <div className="space-y-4 animate-fade-in pb-10">
                 {/* Cabeçalho da aba Treinos */}
-                <div className="bg-[#fff8f6] border-8 border-black p-5 relative shadow-[8px_8px_0_#000]">
-                  <div className="absolute top-0 right-0 px-3 py-1 bg-[#ff6b00] text-white font-black text-[8px] uppercase border-l-4 border-b-4 border-black">
-                    PRACTICE HUB
-                  </div>
-                  <h3 className="text-black font-black text-lg uppercase italic tracking-tighter mt-1 flex items-center gap-2">
-                    <Flame className="w-5 h-5 text-[#ff6b00] animate-pulse" /> TREINOS DOS ALUNOS
-                  </h3>
-                  <p className="text-[8px] font-black text-[#8e7164] uppercase tracking-wider mt-1">
-                    Acompanhe os check-ins diários e assista às gravações recentes dos alunos!
-                  </p>
+                <div className="app-panel">
+                  <h3 className="app-section-title flex items-center gap-2"><Flame className="w-5 h-5 text-[#ff6b00]" /> Treinos dos alunos</h3>
+                  <p className="app-subtle text-sm">Acompanhe os treinos e assista aos vídeos recentes.</p>
                 </div>
 
                 {/* Pesquisa e Fichas de Aulas Passadas */}
-                <div className="bg-[#fff8f6] border-4 border-black p-4 shadow-[4px_4px_0_#000]">
-                  <h4 className="font-black text-black uppercase text-xs mb-3 flex items-center gap-2">
+                <div className="app-panel">
+                  <h4 className="font-black text-sm mb-3 flex items-center gap-2">
                     <FileText className="w-4 h-4 text-emerald-600" /> FICHAS DE AULAS ANTERIORES
                   </h4>
                   <div className="flex gap-2 mb-4">
                     <input 
                       type="text" 
                       placeholder="PESQUISAR POR NOME DO ALUNO..." 
-                      className="flex-1 bg-white border-2 border-black p-2 font-black text-xs uppercase outline-none focus:bg-[#ffeae1]"
+                      className="flex-1 min-w-0 bg-[var(--app-card)] text-[var(--app-text)] border-2 border-black p-2 font-bold text-sm"
                       value={searchTreino}
                       onChange={(e) => setSearchTreino(e.target.value)}
                     />
@@ -4408,12 +4477,12 @@ export default function AreaProfessor() {
                   {searchTreino.length > 0 && (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-60 overflow-y-auto pr-2">
                       {agendaCompleta.filter(a => a.status === 'realizada' && a.aluno_nome?.toLowerCase().includes(searchTreino.toLowerCase())).map(aula => (
-                        <div key={aula.id} className="bg-white border-2 border-black p-3 flex justify-between items-center shadow-[2px_2px_0_#000]">
+                        <div key={aula.id} className="app-details flex justify-between items-center gap-2">
                           <div className="min-w-0 flex-1 pr-2">
-                            <h5 className="font-black text-[10px] uppercase truncate">{aula.aluno_nome}</h5>
-                            <p className="text-[8px] font-bold text-black/60 uppercase">{format(new Date((aula.data || '2099-12-31') + 'T12:00:00'), 'dd/MM/yyyy')} - {aula.curso_nome || 'Música'}</p>
+                            <h5 className="font-black text-sm truncate">{aula.aluno_nome}</h5>
+                            <p className="app-subtle text-xs">{format(new Date((aula.data || '2099-12-31') + 'T12:00:00'), 'dd/MM/yyyy')} - {aula.curso_nome || 'Música'}</p>
                           </div>
-                          <button
+                          <button type="button"
                             onClick={() => openPreviewModal(aula)}
                             className="bg-black text-white px-3 py-1.5 border-2 border-black font-black text-[9px] uppercase shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none flex items-center gap-1 shrink-0"
                           >
@@ -4474,7 +4543,7 @@ export default function AreaProfessor() {
                       return (
                         <div
                           key={treino.id}
-                          className="bg-[#fff8f6] border-4 border-black p-4 shadow-[4px_4px_0_#000] relative overflow-hidden"
+                          className="app-panel relative overflow-hidden"
                         >
                           <div className="flex items-center gap-3">
                             {/* Foto ou Inicial */}
@@ -4498,7 +4567,7 @@ export default function AreaProfessor() {
                                     handleAbrirHistoricoAluno(treino.aluno_id, (treino.alunos || treino.aluno)?.nome || 'ALUNO');
                                   }
                                 }}
-                                className="text-black font-black text-sm uppercase italic leading-none my-1.5 truncate cursor-pointer hover:text-[#ff6b00] underline decoration-dashed decoration-1 hover:decoration-solid transition-colors"
+                                className="font-black text-sm leading-none my-1.5 truncate cursor-pointer underline"
                               >
                                 {(treino.alunos || treino.aluno)?.nome || 'ALUNO DESCONHECIDO'}
                               </h4>
@@ -4515,16 +4584,16 @@ export default function AreaProfessor() {
 
                           {/* Seção do Vídeo demonstrativo curto */}
                           {treino.video_url && !isExpirado ? (
-                            <div className="mt-3 border-t-2 border-black/10 pt-3 flex justify-between items-center bg-[#261812]/5 p-2.5 border-2 border-black">
+                            <div className="mt-3 pt-3 flex justify-between items-center gap-2 bg-[var(--app-alt)] p-2.5 border-2 border-black">
                               <div className="min-w-0">
                                 <span className="text-[7.5px] font-black text-[#ff6b00] uppercase tracking-widest block leading-none">
                                   📹 VÍDEO DO TREINO
                                 </span>
-                                <span className="text-[6.5px] font-black text-black/55 uppercase tracking-wider block mt-1">
+                                <span className="app-subtle text-xs block mt-1">
                                   ⏳ {tempoRestanteStr}
                                 </span>
                               </div>
-                              <button
+                              <button type="button"
                                 onClick={() => {
                                   setSelectedTreinoVideo(treino.video_url);
                                   setIsTreinoVideoModalOpen(true);
@@ -4537,10 +4606,10 @@ export default function AreaProfessor() {
                             </div>
                           ) : (
                             <div className="mt-3 border-t-2 border-black/10 pt-3 flex items-center justify-between">
-                              <span className="text-[7px] font-black text-black/40 uppercase">
+                              <span className="app-subtle text-xs font-bold">
                                 check-in simples de treino
                               </span>
-                              <span className="text-[6.5px] font-black text-[#8e7164] uppercase tracking-wider">
+                              <span className="app-subtle text-xs font-bold">
                                 sem vídeo enviado
                               </span>
                             </div>
@@ -4624,13 +4693,13 @@ export default function AreaProfessor() {
 
                               {/* Ações de Decisão */}
                               <div className="flex items-center gap-2 shrink-0 self-end sm:self-auto">
-                                <button
+                                <button type="button"
                                   onClick={() => handleRevisarSolicitacao(sol.id, 'aprovada')}
                                   className="bg-[#2ecc71] hover:bg-[#27ae60] text-white px-2 py-1.5 border-2 border-black font-black uppercase text-[8px] shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1"
                                 >
                                   CONCEDER ✅
                                 </button>
-                                <button
+                                <button type="button"
                                   onClick={() => handleRevisarSolicitacao(sol.id, 'rejeitada')}
                                   className="bg-[#ff3333] hover:bg-red-700 text-white px-2 py-1.5 border-2 border-black font-black uppercase text-[8px] shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-1"
                                 >
@@ -4649,7 +4718,7 @@ export default function AreaProfessor() {
                       <Trophy className="w-4 h-4 text-white" /> HALL DA FAMA
                     </h3>
                   </div>
-                  <button
+                  <button type="button"
                     onClick={() => {
                       setAssignData({ aluno_id: '', conquista_id: '' });
                       setIsAssignModalOpen(true);
@@ -4788,7 +4857,7 @@ export default function AreaProfessor() {
                               </div>
                               <div className="text-right shrink-0 flex flex-col items-end gap-1">
                                 <p className="font-black text-xs italic text-[#ff6b00] leading-none">{player.xp} XP</p>
-                                <button
+                                <button type="button"
                                   onClick={(e) => { e.stopPropagation(); setAssignData({ aluno_id: String(player.id), conquista_id: '' }); setIsAssignModalOpen(true); fetchConquistas(); }}
                                   className="bg-[#ff6b00] text-white px-2 py-0.5 border-2 border-black font-black text-[7px] shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none transition-all flex items-center gap-0.5"
                                 >
@@ -4826,7 +4895,7 @@ export default function AreaProfessor() {
             
             {/* Fechar botão */}
             <div className="absolute top-4 right-4">
-              <button 
+              <button type="button" 
                 onClick={() => setIsCreateModalOpen(false)} 
                 className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all"
               >
@@ -4846,7 +4915,7 @@ export default function AreaProfessor() {
               </p>
             </div>
 
-            <form onSubmit={criarNovaAulaAvulsa} className="space-y-4">
+            <form noValidate onSubmit={criarNovaAulaAvulsa} onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }} className="space-y-4">
               
               {/* Seleção de Aluno */}
               <div>
@@ -4945,6 +5014,7 @@ export default function AreaProfessor() {
               <div className="pt-2">
                 <button
                   type="submit"
+                  data-salvar-ficha="sim"
                   className="w-full bg-[#ff6b00] text-white py-4 border-4 border-black font-black uppercase shadow-[6px_6px_0_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2"
                 >
                   <CheckCircle2 className="w-5 h-5" /> ENVIAR E SALVAR AULA
@@ -4957,11 +5027,9 @@ export default function AreaProfessor() {
 
       {/* MUSICLASS: MODAL DE REGISTRO DE AULA EXISTENTE */}
       {isModalOpen && selectedAula && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
-          <div className={`bg-[#fff8f6] border-0 sm:border-8 border-black p-4 sm:p-6 relative shadow-none sm:shadow-[12px_12px_0_#000] w-full min-h-screen sm:min-h-0 sm:max-h-[92vh] overflow-y-auto transition-all duration-300 ${mcActiveTab === 'geral' ? 'max-w-md' : 'max-w-4xl'}`}>
-            
-            {/* Header da proposta aprovada */}
-            <div className="editor-head justify-between -mx-4 -mt-4 sm:-mx-6 sm:-mt-6 mb-4">
+        <div className="registro-aula fixed inset-0 z-50 bg-[#fff8f6] flex flex-col" style={{ height: '100dvh' }}>
+            {/* Cabeçalho fixo */}
+            <div className="editor-head justify-between shrink-0" style={{ paddingTop: 'max(10px, env(safe-area-inset-top))' }}>
               <div className="flex items-center gap-3 min-w-0">
                 <button 
                   type="button" 
@@ -4988,7 +5056,8 @@ export default function AreaProfessor() {
               </button>
             </div>
 
-            <form onSubmit={salvarDiarioAula} className="space-y-4">
+            <form id="form-registro-aula" noValidate onSubmit={salvarDiarioAula} className="flex-1 min-h-0 flex flex-col" onKeyDown={(e) => { if (e.key === 'Enter' && (e.target as HTMLElement).tagName === 'INPUT') e.preventDefault(); }}>
+              <div className="flex-1 overflow-y-auto"><div className="w-full max-w-3xl mx-auto px-4 py-4 sm:px-6 space-y-4">
               
               {showFichaChoice && (
                 <div className="border-4 border-dashed border-[#ff6b00] bg-[#feccba]/10 p-4 space-y-3 mb-4 font-mono">
@@ -5016,6 +5085,16 @@ export default function AreaProfessor() {
                     </button>
                   </div>
                 </div>
+              )}
+
+              {selectedAula.type !== 'experimental' && selectedAula.aluno_id && (
+                <button
+                  type="button"
+                  onClick={() => handleAbrirHistoricoAluno(selectedAula.aluno_id, selectedAula.nome || selectedAula.aluno_nome || 'Aluno')}
+                  className="w-full py-2.5 bg-white text-black border-2 border-black text-xs font-black uppercase shadow-[2px_2px_0_#000] active:translate-y-[1px]"
+                >
+                  📂 Pegar uma ficha antiga deste aluno
+                </button>
               )}
 
               {/* 1. Presença em botões grandes */}
@@ -5049,8 +5128,10 @@ export default function AreaProfessor() {
               {/* Montadores de conteúdo Musiclass */}
               {renderMusiclassTabs(false)}
 
-              {/* Barra inferior de ações */}
-              <div className="editor-bottom -mx-4 -mb-4 sm:-mx-6 sm:-mb-6 mt-4">
+              </div></div>
+
+              {/* Barra inferior fixa */}
+              <div className="editor-bottom shrink-0" style={{ paddingBottom: 'max(14px, env(safe-area-inset-bottom))' }}>
                 <button
                   type="button"
                   onClick={() => setIsPreviewOpen(true)}
@@ -5060,266 +5141,97 @@ export default function AreaProfessor() {
                 </button>
                 <button
                   type="submit"
-                  className="btn orange"
+                  data-salvar-ficha="sim"
+                  disabled={salvandoFicha}
+                  className="btn orange disabled:opacity-60"
                 >
-                  Salvar ficha →
+                  {salvandoFicha ? 'Salvando…' : 'Salvar ficha →'}
                 </button>
               </div>
             </form>
-          </div>
         </div>
       )}
 
       {/* MODAL DE PRE-VISUALIZACAO E IMPRESSÃO (PDF) */}
-      {isPreviewOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overflow-y-auto">
-          <div className="bg-[#fff8f6] border-8 border-black w-full max-w-4xl max-h-[90vh] overflow-y-auto relative shadow-[12px_12px_0_#000]">
-            {/* Controles do modal (ocultos na impressão via CSS print:hidden) */}
-            <div className="sticky top-0 z-10 flex justify-end gap-2 p-4 bg-[#fff8f6] border-b-4 border-black print:hidden" data-html2canvas-ignore>
-              <button
-                type="button"
-                onClick={handleDownloadPdf}
-                className="bg-emerald-500 text-white px-3 py-2 border-2 border-black font-black text-xs uppercase shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all flex items-center gap-1.5"
-              >
-                <span>⬇️</span> BAIXAR PDF
-              </button>
-              <button 
-                type="button"
-                onClick={() => setIsPreviewOpen(false)} 
-                className="bg-black text-white p-2 border-2 border-black shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all"
-              >
-                <XCircle className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* CONTEÚDO PEDAGÓGICO */}
-            <div ref={pdfRef} className="print-area p-8 space-y-6 font-['Space_Mono'] bg-[#fff8f6]">
-              {/* Cabeçalho */}
-              <div className="border-b-4 border-black pb-4 text-center">
-                <span className="font-black bg-[#ff6b00] text-white text-[10px] px-3 py-1 uppercase tracking-widest border-2 border-black shadow-[2px_2px_0_#000]">
-                  STUDIO ACORDE
-                </span>
-                <h1 className="text-2xl font-black text-black uppercase italic mt-4">
-                  DIÁRIO PEDAGÓGICO DE AULA
-                </h1>
-                <p className="text-xs font-black text-[#ff6b00] uppercase tracking-wider mt-1">
-                  Musiclass v2
-                </p>
+      {isPreviewOpen && (() => {
+        const fichaAula = {
+          ...(selectedAula || {}),
+          data: isCreateModalOpen ? newAulaData : selectedAula?.data,
+          midias: isCreateModalOpen ? newAulaMidias : midias,
+          conteudo: JSON.stringify({
+            isRich: true,
+            conteudoText: isCreateModalOpen ? newAulaConteudo : conteudo,
+            tarefaCasaText: isCreateModalOpen ? newAulaTarefa : tarefaCasa,
+            chords: mcChords, scales: mcScales, exercises: mcExercises, recordings: mcRecordings,
+            tablatures: mcTablatures, drums: mcDrums, melody: mcMelody, images: mcImages, checklist: mcChecklist
+          })
+        };
+        const alunoNomeFicha = isCreateModalOpen
+          ? (alunosList.find(a => a.id === newAulaAlunoId)?.nome || 'Aluno')
+          : (selectedAula?.nome || selectedAula?.aluno_nome || 'Aluno');
+        const profNomeFicha = selectedAula?.professor_nome || professorData?.nome;
+        const instFicha = isCreateModalOpen ? newAulaCurso : selectedAula?.curso_nome;
+        const alunoObjFicha = alunosList.find(a => String(a.id) === String(isCreateModalOpen ? newAulaAlunoId : selectedAula?.aluno_id));
+        const telefoneFicha = selectedAula?.telefone || alunoObjFicha?.telefone || alunoObjFicha?.responsavel_telefone || '';
+        const dadosFicha = { aula: fichaAula, alunoNome: alunoNomeFicha, professorNome: profNomeFicha, instrumento: instFicha };
+        const enviarWhats = async () => {
+          if (enviandoWhats) return;
+          const texto = `Olá, ${String(alunoNomeFicha).split(' ')[0]}! Segue a ficha da nossa aula de ${instFicha || 'música'} 🎵 Bons estudos! — Studio Acorde`;
+          try {
+            // gerado na hora (sem esperar), para o celular aceitar abrir o Compartilhar
+            const arq = gerarArquivoFicha(dadosFicha, nomeArquivoFicha(alunoNomeFicha, fichaAula.data));
+            setEnviandoWhats(true);
+            const r = await enviarArquivoWhatsApp(arq, telefoneFicha, texto);
+            if (r === 'baixado') toast.success('PDF baixado e WhatsApp do aluno aberto: é só anexar o PDF na conversa.');
+          } catch (err) {
+            console.error(err);
+            toast.error('Não foi possível enviar agora. Tente de novo.');
+          } finally {
+            setEnviandoWhats(false);
+          }
+        };
+        return (
+          <div className="fixed inset-0 z-[60] bg-black/70 flex items-stretch md:items-center justify-center md:p-4">
+            <div className="bg-[#fafaf9] w-full md:max-w-[640px] h-full md:h-auto md:max-h-[92vh] md:rounded-2xl flex flex-col overflow-hidden" style={{ colorScheme: 'light' }}>
+              <div className="flex items-center justify-between gap-2 px-4 pt-[max(12px,env(safe-area-inset-top))] pb-3 bg-white border-b border-gray-200">
+                <button type="button" onClick={() => setIsPreviewOpen(false)} className="text-gray-900 font-bold text-base px-2 py-1">‹ Voltar</button>
+                <button
+                  type="button"
+                  onClick={enviarWhats}
+                  disabled={enviandoWhats}
+                  className="bg-[#25D366] text-white font-extrabold text-sm px-4 py-2.5 rounded-lg disabled:opacity-60 shadow"
+                >
+                  {enviandoWhats ? 'Abrindo…' : '📲 Enviar no WhatsApp'}
+                </button>
+                <button
+                  type="button"
+                  disabled={gerandoPdfFicha}
+                  onClick={async () => {
+                    setGerandoPdfFicha(true);
+                    const id = toast.loading('Gerando o PDF da ficha...');
+                    try {
+                      baixarFichaPdf(dadosFicha, nomeArquivoFicha(alunoNomeFicha, fichaAula.data));
+                      toast.success('PDF baixado!', { id });
+                    } catch (err) {
+                      console.error(err);
+                      toast.error('Não foi possível gerar o PDF agora.', { id });
+                    } finally {
+                      setGerandoPdfFicha(false);
+                    }
+                  }}
+                  className="bg-white text-gray-800 border border-gray-300 font-bold text-xs px-3 py-2 rounded-lg disabled:opacity-60"
+                  title="Baixar PDF"
+                >
+                  {gerandoPdfFicha ? '…' : '⬇ PDF'}
+                </button>
               </div>
-
-              {/* Informações Gerais */}
-              <div className="grid grid-cols-2 gap-4 border-4 border-black p-4 bg-white">
-                <div>
-                  <p className="text-[10px] font-black text-[#8e7164] uppercase">Aluno</p>
-                  <p className="text-sm font-black text-black uppercase">
-                    {isCreateModalOpen 
-                      ? (alunosList.find(a => a.id === newAulaAlunoId)?.nome || 'Não Selecionado')
-                      : (selectedAula?.nome || selectedAula?.aluno_nome || 'N/A')}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-black text-[#8e7164] uppercase">Curso / Instrumento</p>
-                  <p className="text-sm font-black text-black uppercase">
-                    {isCreateModalOpen ? newAulaCurso : (selectedAula?.curso_nome || 'Regular')}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-black text-[#8e7164] uppercase">Data</p>
-                  <p className="text-sm font-black text-black">
-                    {isCreateModalOpen 
-                      ? (newAulaData ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(newAulaData)) : '')
-                      : (selectedAula?.data ? new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC' }).format(new Date(selectedAula.data)) : '')}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[10px] font-black text-[#8e7164] uppercase">Horário</p>
-                  <p className="text-sm font-black text-black">
-                    {isCreateModalOpen ? newAulaHorario : (selectedAula?.horario?.substring(0, 5) || '')}
-                  </p>
-                </div>
+              <div className="flex-1 overflow-y-auto p-3 md:p-4">
+                <FichaAula aula={fichaAula} alunoNome={alunoNomeFicha} professorNome={profNomeFicha} instrumento={instFicha} />
               </div>
-
-              {/* Conteúdo Trabalhado */}
-              <div className="space-y-2 break-inside-avoid">
-                <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                  📝 CONTEÚDO TRABALHADO
-                </h3>
-                <div className="border-4 border-black p-4 bg-white text-xs whitespace-pre-wrap font-bold uppercase text-black">
-                  {isCreateModalOpen ? newAulaConteudo : conteudo}
-                </div>
-              </div>
-
-              {/* Tarefa de Casa */}
-              <div className="space-y-2 break-inside-avoid">
-                <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                  🎯 DESAFIO / TAREFA DE CASA
-                </h3>
-                <div className="border-4 border-black p-4 bg-white text-xs whitespace-pre-wrap font-bold uppercase text-[#ff6b00]">
-                  {isCreateModalOpen ? newAulaTarefa : tarefaCasa}
-                </div>
-              </div>
-
-              {/* Acordes */}
-              {mcChords.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                    🎸 ACORDES TRABALHADOS
-                  </h3>
-                  {Object.entries(
-                    mcChords.reduce((groups: Record<string, any[]>, chord) => {
-                      const groupName = chord.group || 'GERAL';
-                      if (!groups[groupName]) groups[groupName] = [];
-                      groups[groupName].push(chord);
-                      return groups;
-                    }, {})
-                  ).map(([groupName, chords]) => (
-                    <div key={groupName} className="border-4 border-black bg-white p-4 space-y-4">
-                      <div className="bg-black text-[#ff6b00] px-2 py-0.5 text-[8px] font-black uppercase tracking-widest inline-block">
-                        GRUPO: {groupName}
-                      </div>
-                      <div className="grid grid-cols-2 gap-4 items-start">
-                        {(chords as any[]).map((ch, idx) => {
-                          const isTeclado = ch.instrument?.toLowerCase().includes('teclado') || ch.instrument?.toLowerCase().includes('piano');
-                          return (
-                            <div key={idx} className="border-2 border-black p-1 bg-white w-full break-inside-avoid">
-                              <ChordVisualizer
-                                instrument={ch.instrument || mcPlaygroundInstrument}
-                                chordNotes={ch.notes || []}
-                                root={ch.root}
-                                type={ch.typeId}
-                                ext={ch.extId}
-                                bass={ch.bass}
-                                notesWithIndices={ch.notesWithIndices}
-                                isCustom={ch.isCustom}
-                              />
-                            </div>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Escalas */}
-              {mcScales.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                    🎼 ESCALAS E DIGITAÇÃO
-                  </h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {mcScales.map((sc, idx) => (
-                      <div key={idx} className="border-4 border-black p-4 bg-white space-y-1">
-                        <p className="text-[10px] font-black uppercase text-[#ff6b00]">{sc.name}</p>
-                        <p className="text-xs font-black text-black tracking-widest">{sc.notes?.join(' - ')}</p>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Tablatura */}
-              {mcTablatures.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                    📝 TABLATURA
-                  </h3>
-                  {mcTablatures.map((tab, idx) => (
-                    <div key={idx} className="border-4 border-black p-4 bg-white space-y-2">
-                      <p className="text-[10px] font-black uppercase text-[#ff6b00]">{tab.name}</p>
-                      <div className="overflow-x-auto">
-                        <div className="grid gap-px" style={{ gridTemplateColumns: 'auto repeat(16, 1fr)', minWidth: '340px' }}>
-                          {['e','B','G','D','A','E'].map((str, strIdx) => (
-                            <React.Fragment key={strIdx}>
-                              <div className="flex items-center justify-center bg-[#261812] text-[#ff6b00] font-black text-[7px] border border-black px-1 min-w-[16px]">{str}</div>
-                              {Array.from({ length: 16 }).map((_, beat) => (
-                                <div key={beat} className="h-6 flex items-center justify-center bg-white border border-black/20 text-[10px] font-black">
-                                  {tab.matrix?.[strIdx]?.[beat] || '-'}
-                                </div>
-                              ))}
-                            </React.Fragment>
-                          ))}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Bateria */}
-              {mcDrums.length > 0 && (
-                <div className="space-y-2">
-                  <h3 className="text-xs font-black uppercase bg-[#261812] text-white px-2 py-1 inline-block">
-                    🥁 RITMOS E BATERIA
-                  </h3>
-                  {mcDrums.map((drum, idx) => (
-                    <div key={idx} className="border-4 border-black p-4 bg-white space-y-2">
-                      <div className="flex justify-between items-center">
-                        <p className="text-[10px] font-black uppercase text-[#ff6b00]">{drum.name}</p>
-                        <span className="text-[9px] font-mono text-black font-black">{drum.bpm} BPM</span>
-                      </div>
-                      <DrumsVisualizer rhythmName={drum.name} />
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Melodia */}
-              {mcMelody.length > 0 && (
-                <div className="bg-[#f8f9fa] border-4 border-black p-4 space-y-4 shadow-[6px_6px_0_#000] rounded-xl font-['Inter']">
-                  <div className="flex flex-col sm:flex-row gap-6">
-                    <div className="flex-1 space-y-5">
-                      <h4 className="text-sm font-black text-black uppercase tracking-widest border-b-2 border-black/10 pb-2">
-                        🎹 SOLOS E MELODIAS (BIMANUAL)
-                      </h4>
-                      {mcMelody.map((mel, idx) => (
-                        <div key={idx} className="space-y-4">
-                          {mel.name && mel.name !== 'NOVA MELODIA / GUIA' && (
-                            <p className="text-xs font-black uppercase text-gray-500">{mel.name}</p>
-                          )}
-                          {Array.isArray(mel.phrases) && mel.phrases.length > 1 ? (
-                            <div className="space-y-4">
-                              {mel.phrases.map((phrase: string[], pIdx: number) => (
-                                <div key={pIdx} className="space-y-3">
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-[#ff6b00] font-black text-xs sm:text-sm uppercase tracking-wider">PARTE {pIdx + 1}</span>
-                                    <div className="flex-1 border-t-2 border-dashed border-gray-300"></div>
-                                  </div>
-                                  <div className="flex flex-wrap gap-2">
-                                    {phrase.map((note: string, nIdx: number) => (
-                                      <div key={nIdx} className="bg-[#1e40af] text-white shadow-[0_4px_0_#1e3a8a] active:shadow-[0_0_0_#1e3a8a] active:translate-y-1 transition-all rounded-lg px-4 py-2 text-sm sm:text-base font-black uppercase flex items-center justify-center min-w-[40px]">
-                                        {translateNote(note)}
-                                      </div>
-                                    ))}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                          ) : (
-                            <div className="space-y-3">
-                              <div className="flex items-center gap-2">
-                                <span className="text-[#ff6b00] font-black text-xs sm:text-sm uppercase tracking-wider">MELODIA</span>
-                                <div className="flex-1 border-t-2 border-dashed border-gray-300"></div>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {Array.isArray(mel.notes) && mel.notes.map((note: string, nIdx: number) => (
-                                  <div key={nIdx} className="bg-[#1e40af] text-white shadow-[0_4px_0_#1e3a8a] active:shadow-[0_0_0_#1e3a8a] active:translate-y-1 transition-all rounded-lg px-4 py-2 text-sm sm:text-base font-black uppercase flex items-center justify-center min-w-[40px]">
-                                    {translateNote(note)}
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* Modal de Ferramentas */}
       {showTools && (
@@ -5341,7 +5253,7 @@ export default function AreaProfessor() {
                 </h2>
                 <p className="text-[8px] font-black text-[#8e7164] uppercase tracking-widest">Clique para carregar na grade atual</p>
               </div>
-              <button onClick={() => setShowBibliotecaModal(null)} className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all">
+              <button type="button" onClick={() => setShowBibliotecaModal(null)} className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all">
                 ✕
               </button>
             </header>
@@ -5356,7 +5268,7 @@ export default function AreaProfessor() {
                     <div className="flex items-center justify-between">
                       <p className="font-black text-[10px] uppercase text-black">{mat.titulo}</p>
                       <div className="flex gap-2">
-                        <button
+                        <button type="button"
                           onClick={() => {
                             if (showBibliotecaModal === 'tablatura') {
                               setNewTabName(mat.titulo);
@@ -5369,7 +5281,7 @@ export default function AreaProfessor() {
                         >
                           📥 CARREGAR
                         </button>
-                        <button
+                        <button type="button"
                           onClick={() => deleteMaterialSalvo(mat.id)}
                           className="bg-red-600 text-white px-2 py-1 border-2 border-black font-black text-[8px] uppercase shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none"
                         >
@@ -5408,7 +5320,7 @@ export default function AreaProfessor() {
             
             {/* Fechar botão */}
             <div className="absolute top-4 right-4">
-              <button 
+              <button type="button" 
                 onClick={() => setIsAssignModalOpen(false)} 
                 className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all cursor-pointer"
               >
@@ -5488,7 +5400,7 @@ export default function AreaProfessor() {
             
             {/* Fechar botão */}
             <div className="absolute top-4 right-4">
-              <button 
+              <button type="button" 
                 onClick={() => {
                   setIsHistoricoModalOpen(false);
                   playRetroSound(146.83, 'sawtooth', 0.15); // som retrô de fechar
@@ -5590,26 +5502,38 @@ export default function AreaProfessor() {
                         <span className="text-[7.5px] font-black text-black/55 uppercase tracking-widest block mb-0.5">
                           💡 CONTEÚDO PRATICADO:
                         </span>
-                        <p className="text-[10px] text-black font-semibold bg-stone-50 p-2 border-2 border-black whitespace-pre-line leading-relaxed">
-                          {aula.conteudo || 'Nenhum diário registrado.'}
-                        </p>
+                        {(() => { const rf = resumoFicha(aula); return (
+                          <div className="text-sm text-black bg-stone-50 p-2.5 border-2 border-black leading-relaxed space-y-1">
+                            <p className="whitespace-pre-line font-semibold">{rf.texto || (rf.itens.length ? 'Ficha com conteúdo musical:' : 'Nenhum diário registrado.')}</p>
+                            {rf.itens.map((it, i) => <p key={i} className="text-xs font-bold">{it}</p>)}
+                          </div>
+                        ); })()}
                       </div>
 
                       {/* Tarefa de Casa */}
-                      {aula.tarefa_casa && (
+                      {resumoFicha(aula).tarefa && (
                         <div>
                           <span className="text-[7.5px] font-black text-[#ff6b00] uppercase tracking-widest block mb-0.5">
                             📝 TAREFA DE CASA / MISSÃO:
                           </span>
-                          <p className="text-[10px] text-black font-semibold bg-[#fff8f6] p-2 border-2 border-[#ff6b00] whitespace-pre-line leading-relaxed">
-                            {aula.tarefa_casa}
+                          <p className="text-sm text-black font-semibold bg-[#fff8f6] p-2.5 border-2 border-[#ff6b00] whitespace-pre-line leading-relaxed">
+                            {resumoFicha(aula).tarefa}
                           </p>
                         </div>
                       )}
 
+                      {isModalOpen && selectedAula && String(selectedAula.originalId) !== String(aula.id) && (
+                        <button type="button"
+                          onClick={() => usarFichaAntiga(aula)}
+                          className="w-full bg-[#ff6b00] text-white py-3 border-2 border-black font-black text-xs uppercase shadow-[3px_3px_0_#000] active:translate-y-[1px] active:shadow-none"
+                        >
+                          🔁 Usar esta ficha na aula de hoje
+                        </button>
+                      )}
+
                       {/* Professor + ficha completa */}
                       <div className="flex items-center justify-between gap-2">
-                        <button
+                        {!isModalOpen && <button type="button"
                           onClick={() => {
                             setIsHistoricoModalOpen(false);
                             openPreviewModal({
@@ -5625,7 +5549,7 @@ export default function AreaProfessor() {
                           className="bg-black text-white px-3 py-1.5 border-2 border-black font-black text-[8px] uppercase shadow-[2px_2px_0_#ff6b00] active:translate-y-[1px] active:shadow-none flex items-center gap-1"
                         >
                           <FileText className="w-3 h-3" /> ABRIR FICHA COMPLETA
-                        </button>
+                        </button>}
                         <span className="text-[7px] font-black text-black/30 uppercase">
                           Instrutor: {aula.professores?.nome || 'HUB'}
                         </span>
@@ -5647,7 +5571,7 @@ export default function AreaProfessor() {
             
             {/* Fechar botão */}
             <div className="absolute top-4 right-4 z-10">
-              <button 
+              <button type="button" 
                 onClick={() => {
                   setIsNotifDrawerOpen(false);
                   playRetroSound(146.83, 'sawtooth', 0.15); // som retrô de fechar
@@ -5667,7 +5591,7 @@ export default function AreaProfessor() {
                   🔔 NOTIFICAÇÕES
                 </h2>
                 {notificacoes.length > 0 && (
-                  <button
+                  <button type="button"
                     onClick={limparNotificacoes}
                     className="bg-[#ff3333] hover:bg-red-700 text-white border-2 border-black font-black uppercase text-[7.5px] px-2 py-1.5 shadow-[2px_2px_0_#000] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                   >
@@ -5764,7 +5688,7 @@ export default function AreaProfessor() {
             
             {/* Fechar botão */}
             <div className="absolute top-4 right-4 z-10">
-              <button 
+              <button type="button" 
                 onClick={() => {
                   setIsTreinoVideoModalOpen(false);
                   setSelectedTreinoVideo(null);
@@ -5828,7 +5752,7 @@ export default function AreaProfessor() {
       {isFinanceiroModalOpen && (
         <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 font-['Space_Mono']">
           <div className="bg-[#261812] border-8 border-black p-6 w-full max-w-sm relative shadow-[8px_8px_0_#000]">
-            <button 
+            <button type="button" 
               onClick={() => setIsFinanceiroModalOpen(false)}
               className="absolute -top-4 -right-4 bg-[#ff6b00] text-black w-8 h-8 rounded-full border-4 border-black font-black flex items-center justify-center active:translate-y-1 shadow-[2px_2px_0_#000]"
             >
