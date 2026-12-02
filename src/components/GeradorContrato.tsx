@@ -67,6 +67,7 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
 
   const [loading, setLoading] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const printRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -293,6 +294,39 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
     }
   };
 
+  const handleSalvar = async () => {
+    const conteudo_html = await ensurePreview();
+    if (!conteudo_html) return;
+    try {
+      setIsSaving(true);
+      const res = await fetch('/api/contratos/salvar', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('acorde_token')}` },
+        body: JSON.stringify({
+          aluno_id: aluno.id,
+          matricula_id: matricula?.id,
+          conteudo_html,
+          dados_dinamicos: {
+            responsavel: novoResponsavel, cpf: novoCpf, endereco: novoEndereco, cursoNome, valorPlano,
+            qtdParcelas: aVista ? 1 : qtdParcelas, diaVencimento, duracaoAula, qtdAulas, formaPagamento,
+            parcelasCartao: formaPagamento === 'cartao_credito' ? parcelasCartao : null,
+            totalAulas, vigenciaMeses, observacoes
+          }
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) return toast.error('Erro ao salvar: ' + (data.error || res.status));
+      if (matricula) Object.assign(matricula, { aulas_total_contrato: Number(totalAulas) || matricula.aulas_total_contrato, vigencia_meses: Number(vigenciaMeses) || matricula.vigencia_meses, observacoes_contrato: observacoes });
+      toast.success(data.havia_assinado
+        ? 'Contrato salvo! Como o anterior já estava assinado, foi criado um novo para o aluno assinar.'
+        : 'Contrato salvo!');
+    } catch {
+      toast.error('Erro de conexão ao salvar.');
+    } finally {
+      setIsSaving(false);
+    }
+  };
+
   const saveEdit = (index: number) => {
     const novas = [...clausulas];
     novas[index] = editText;
@@ -329,6 +363,12 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
               className="bg-[#261812] text-white px-4 py-2 border-2 border-black font-black uppercase text-[10px] shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none flex items-center gap-2"
             >
               <Printer className="w-3 h-3" /> GERAR PDF
+            </button>
+            <button 
+              onClick={handleSalvar} disabled={isSaving}
+              className="bg-emerald-500 text-white px-4 py-2 border-2 border-black font-black uppercase text-[10px] shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none flex items-center gap-2 disabled:opacity-50"
+            >
+              <Save className="w-3 h-3" /> {isSaving ? 'SALVANDO...' : 'SALVAR'}
             </button>
             <button 
               onClick={handleSendEmail} disabled={isSending}

@@ -439,13 +439,10 @@ function PrintModal({ aula, alunoNome, onClose }: { aula: any, alunoNome: string
 
 export default function AreaAluno() {
   const { user, logout } = useAuth();
-  const [needsUpdate, setNeedsUpdate] = useState(false);
-  const [serverVersion, setServerVersion] = useState('');
   const [showAvatarEditor, setShowAvatarEditor] = useState(false);
   const [showAvatarStore, setShowAvatarStore] = useState(false);
   const profileCardRef = useRef<HTMLDivElement>(null);
   const [avatarInventory, setAvatarInventory] = useState<string[]>([]);
-  const VERSAO_CLIENTE = 'SYNC_V4.3.1';
   const [alunoData, setAlunoData] = useState<any>(() => getStoredCache('aluno_data', null));
   const [aulasHoje, setAulasHoje] = useState<any[]>(() => getStoredCache('aluno_aulas_hoje', []));
   const [aulasRealizadas, setAulasRealizadas] = useState<any[]>(() => getStoredCache('aluno_aulas_realizadas', []));
@@ -922,17 +919,6 @@ export default function AreaAluno() {
     };
     fetchTreinosInit();
 
-    // Verificar versão do sistema contra cache do navegador
-    apiFetch(`/api/sistema/versao?t=${Date.now()}`)
-      .then(r => r.ok ? r.json() : null)
-      .then(data => {
-        if (data && data.versao && data.versao !== VERSAO_CLIENTE) {
-          console.warn(`[VERSION_CHECK] Mismatch detectado! Cliente: ${VERSAO_CLIENTE}, Servidor: ${data.versao}`);
-          setServerVersion(data.versao);
-          setNeedsUpdate(true);
-        }
-      })
-      .catch(console.error);
 
     const handleResume = () => {
       fetchAll();
@@ -1667,39 +1653,11 @@ export default function AreaAluno() {
   );
 
   return (
-    <div className="area-app min-h-screen flex items-center justify-center p-0 md:p-8 overflow-hidden" data-theme={theme}>
+    <div className="area-app fixed inset-0 flex overflow-hidden" data-theme={theme}>
       
       {/* MOBILE SIMULATOR WRAPPER */}
-      <div className="app-shell w-full h-[100dvh] relative overflow-hidden flex flex-col">
+      <div className="app-shell w-full h-full relative overflow-hidden flex flex-col">
         
-        {needsUpdate && (
-          <div className="bg-red-600 text-white border-b-8 border-black p-4 text-center font-black text-[9px] uppercase animate-pulse flex flex-col gap-2 z-[100] relative">
-            <p>🚨 NOVA ATUALIZAÇÃO CRÍTICA ({serverVersion})!</p>
-            <p className="text-[7px] text-white/90">Corrigido gravador de vídeo em navegadores móveis (Opera, Chrome, Safari iOS).</p>
-            <button
-              onClick={() => {
-                if ('serviceWorker' in navigator) {
-                  navigator.serviceWorker.getRegistrations().then((registrations) => {
-                    for (const reg of registrations) reg.unregister();
-                  });
-                }
-                if ('caches' in window) {
-                  caches.keys().then((names) => {
-                    for (const name of names) caches.delete(name);
-                  });
-                }
-                // Reload rígido forçando bypass de cache
-                window.location.href = window.location.origin + window.location.pathname + '?v=' + Date.now();
-              }}
-              className="bg-white text-black border-2 border-black font-black px-3 py-1 hover:bg-black hover:text-white transition-all cursor-pointer text-[8px] uppercase shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none"
-            >
-              ⚡ ATUALIZAR E CORRIGIR AGORA
-            </button>
-          </div>
-        )}
-        
-        {/* Notch simulation */}
-        <div className="hidden md:block absolute top-0 left-1/2 -translate-x-1/2 w-32 h-7 bg-black rounded-b-2xl z-50"></div>
 
         <header className="app-header flex items-center justify-between shrink-0">
           <img className="app-logo" src="/logo-studio-acorde.png" alt="Studio Acorde" />

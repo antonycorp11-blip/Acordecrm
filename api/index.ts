@@ -1546,6 +1546,46 @@ async function startServer() {
         }
     });
 
+    // Salva as edições feitas no Gerador de Contrato: atualiza a matrícula e o contrato pendente
+    // (se o último contrato já estiver assinado, cria um novo contrato pendente para assinar de novo)
+    app.post('/api/contratos/salvar', requireAdmin, async (req, res) => {
+        try {
+            const { aluno_id, matricula_id, dados_dinamicos, conteudo_html } = req.body || {};
+            if (!aluno_id || !conteudo_html) return res.status(400).json({ error: 'Dados incompletos.' });
+            const d = dados_dinamicos || {};
+            if (matricula_id) {
+                const upd: any = {};
+                if (d.totalAulas !== undefined && d.totalAulas !== '') upd.aulas_total_contrato = Number(d.totalAulas) || null;
+                if (d.vigenciaMeses !== undefined && d.vigenciaMeses !== '') upd.vigencia_meses = Number(d.vigenciaMeses) || null;
+                if (d.observacoes !== undefined) upd.observacoes_contrato = d.observacoes || null;
+                if (Object.keys(upd).length) {
+                    const { error: errM } = await supabase.from('matriculas').update(upd).eq('id', matricula_id).eq('aluno_id', aluno_id);
+                    if (errM) throw errM;
+                }
+            }
+            const { data: ultimo } = await supabase.from('contratos').select('id, status')
+                .eq('aluno_id', aluno_id).order('created_at', { ascending: false }).limit(1).maybeSingle();
+            const dados = { ...d, manual: true };
+            let contratoId: string;
+            let novo = false;
+            if (ultimo && ultimo.status === 'pendente') {
+                const { error: errU } = await supabase.from('contratos').update({ dados_dinamicos: dados, conteudo_html }).eq('id', ultimo.id);
+                if (errU) throw errU;
+                contratoId = ultimo.id;
+            } else {
+                const { data: criado, error: errI } = await supabase.from('contratos')
+                    .insert([{ aluno_id, dados_dinamicos: dados, conteudo_html, status: 'pendente' }]).select('id').single();
+                if (errI) throw errI;
+                contratoId = criado.id;
+                novo = true;
+            }
+            res.json({ success: true, contrato_id: contratoId, novo, havia_assinado: ultimo?.status === 'assinado' });
+        } catch (error: any) {
+            console.error('Erro salvar contrato:', error);
+            res.status(500).json({ error: error.message });
+        }
+    });
+
     app.get('/api/contratos/:id', async (req, res) => {
         try {
             const { data, error } = await supabase.from('contratos').select('*, alunos(nome, cpf)').eq('id', req.params.id).single();
