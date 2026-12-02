@@ -20,6 +20,8 @@ import {
   Timer,
   Hand,
   Bell,
+  Settings,
+  ChevronDown,
 } from 'lucide-react';
 
 export type MusiclassTab = 'metronome' | 'tuner' | 'stopwatch';
@@ -260,13 +262,9 @@ function detectPitchYIN(
 }
 
 function getTempoLabel(bpm: number): string {
-  if (bpm < 56) return 'Largo';
-  if (bpm < 72) return 'Adagio';
-  if (bpm < 96) return 'Andante';
-  if (bpm < 116) return 'Moderato';
-  if (bpm < 144) return 'Allegro';
-  if (bpm < 180) return 'Vivace';
-  return 'Presto';
+  if (bpm < 76) return 'Lento';
+  if (bpm <= 120) return 'Moderado';
+  return 'Rápido';
 }
 
 export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initialTab = 'metronome' }) => {
@@ -281,7 +279,8 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
   // AUDIO CONTEXT COMPARTILHADO (iOS + Android)
   // ==========================================
   const audioContextRef = useRef<AudioContext | null>(null);
-  const metronomeBusRef = useRef<DynamicsCompressorNode | null>(null);
+  const metronomeBusRef = useRef<GainNode | null>(null);
+  const metronomeVolumeGainRef = useRef<GainNode | null>(null);
   const noiseBufferRef = useRef<AudioBuffer | null>(null);
 
   const setIosAudioSession = useCallback((mode: 'playback' | 'play-and-record') => {
@@ -306,6 +305,7 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
       if (!audioContextRef.current || audioContextRef.current.state === 'closed') {
         audioContextRef.current = new AudioCtx();
         metronomeBusRef.current = null;
+        metronomeVolumeGainRef.current = null;
         noiseBufferRef.current = null;
       }
       const ctx = audioContextRef.current;
@@ -319,14 +319,44 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
 
   const getMetronomeOutput = useCallback((ctx: AudioContext): AudioNode => {
     if (!metronomeBusRef.current) {
+      // Ganho forte (3.2x) -> compressor/limitador rápido -> makeup -> soft clip -> volume master
+      const preGain = ctx.createGain();
+      preGain.gain.setValueAtTime(3.2, ctx.currentTime);
+
       const comp = ctx.createDynamicsCompressor();
-      comp.threshold.setValueAtTime(-10, ctx.currentTime);
-      comp.knee.setValueAtTime(12, ctx.currentTime);
-      comp.ratio.setValueAtTime(6, ctx.currentTime);
-      comp.attack.setValueAtTime(0.002, ctx.currentTime);
-      comp.release.setValueAtTime(0.08, ctx.currentTime);
-      comp.connect(ctx.destination);
-      metronomeBusRef.current = comp;
+      comp.threshold.setValueAtTime(-6, ctx.currentTime);
+      comp.knee.setValueAtTime(3, ctx.currentTime);
+      comp.ratio.setValueAtTime(16, ctx.currentTime);
+      comp.attack.setValueAtTime(0.001, ctx.currentTime);
+      comp.release.setValueAtTime(0.045, ctx.currentTime);
+
+      const makeupGain = ctx.createGain();
+      makeupGain.gain.setValueAtTime(1.55, ctx.currentTime);
+
+      const softClip = ctx.createWaveShaper();
+      const samples = 1024;
+      const curve = new Float32Array(samples);
+      const drive = 1.2;
+      const norm = Math.tanh(drive);
+      for (let i = 0; i < samples; i++) {
+        const x = (i * 2) / (samples - 1) - 1;
+        curve[i] = Math.tanh(x * drive) / norm;
+      }
+      softClip.curve = curve;
+      softClip.oversample = 'none';
+
+      const volumeGain = ctx.createGain();
+      volumeGain.gain.setValueAtTime(volumeRef.current, ctx.currentTime);
+
+      preGain
+        .connect(comp)
+        .connect(makeupGain)
+        .connect(softClip)
+        .connect(volumeGain)
+        .connect(ctx.destination);
+
+      metronomeBusRef.current = preGain;
+      metronomeVolumeGainRef.current = volumeGain;
     }
     return metronomeBusRef.current;
   }, []);
@@ -352,8 +382,9 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
   const [timeSignature, setTimeSignature] = useState<TimeSignatureOption>('4/4');
   const [subdivision, setSubdivision] = useState<SubdivisionOption>(1);
   const [soundType, setSoundType] = useState<MetronomeSound>('madeira');
-  const [volume, setVolume] = useState<number>(0.9);
+  const [volume, setVolume] = useState<number>(1);
   const [accentEnabled, setAccentEnabled] = useState<boolean>(true);
+  const [showMetronomeSettings, setShowMetronomeSettings] = useState<boolean>(false);
   const [currentBeat, setCurrentBeat] = useState<number>(-1);
   const [currentSubStep, setCurrentSubStep] = useState<number>(0);
   const [tapPulse, setTapPulse] = useState<boolean>(false);
@@ -379,6 +410,9 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
   const tapTimesRef = useRef<number[]>([]);
   const tapTimeoutRef = useRef<number | null>(null);
   const metronomeTimerIntervalRef = useRef<number | null>(null);
+  const bpmHoldDelayRef = useRef<number | null>(null);
+  const bpmHoldStepRef = useRef<number | null>(null);
+  const bpmHoldActiveRef = useRef<boolean>(false);
 
   useEffect(() => {
     bpmRef.current = bpm;
@@ -398,6 +432,11 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
 
   useEffect(() => {
     volumeRef.current = volume;
+    const ctx = audioContextRef.current;
+    const volNode = metronomeVolumeGainRef.current;
+    if (ctx && volNode && ctx.state !== 'closed') {
+      volNode.gain.setTargetAtTime(volume, ctx.currentTime, 0.01);
+    }
   }, [volume]);
 
   useEffect(() => {
@@ -410,6 +449,51 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
     setBpm(clamped);
   }, []);
 
+  const stopBpmHold = useCallback(() => {
+    bpmHoldActiveRef.current = false;
+    if (bpmHoldDelayRef.current !== null) {
+      window.clearTimeout(bpmHoldDelayRef.current);
+      bpmHoldDelayRef.current = null;
+    }
+    if (bpmHoldStepRef.current !== null) {
+      window.clearTimeout(bpmHoldStepRef.current);
+      bpmHoldStepRef.current = null;
+    }
+  }, []);
+
+  const startBpmHold = useCallback(
+    (direction: -1 | 1) => {
+      stopBpmHold();
+      bpmHoldActiveRef.current = true;
+      updateBpm(bpmRef.current + direction);
+
+      let ticks = 0;
+      const scheduleNext = () => {
+        if (!bpmHoldActiveRef.current) return;
+        ticks += 1;
+        const step = ticks >= 20 ? 5 : ticks >= 8 ? 2 : 1;
+        const delay = ticks >= 20 ? 55 : ticks >= 8 ? 65 : 110;
+        updateBpm(bpmRef.current + direction * step);
+        bpmHoldStepRef.current = window.setTimeout(scheduleNext, delay);
+      };
+
+      bpmHoldDelayRef.current = window.setTimeout(scheduleNext, 380);
+    },
+    [stopBpmHold, updateBpm]
+  );
+
+  useEffect(() => {
+    window.addEventListener('pointerup', stopBpmHold);
+    window.addEventListener('pointercancel', stopBpmHold);
+    window.addEventListener('blur', stopBpmHold);
+    return () => {
+      window.removeEventListener('pointerup', stopBpmHold);
+      window.removeEventListener('pointercancel', stopBpmHold);
+      window.removeEventListener('blur', stopBpmHold);
+      stopBpmHold();
+    };
+  }, [stopBpmHold]);
+
   const scheduleMetronomeSound = useCallback(
     (
       ctx: AudioContext,
@@ -418,106 +502,112 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
       isSubdivision: boolean,
       isSecondary: boolean
     ) => {
-      const vol = volumeRef.current;
-      if (vol <= 0.005) return;
+      if (volumeRef.current <= 0.005) return;
 
       const output = getMetronomeOutput(ctx);
       const sound = soundTypeRef.current;
-      const gainLevel = isAccent
-        ? vol * 1.4
+      // Níveis relativos: pico em 1.0 no acento; volume final controlado no bus pós-limitador
+      const voiceLevel = isAccent
+        ? 1.0
         : isSubdivision
-          ? vol * 0.44
+          ? 0.14
           : isSecondary
-            ? vol * 1.12
-            : vol * 0.98;
+            ? 0.78
+            : 0.62;
 
       if (sound === 'madeira') {
-        // 1) Transiente de ataque (ruído filtrado curto simulando a batida da baqueta)
+        // 1) Transiente seco em 2.4–3.6 kHz (corta bem no alto-falante do celular)
         const noise = ctx.createBufferSource();
         noise.buffer = getNoiseBuffer(ctx);
         const filter = ctx.createBiquadFilter();
         filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(isAccent ? 3200 : isSubdivision ? 2200 : 2650, time);
-        filter.Q.setValueAtTime(2.4, time);
+        filter.frequency.setValueAtTime(
+          isAccent ? 3500 : isSubdivision ? 2400 : isSecondary ? 3100 : 2800,
+          time
+        );
+        filter.Q.setValueAtTime(1.6, time);
         const noiseGain = ctx.createGain();
         noiseGain.gain.setValueAtTime(0.0001, time);
-        noiseGain.gain.linearRampToValueAtTime(gainLevel * 0.65, time + 0.001);
-        noiseGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.014);
+        noiseGain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.0008);
+        noiseGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.011);
         noise.connect(filter).connect(noiseGain).connect(output);
         noise.start(time);
-        noise.stop(time + 0.018);
+        noise.stop(time + 0.014);
 
-        // 2) Corpo ressonante (bloco de madeira com duas parciais)
-        const baseFreq = isAccent ? 1160 : isSubdivision ? 690 : isSecondary ? 980 : 860;
+        // 2) Corpo principal de madeira com foco em 1.5–2.2 kHz + parcial de presença em 2.5–3.5 kHz
+        const baseFreq = isAccent ? 2050 : isSubdivision ? 1220 : isSecondary ? 1750 : 1550;
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         const bodyGain = ctx.createGain();
         const overtoneGain = ctx.createGain();
 
-        osc1.type = 'sine';
-        osc1.frequency.setValueAtTime(baseFreq * 1.07, time);
-        osc1.frequency.exponentialRampToValueAtTime(baseFreq, time + 0.012);
+        osc1.type = 'triangle';
+        osc1.frequency.setValueAtTime(baseFreq * 1.12, time);
+        osc1.frequency.exponentialRampToValueAtTime(baseFreq, time + 0.009);
 
-        osc2.type = 'triangle';
-        osc2.frequency.setValueAtTime(baseFreq * 1.48, time);
+        osc2.type = 'sine';
+        osc2.frequency.setValueAtTime(Math.min(3900, baseFreq * 1.62), time);
 
-        const decay = isSubdivision ? 0.032 : 0.048;
+        const decay = isSubdivision ? 0.02 : 0.032;
         bodyGain.gain.setValueAtTime(0.0001, time);
-        bodyGain.gain.linearRampToValueAtTime(gainLevel * 0.9, time + 0.0015);
+        bodyGain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.001);
         bodyGain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
 
         overtoneGain.gain.setValueAtTime(0.0001, time);
-        overtoneGain.gain.linearRampToValueAtTime(gainLevel * 0.28, time + 0.001);
-        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, time + decay * 0.65);
+        overtoneGain.gain.linearRampToValueAtTime(voiceLevel * 0.55, time + 0.0008);
+        overtoneGain.gain.exponentialRampToValueAtTime(0.0001, time + decay * 0.55);
 
         osc1.connect(bodyGain).connect(output);
         osc2.connect(overtoneGain).connect(output);
         osc1.start(time);
         osc2.start(time);
-        osc1.stop(time + decay + 0.008);
-        osc2.stop(time + decay + 0.008);
+        osc1.stop(time + decay + 0.006);
+        osc2.stop(time + decay + 0.006);
       } else if (sound === 'clique') {
         const noise = ctx.createBufferSource();
         noise.buffer = getNoiseBuffer(ctx);
-        const hp = ctx.createBiquadFilter();
-        hp.type = 'highpass';
-        hp.frequency.setValueAtTime(isAccent ? 3400 : 2600, time);
+        const bp = ctx.createBiquadFilter();
+        bp.type = 'bandpass';
+        bp.frequency.setValueAtTime(isAccent ? 3600 : 2900, time);
+        bp.Q.setValueAtTime(1.4, time);
         const nGain = ctx.createGain();
         nGain.gain.setValueAtTime(0.0001, time);
-        nGain.gain.linearRampToValueAtTime(gainLevel * 0.7, time + 0.0008);
-        nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.009);
-        noise.connect(hp).connect(nGain).connect(output);
+        nGain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.0006);
+        nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.008);
+        noise.connect(bp).connect(nGain).connect(output);
         noise.start(time);
-        noise.stop(time + 0.012);
+        noise.stop(time + 0.011);
 
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = 'sine';
-        const freq = isAccent ? 1850 : isSubdivision ? 960 : isSecondary ? 1520 : 1280;
-        osc.frequency.setValueAtTime(freq, time);
+        osc.type = 'triangle';
+        const freq = isAccent ? 2600 : isSubdivision ? 1450 : isSecondary ? 2200 : 1950;
+        osc.frequency.setValueAtTime(freq * 1.1, time);
+        osc.frequency.exponentialRampToValueAtTime(freq, time + 0.007);
+        const decay = isSubdivision ? 0.016 : 0.022;
         gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(gainLevel * 0.92, time + 0.001);
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + (isSubdivision ? 0.02 : 0.028));
-        osc.connect(gain).connect(output);
-        osc.start(time);
-        osc.stop(time + 0.035);
-      } else if (sound === 'bip') {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = isAccent ? 'triangle' : 'sine';
-        const freq = isAccent ? 1320 : isSubdivision ? 660 : isSecondary ? 1046 : 880;
-        osc.frequency.setValueAtTime(freq, time);
-        const decay = isSubdivision ? 0.032 : 0.05;
-        gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(gainLevel * 0.85, time + 0.002);
+        gain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.0008);
         gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
         osc.connect(gain).connect(output);
         osc.start(time);
-        osc.stop(time + decay + 0.008);
+        osc.stop(time + decay + 0.006);
+      } else if (sound === 'bip') {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        const freq = isAccent ? 2200 : isSubdivision ? 1200 : isSecondary ? 1850 : 1600;
+        osc.frequency.setValueAtTime(freq, time);
+        const decay = isSubdivision ? 0.022 : 0.036;
+        gain.gain.setValueAtTime(0.0001, time);
+        gain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.0012);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
+        osc.connect(gain).connect(output);
+        osc.start(time);
+        osc.stop(time + decay + 0.006);
       } else {
-        // Cowbell suave (duas ondas quadradas filtradas em bandpass)
-        const f1 = isAccent ? 587 : isSubdivision ? 440 : isSecondary ? 540 : 510;
-        const f2 = f1 * 1.46;
+        // Cowbell metálico com presença forte em 1.8–2.6 kHz
+        const f1 = isAccent ? 880 : isSubdivision ? 620 : isSecondary ? 800 : 740;
+        const f2 = f1 * 1.48;
         const osc1 = ctx.createOscillator();
         const osc2 = ctx.createOscillator();
         osc1.type = 'square';
@@ -527,13 +617,13 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
 
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.setValueAtTime(isAccent ? 1150 : 880, time);
-        bp.Q.setValueAtTime(2.0, time);
+        bp.frequency.setValueAtTime(isAccent ? 2400 : 1850, time);
+        bp.Q.setValueAtTime(1.5, time);
 
         const gain = ctx.createGain();
-        const decay = isSubdivision ? 0.038 : 0.068;
+        const decay = isSubdivision ? 0.028 : 0.048;
         gain.gain.setValueAtTime(0.0001, time);
-        gain.gain.linearRampToValueAtTime(gainLevel * 0.65, time + 0.0015);
+        gain.gain.linearRampToValueAtTime(voiceLevel * 1.0, time + 0.001);
         gain.gain.exponentialRampToValueAtTime(0.0001, time + decay);
 
         osc1.connect(bp);
@@ -541,8 +631,8 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
         bp.connect(gain).connect(output);
         osc1.start(time);
         osc2.start(time);
-        osc1.stop(time + decay + 0.01);
-        osc2.stop(time + decay + 0.01);
+        osc1.stop(time + decay + 0.008);
+        osc2.stop(time + decay + 0.008);
       }
     },
     [getMetronomeOutput, getNoiseBuffer]
@@ -628,6 +718,9 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
 
     const ctx = ensureAudioContext('playback');
     if (!ctx) return;
+
+    // Garante cadeia de áudio do metrônomo pronta dentro do gesto do usuário (iOS)
+    getMetronomeOutput(ctx);
 
     isPlayingRef.current = true;
     stepIndexRef.current = 0;
@@ -1219,6 +1312,7 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
   // ==========================================
   const handleTabChange = (tab: MusiclassTab) => {
     if (tab === activeTab) return;
+    stopBpmHold();
     stopReferenceTone();
     stopMicTuner();
     if (tab !== 'metronome') {
@@ -1231,6 +1325,7 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
   };
 
   const handleClose = () => {
+    stopBpmHold();
     stopMetronome();
     stopReferenceTone();
     stopMicTuner();
@@ -1256,6 +1351,9 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
         audioContextRef.current.close().catch(() => {});
         audioContextRef.current = null;
       }
+      metronomeBusRef.current = null;
+      metronomeVolumeGainRef.current = null;
+      noiseBufferRef.current = null;
     };
   }, [stopMetronome, stopReferenceTone, stopMicTuner, stopAllStopwatchTimers]);
 
@@ -1360,44 +1458,84 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
       <div className="p-3.5 sm:p-4 overflow-y-auto overflow-x-hidden flex-1 space-y-3.5">
         {/* ================= METRÔNOMO ================= */}
         {activeTab === 'metronome' && (
-          <div className="space-y-3.5">
-            {/* Cartão principal de BPM + bolinhas dos tempos */}
-            <div className="rounded-2xl bg-[#261812] text-[#fff8f6] p-4 shadow-md space-y-4">
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#feccba]/80">
-                    {getTempoLabel(bpm)} • {timeSignature}
+          <div className="space-y-3">
+            {/* Cartão principal compacto: andamento, - BPM + e bolinhas dos tempos */}
+            <div className="rounded-2xl bg-[#261812] text-[#fff8f6] px-4 py-4 shadow-md space-y-3.5">
+              <div className="text-center">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#feccba]/80">
+                  {getTempoLabel(bpm)}
+                </span>
+              </div>
+
+              {/* Botões − e + nas laterais com BPM grande no centro */}
+              <div className="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  aria-label="Diminuir BPM"
+                  onPointerDown={(e) => {
+                    if (e.button !== 0 && e.pointerType === 'mouse') return;
+                    startBpmHold(-1);
+                  }}
+                  onPointerUp={stopBpmHold}
+                  onPointerCancel={stopBpmHold}
+                  onPointerLeave={stopBpmHold}
+                  onBlur={stopBpmHold}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      updateBpm(bpmRef.current - 1);
+                    }
+                  }}
+                  className="w-14 h-14 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-[#fff8f6] flex items-center justify-center transition-all cursor-pointer shrink-0 touch-none select-none"
+                >
+                  <Minus size={24} strokeWidth={2.75} />
+                </button>
+
+                <div className="flex flex-col items-center justify-center min-w-0">
+                  <span className="text-6xl font-extrabold tracking-tight tabular-nums text-[#ffcc22] leading-none">
+                    {bpm}
                   </span>
-                  <div className="flex items-baseline gap-2 mt-0.5">
-                    <span className="text-5xl font-extrabold tracking-tight tabular-nums text-[#ffcc22] leading-none">
-                      {bpm}
-                    </span>
-                    <span className="text-sm font-bold text-[#fff8f6]/65">BPM</span>
-                  </div>
+                  <span className="text-[11px] font-bold uppercase tracking-widest text-[#fff8f6]/60 mt-1">
+                    BPM
+                  </span>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => setIsFullScreen(true)}
-                  aria-label="Modo foco em tela cheia"
-                  className="min-h-[44px] px-3 rounded-xl bg-white/10 hover:bg-white/15 text-[#fff8f6] text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  aria-label="Aumentar BPM"
+                  onPointerDown={(e) => {
+                    if (e.button !== 0 && e.pointerType === 'mouse') return;
+                    startBpmHold(1);
+                  }}
+                  onPointerUp={stopBpmHold}
+                  onPointerCancel={stopBpmHold}
+                  onPointerLeave={stopBpmHold}
+                  onBlur={stopBpmHold}
+                  onContextMenu={(e) => e.preventDefault()}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      updateBpm(bpmRef.current + 1);
+                    }
+                  }}
+                  className="w-14 h-14 rounded-2xl bg-white/10 hover:bg-white/20 active:scale-95 text-[#fff8f6] flex items-center justify-center transition-all cursor-pointer shrink-0 touch-none select-none"
                 >
-                  <Maximize2 size={15} />
-                  <span className="hidden sm:inline">Foco</span>
+                  <Plus size={24} strokeWidth={2.75} />
                 </button>
               </div>
 
-              {/* Bolinhas sincronizadas com audioContext */}
-              <div className="flex items-center justify-center gap-2.5 sm:gap-3 py-1">
+              {/* Bolinhas sincronizadas com o AudioContext */}
+              <div className="flex items-center justify-center gap-2.5 pt-1">
                 {Array.from({ length: totalBeats }, (_, i) => {
                   const isActive = isPlayingMetronome && currentBeat === i;
                   const isMainAccent = i === 0 && accentEnabled;
                   const isSubBeat = isActive && currentSubStep > 0;
                   return (
-                    <div key={i} className="flex flex-col items-center gap-1.5">
+                    <div key={i} className="flex flex-col items-center gap-1">
                       <div
                         className={`rounded-full transition-all duration-75 flex items-center justify-center font-extrabold text-xs ${
-                          totalBeats >= 6 ? 'w-9 h-9' : 'w-11 h-11'
+                          totalBeats >= 6 ? 'w-9 h-9' : 'w-10 h-10'
                         } ${
                           isActive && !isSubBeat
                             ? isMainAccent
@@ -1429,13 +1567,10 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
                 })}
               </div>
 
-              {/* Aviso do timer de prática quando ativo */}
+              {/* Aviso discreto quando o timer de prática está ativo */}
               {metronomeTimerLimit > 0 && (
-                <div className="flex items-center justify-between text-xs font-bold bg-white/8 rounded-xl px-3 py-2 text-[#feccba]">
-                  <span className="flex items-center gap-1.5">
-                    <Bell size={14} className="text-[#ffcc22]" />
-                    Timer de prática
-                  </span>
+                <div className="flex items-center justify-center gap-1.5 text-xs font-bold bg-white/8 rounded-xl px-3 py-1.5 text-[#feccba]">
+                  <Bell size={13} className="text-[#ffcc22]" />
                   <span className="tabular-nums text-[#ffcc22]">
                     {formatPracticeTimer(metronomeTimer)}
                   </span>
@@ -1443,260 +1578,264 @@ export const MusiclassTools: React.FC<MusiclassToolsProps> = ({ onClose, initial
               )}
             </div>
 
-            {/* Slider e ajuste fino de BPM */}
-            <div className="rounded-2xl bg-[var(--app-card,#ffffff)] border border-[var(--app-border,rgba(87,51,35,0.1))] p-3.5 space-y-3 shadow-sm">
-              <div className="space-y-1">
-                <input
-                  type="range"
-                  min={30}
-                  max={300}
-                  value={bpm}
-                  onChange={(e) => updateBpm(Number(e.target.value))}
-                  aria-label="Velocidade em BPM"
-                  className="w-full h-2.5 rounded-full accent-[#ff6b00] cursor-pointer"
+            {/* Botões principais: Play/Parar e Tap */}
+            <div className="grid grid-cols-[1.5fr_1fr] gap-2.5">
+              <button
+                type="button"
+                onClick={toggleMetronome}
+                className={`min-h-[54px] rounded-2xl font-extrabold text-base flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer shadow-sm ${
+                  isPlayingMetronome
+                    ? 'bg-[#261812] text-[#fff8f6] hover:bg-[#3a251c]'
+                    : 'bg-[#ff6b00] text-white hover:bg-[#e55f00] shadow-[0_8px_20px_rgba(255,107,0,0.28)]'
+                }`}
+              >
+                {isPlayingMetronome ? (
+                  <>
+                    <Square size={17} fill="currentColor" />
+                    Parar
+                  </>
+                ) : (
+                  <>
+                    <Play size={18} fill="currentColor" />
+                    Play
+                  </>
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleTapTempo}
+                className={`min-h-[54px] rounded-2xl font-extrabold text-base flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer border ${
+                  tapPulse
+                    ? 'bg-[#ffcc22] text-[#261812] border-[#ffcc22] scale-[0.98]'
+                    : 'bg-[var(--app-card,#ffffff)] text-[var(--app-text,#1a0f0a)] border-[var(--app-border,rgba(87,51,35,0.12))] hover:bg-[var(--app-soft,#fff0e9)]'
+                }`}
+              >
+                <Hand size={17} />
+                Tap
+              </button>
+            </div>
+
+            {/* Painel recolhível de Ajustes (fechado por padrão) */}
+            <div className="rounded-2xl bg-[var(--app-card,#ffffff)] border border-[var(--app-border,rgba(87,51,35,0.1))] shadow-sm overflow-hidden">
+              <button
+                type="button"
+                aria-expanded={showMetronomeSettings}
+                onClick={() => setShowMetronomeSettings((prev) => !prev)}
+                className="w-full min-h-[46px] px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs font-extrabold text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-soft,#fff0e9)] transition-colors cursor-pointer"
+              >
+                <span className="flex items-center gap-2">
+                  <Settings size={15} className="text-[#ff6b00]" />
+                  Ajustes
+                </span>
+                <ChevronDown
+                  size={16}
+                  className={`text-[var(--app-muted,#694d40)] transition-transform duration-200 ${
+                    showMetronomeSettings ? 'rotate-180' : ''
+                  }`}
                 />
-                <div className="flex justify-between text-[11px] font-bold text-[var(--app-muted,#694d40)] tabular-nums">
-                  <span>30 BPM</span>
-                  <span>120</span>
-                  <span>300 BPM</span>
-                </div>
-              </div>
+              </button>
 
-              <div className="grid grid-cols-4 gap-2">
-                <button
-                  type="button"
-                  onClick={() => updateBpm(bpm - 5)}
-                  className="min-h-[44px] rounded-xl bg-[var(--app-soft,#fff0e9)] hover:bg-[var(--app-alt,#ffe6d8)] text-[var(--app-text,#1a0f0a)] font-extrabold text-sm transition-colors active:scale-95 cursor-pointer"
-                >
-                  -5
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateBpm(bpm - 1)}
-                  aria-label="Diminuir 1 BPM"
-                  className="min-h-[44px] rounded-xl bg-[var(--app-soft,#fff0e9)] hover:bg-[var(--app-alt,#ffe6d8)] text-[var(--app-text,#1a0f0a)] font-extrabold text-sm flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-                >
-                  <Minus size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateBpm(bpm + 1)}
-                  aria-label="Aumentar 1 BPM"
-                  className="min-h-[44px] rounded-xl bg-[var(--app-soft,#fff0e9)] hover:bg-[var(--app-alt,#ffe6d8)] text-[var(--app-text,#1a0f0a)] font-extrabold text-sm flex items-center justify-center transition-colors active:scale-95 cursor-pointer"
-                >
-                  <Plus size={18} />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => updateBpm(bpm + 5)}
-                  className="min-h-[44px] rounded-xl bg-[var(--app-soft,#fff0e9)] hover:bg-[var(--app-alt,#ffe6d8)] text-[var(--app-text,#1a0f0a)] font-extrabold text-sm transition-colors active:scale-95 cursor-pointer"
-                >
-                  +5
-                </button>
-              </div>
-
-              {/* Botões principais: Iniciar/Parar e Tap Tempo */}
-              <div className="grid grid-cols-[1.4fr_1fr] gap-2.5 pt-0.5">
-                <button
-                  type="button"
-                  onClick={toggleMetronome}
-                  className={`min-h-[50px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-2 transition-all active:scale-[0.98] cursor-pointer shadow-sm ${
-                    isPlayingMetronome
-                      ? 'bg-[#261812] text-[#fff8f6] hover:bg-[#3a251c]'
-                      : 'bg-[#ff6b00] text-white hover:bg-[#e55f00] shadow-[0_8px_20px_rgba(255,107,0,0.28)]'
-                  }`}
-                >
-                  {isPlayingMetronome ? (
-                    <>
-                      <Square size={16} fill="currentColor" />
-                      Parar
-                    </>
-                  ) : (
-                    <>
-                      <Play size={16} fill="currentColor" />
-                      Iniciar
-                    </>
-                  )}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleTapTempo}
-                  className={`min-h-[50px] rounded-2xl font-extrabold text-sm flex items-center justify-center gap-1.5 transition-all active:scale-95 cursor-pointer border ${
-                    tapPulse
-                      ? 'bg-[#ffcc22] text-[#261812] border-[#ffcc22] scale-[0.98]'
-                      : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] border-[var(--app-border,rgba(87,51,35,0.12))] hover:bg-[var(--app-alt,#ffe6d8)]'
-                  }`}
-                >
-                  <Hand size={16} />
-                  Tap tempo
-                </button>
-              </div>
-            </div>
-
-            {/* Compasso e Subdivisão */}
-            <div className="rounded-2xl bg-[var(--app-card,#ffffff)] border border-[var(--app-border,rgba(87,51,35,0.1))] p-3.5 space-y-3 shadow-sm">
-              <div className="space-y-1.5">
-                <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
-                  Compasso
-                </span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {TIME_SIGNATURES.map((sig) => {
-                    const selected = timeSignature === sig.id;
-                    return (
-                      <button
-                        key={sig.id}
-                        type="button"
-                        onClick={() => setTimeSignature(sig.id)}
-                        className={`min-h-[44px] rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#261812] text-[#ffcc22] shadow-sm'
-                            : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
-                        }`}
-                      >
-                        {sig.id}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="space-y-1.5">
-                <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
-                  Subdivisão
-                </span>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                  {SUBDIVISIONS.map((sub) => {
-                    const selected = subdivision === sub.value;
-                    return (
-                      <button
-                        key={sub.value}
-                        type="button"
-                        onClick={() => setSubdivision(sub.value)}
-                        className={`min-h-[44px] px-2 py-1.5 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center leading-tight transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#ff6b00] text-white shadow-sm'
-                            : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
-                        }`}
-                      >
-                        <span className="text-[11px] opacity-80">{sub.short}</span>
-                        <span>{sub.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-
-            {/* Som, Volume, Acento e Timer de Prática */}
-            <div className="rounded-2xl bg-[var(--app-card,#ffffff)] border border-[var(--app-border,rgba(87,51,35,0.1))] p-3.5 space-y-3.5 shadow-sm">
-              <div className="space-y-1.5">
-                <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">Som</span>
-                <div className="grid grid-cols-4 gap-1.5">
-                  {SOUND_OPTIONS.map((opt) => {
-                    const selected = soundType === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setSoundType(opt.id)}
-                        className={`min-h-[44px] px-1 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#ffcc22] text-[#261812] shadow-sm'
-                            : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Volume + Acento */}
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-                <div className="flex items-center gap-2.5 flex-1 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => setVolume((v) => (v > 0 ? 0 : 0.9))}
-                    aria-label={volume === 0 ? 'Ativar som' : 'Silenciar'}
-                    className="w-11 h-11 rounded-xl bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] flex items-center justify-center shrink-0 cursor-pointer"
-                  >
-                    {volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
-                  </button>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex justify-between text-[11px] font-bold text-[var(--app-muted,#694d40)] mb-0.5">
-                      <span>Volume</span>
-                      <span className="tabular-nums">{Math.round(volume * 100)}%</span>
+              {showMetronomeSettings && (
+                <div className="px-3.5 pb-3.5 pt-2.5 space-y-3.5 border-t border-[var(--app-border,rgba(87,51,35,0.08))]">
+                  {/* Slider de BPM */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs font-extrabold text-[var(--app-muted,#694d40)]">
+                      <span>Velocidade</span>
+                      <span className="tabular-nums text-[var(--app-text,#1a0f0a)]">{bpm} BPM</span>
                     </div>
                     <input
                       type="range"
-                      min={0}
-                      max={100}
-                      value={Math.round(volume * 100)}
-                      onChange={(e) => setVolume(Number(e.target.value) / 100)}
-                      aria-label="Volume do metrônomo"
-                      className="w-full h-2 accent-[#ff6b00] cursor-pointer"
+                      min={30}
+                      max={300}
+                      value={bpm}
+                      onChange={(e) => updateBpm(Number(e.target.value))}
+                      aria-label="Velocidade em BPM"
+                      className="w-full h-2.5 rounded-full accent-[#ff6b00] cursor-pointer"
                     />
+                    <div className="flex justify-between text-[11px] font-bold text-[var(--app-muted,#694d40)] tabular-nums">
+                      <span>30</span>
+                      <span>120</span>
+                      <span>300</span>
+                    </div>
                   </div>
-                </div>
 
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={accentEnabled}
-                  onClick={() => setAccentEnabled((prev) => !prev)}
-                  className={`min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-between sm:justify-center gap-2 transition-all cursor-pointer shrink-0 ${
-                    accentEnabled
-                      ? 'bg-[#ff6b00]/15 text-[#ff6b00]'
-                      : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-muted,#694d40)]'
-                  }`}
-                >
-                  <span>Acento no tempo 1</span>
-                  <span
-                    className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
-                      accentEnabled ? 'bg-[#ff6b00] justify-end' : 'bg-[var(--app-muted,#694d40)]/30 justify-start'
+                  {/* Compasso */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
+                      Compasso
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {TIME_SIGNATURES.map((sig) => {
+                        const selected = timeSignature === sig.id;
+                        return (
+                          <button
+                            key={sig.id}
+                            type="button"
+                            onClick={() => setTimeSignature(sig.id)}
+                            className={`min-h-[42px] rounded-xl text-sm font-extrabold transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-[#261812] text-[#ffcc22] shadow-sm'
+                                : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
+                            }`}
+                          >
+                            {sig.id}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Subdivisão */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
+                      Subdivisão
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                      {SUBDIVISIONS.map((sub) => {
+                        const selected = subdivision === sub.value;
+                        return (
+                          <button
+                            key={sub.value}
+                            type="button"
+                            onClick={() => setSubdivision(sub.value)}
+                            className={`min-h-[42px] px-2 py-1.5 rounded-xl text-xs font-extrabold flex flex-col items-center justify-center leading-tight transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-[#ff6b00] text-white shadow-sm'
+                                : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
+                            }`}
+                          >
+                            <span className="text-[11px] opacity-80">{sub.short}</span>
+                            <span>{sub.label}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Som */}
+                  <div className="space-y-1.5">
+                    <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
+                      Som
+                    </span>
+                    <div className="grid grid-cols-4 gap-1.5">
+                      {SOUND_OPTIONS.map((opt) => {
+                        const selected = soundType === opt.id;
+                        return (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => setSoundType(opt.id)}
+                            className={`min-h-[42px] px-1 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-[#ffcc22] text-[#261812] shadow-sm'
+                                : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Volume */}
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setVolume((v) => (v > 0 ? 0 : 1))}
+                      aria-label={volume === 0 ? 'Ativar som' : 'Silenciar'}
+                      className="w-11 h-11 rounded-xl bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      {volume === 0 ? <VolumeX size={18} /> : <Volume2 size={18} />}
+                    </button>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex justify-between text-[11px] font-bold text-[var(--app-muted,#694d40)] mb-0.5">
+                        <span>Volume</span>
+                        <span className="tabular-nums">{Math.round(volume * 100)}%</span>
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={100}
+                        value={Math.round(volume * 100)}
+                        onChange={(e) => setVolume(Number(e.target.value) / 100)}
+                        aria-label="Volume do metrônomo"
+                        className="w-full h-2 accent-[#ff6b00] cursor-pointer"
+                      />
+                    </div>
+                  </div>
+
+                  {/* Acento no tempo 1 */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={accentEnabled}
+                    onClick={() => setAccentEnabled((prev) => !prev)}
+                    className={`w-full min-h-[44px] px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-between gap-2 transition-all cursor-pointer ${
+                      accentEnabled
+                        ? 'bg-[#ff6b00]/15 text-[#ff6b00]'
+                        : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-muted,#694d40)]'
                     }`}
                   >
-                    <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
-                  </span>
-                </button>
-              </div>
-
-              {/* Timer de prática */}
-              <div className="space-y-1.5 pt-1 border-t border-[var(--app-border,rgba(87,51,35,0.08))]">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
-                    Timer de prática
-                  </span>
-                  {metronomeTimerLimit > 0 && (
-                    <span className="text-xs font-extrabold text-[#ff6b00] tabular-nums">
-                      {isPlayingMetronome
-                        ? `Restam ${formatPracticeTimer(metronomeTimer)}`
-                        : `${metronomeTimerLimit / 60} min`}
+                    <span>Acento no tempo 1</span>
+                    <span
+                      className={`w-9 h-5 rounded-full p-0.5 transition-colors flex items-center ${
+                        accentEnabled
+                          ? 'bg-[#ff6b00] justify-end'
+                          : 'bg-[var(--app-muted,#694d40)]/30 justify-start'
+                      }`}
+                    >
+                      <span className="w-4 h-4 rounded-full bg-white shadow-sm block" />
                     </span>
-                  )}
+                  </button>
+
+                  {/* Timer de prática */}
+                  <div className="space-y-1.5 pt-1 border-t border-[var(--app-border,rgba(87,51,35,0.08))]">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-extrabold text-[var(--app-muted,#694d40)]">
+                        Timer de prática
+                      </span>
+                      {metronomeTimerLimit > 0 && (
+                        <span className="text-xs font-extrabold text-[#ff6b00] tabular-nums">
+                          {isPlayingMetronome
+                            ? `Restam ${formatPracticeTimer(metronomeTimer)}`
+                            : `${metronomeTimerLimit / 60} min`}
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {TIMER_PRESETS.map((opt) => {
+                        const selected = metronomeTimerLimit === opt.seconds;
+                        return (
+                          <button
+                            key={opt.seconds}
+                            type="button"
+                            onClick={() => setMetronomeTimerLimit(opt.seconds)}
+                            className={`min-h-[42px] px-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
+                              selected
+                                ? 'bg-[#261812] text-[#fff8f6]'
+                                : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Modo foco (tela cheia) */}
+                  <button
+                    type="button"
+                    onClick={() => setIsFullScreen(true)}
+                    className="w-full min-h-[44px] px-3.5 rounded-xl bg-[#261812] text-[#fff8f6] hover:bg-[#3a251c] text-xs font-extrabold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                  >
+                    <Maximize2 size={15} />
+                    Abrir modo foco (tela cheia)
+                  </button>
                 </div>
-                <div className="grid grid-cols-5 gap-1.5">
-                  {TIMER_PRESETS.map((opt) => {
-                    const selected = metronomeTimerLimit === opt.seconds;
-                    return (
-                      <button
-                        key={opt.seconds}
-                        type="button"
-                        onClick={() => setMetronomeTimerLimit(opt.seconds)}
-                        className={`min-h-[44px] px-1 rounded-xl text-[11px] font-extrabold transition-all cursor-pointer ${
-                          selected
-                            ? 'bg-[#261812] text-[#fff8f6]'
-                            : 'bg-[var(--app-soft,#fff0e9)] text-[var(--app-text,#1a0f0a)] hover:bg-[var(--app-alt,#ffe6d8)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+              )}
             </div>
           </div>
         )}
