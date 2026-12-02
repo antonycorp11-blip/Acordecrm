@@ -1,7 +1,7 @@
 import * as React from 'react';
 import { useState, useEffect, useRef } from 'react';
 import { useReactToPrint } from 'react-to-print';
-import { Bell, Home, Trophy, BookOpen, Target, ChevronRight, Play, HelpCircle, LogOut, Camera, Upload, Sparkles, Volume2, User, FileText, Printer, Gamepad2, Flame, Video, StopCircle, Award, X, RefreshCw, Crown } from 'lucide-react';
+import { Bell, Home, Trophy, BookOpen, Target, ChevronRight, ChevronLeft, Play, HelpCircle, LogOut, Camera, Upload, Sparkles, Volume2, User, FileText, Printer, Gamepad2, Flame, Video, StopCircle, Award, X, RefreshCw, Crown, CalendarDays, CreditCard, ScrollText, Activity, LockKeyhole, CheckCircle2, Clock3, Music2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChordVisualizer } from '../components/musiclass/ChordVisualizers';
 import { MusiclassTools } from '../components/musiclass/MusiclassTools';
@@ -448,6 +448,8 @@ export default function AreaAluno() {
   const [aulasRealizadas, setAulasRealizadas] = useState<any[]>(() => getStoredCache('aluno_aulas_realizadas', []));
   const [loading, setLoading] = useState(() => !alunoData);
   const [activeTab, setActiveTab] = useState<'home' | 'ranking' | 'aulas' | 'perfil' | 'jogos' | 'treino'>('home');
+  const [secaoInicio, setSecaoInicio] = useState<'agenda' | 'fichas' | 'progresso' | 'conquistas' | 'atividade' | null>(null);
+  const [voltarPerfilInicio, setVoltarPerfilInicio] = useState(false);
   const { theme, choice, setTheme } = useAppTheme();
   const [rankingData, setRankingData] = useState<any[]>([]);
   const [isAlunoModalOpen, setIsAlunoModalOpen] = useState(false);
@@ -471,6 +473,10 @@ export default function AreaAluno() {
   const [questionarioFinalizado, setQuestionarioFinalizado] = useState(false);
   const [questionarioCorreto, setQuestionarioCorreto] = useState<boolean | null>(null);
   const [videoCompleto, setVideoCompleto] = useState(false);
+  const handleVideoCompleto = React.useCallback(() => {
+    setVideoCompleto(true);
+    toast.success('Aula assistida! Questionário desbloqueado.');
+  }, []);
   const [currentQuestionIdx, setCurrentQuestionIdx] = useState(0);
   const [showQuestionarioModal, setShowQuestionarioModal] = useState(false);
   const [tentativaResultado, setTentativaResultado] = useState<any | null>(null);
@@ -1930,291 +1936,93 @@ export default function AreaAluno() {
               </div>
             )}
 
-          {/* ===== ABA: TODAS AS AULAS (TRILHA EAD - DESIGN STITCH) ===== */}
+          {/* ===== ABA: VÍDEO-AULAS ===== */}
           {activeTab === 'aulas' && (() => {
-            // Módulos adicionais simulados (Stitch original)
-            const modulosCompletos = [...trilhaModulos];
-            modulosCompletos.sort((a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0));
-
-            if (modulosCompletos.length < 2 && !modulosCompletos.some(m => Number(m.ordem) === 2 || m.id === 'mock-2')) {
-              modulosCompletos.push({
-                id: 'mock-2',
-                nome: 'EM PRODUÇÃO...',
-                descricao: 'Aguarde as novidades',
-                ordem: 2,
-                em_producao: true,
-                prova_final: [{ id: 'mock-p2' }]
-              });
-            }
-            if (modulosCompletos.length < 3 && !modulosCompletos.some(m => Number(m.ordem) === 3 || m.id === 'mock-3')) {
-              modulosCompletos.push({
-                id: 'mock-3',
-                nome: 'EM PRODUÇÃO...',
-                descricao: 'Aguarde as novidades',
-                ordem: 3,
-                em_producao: true,
-                prova_final: [{ id: 'mock-p3' }]
-              });
-            }
-
-            const aulasCompletas = [...trilhaAulas];
-            if (!trilhaAulas.some(a => a.modulo_id === 'mock-2')) {
-              aulasCompletas.push(
-                { id: 'mock-a2-1', modulo_id: 'mock-2', titulo: 'Em breve...', em_producao: true },
-                { id: 'mock-a2-2', modulo_id: 'mock-2', titulo: 'Em breve...', em_producao: true },
-                { id: 'mock-a2-3', modulo_id: 'mock-2', titulo: 'Em breve...', em_producao: true }
-              );
-            }
-            if (!trilhaAulas.some(a => a.modulo_id === 'mock-3')) {
-              aulasCompletas.push(
-                { id: 'mock-a3-1', modulo_id: 'mock-3', titulo: 'Em breve...', em_producao: true },
-                { id: 'mock-a3-2', modulo_id: 'mock-3', titulo: 'Em breve...', em_producao: true },
-                { id: 'mock-a3-3', modulo_id: 'mock-3', titulo: 'Em breve...', em_producao: true }
-              );
-            }
-
-            return (
-              <div className="w-full min-h-screen bg-[#1a0a05] text-white font-['Space_Mono'] pb-36 relative overflow-visible">
-                {/* Carrega Material Symbols para ícones fiéis do Stitch */}
-                <link 
-                  href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" 
-                  rel="stylesheet" 
-                />
-
-                {/* Estilos locais para o design do Stitch */}
-                <style>{`
-                  @keyframes float-stitch {
-                      0%, 100% { transform: translateY(0) rotate(0deg); }
-                      50% { transform: translateY(-10px) rotate(2deg); }
-                  }
-                  @keyframes pulse-white-orange-stitch {
-                      0%, 100% { background-color: #ffffff; box-shadow: 0 0 20px #ffffff, 4px 4px 0px 0px #261812; }
-                      50% { background-color: #ff6b00; box-shadow: 0 0 30px #ff6b00, 4px 4px 0px 0px #261812; }
-                  }
-                  @keyframes path-glow-stitch {
-                      0%, 100% { filter: drop-shadow(0 0 2px #ff6b00); }
-                      50% { filter: drop-shadow(0 0 8px #ff6b00); }
-                  }
-                  .floating-sticker-stitch {
-                      animation: float-stitch 4s ease-in-out infinite;
-                  }
-                  .active-node-stitch {
-                      animation: pulse-white-orange-stitch 1.5s infinite;
-                  }
-                  .sticker-shadow-stitch {
-                      filter: drop-shadow(4px 4px 0px #261812);
-                  }
-                `}</style>
-
-                {/* Header Sticker Bar */}
-                <div className="flex flex-col gap-8 px-4 py-8 max-w-md mx-auto w-full">
-                    {/* Header Sticker Bar */}
-                    <div className="flex items-center justify-between w-full">
-                      <div className="bg-[#ff6b00] text-white border-2 border-[#261812] px-4 py-1.5 shadow-[4px_4px_0_#261812] -rotate-2">
-                        <h3 className="font-['Space_Mono'] font-bold text-xs uppercase tracking-widest">📚 JORNADA MUSICAL</h3>
-                      </div>
-                      {(() => {
-                        const totalAulas = aulasCompletas.length;
-                        const concluidasCount = aulasCompletas.filter(a => trilhaProgresso.some(p => Number(p.aula_id) === Number(a.id))).length;
-                        const pct = totalAulas > 0 ? Math.round((concluidasCount / totalAulas) * 100) : 0;
-                        return (
-                          <div className="bg-[#fff8f6] text-[#261812] border-2 border-[#261812] px-3 py-1 font-['Space_Mono'] font-bold text-xs shadow-[2px_2px_0_#261812]">
-                            PROGRESSO: {pct}%
-                          </div>
-                        );
-                      })()}
-                    </div>
-
-                    {/* Course Track Container (Stitch 2c579b324ea94823a81bad4b4fa14b93 Layout) */}
-                    <div className="flex flex-col items-center gap-16 w-full">
-                      {modulosCompletos.map((modulo, modIdx) => {
-                        const modAulas = aulasCompletas.filter(a => String(a.modulo_id) === String(modulo.id));
-                        const isEmProducao = modulo.em_producao;
-
-                        const isAulaConcluidaHelper = (targetAulaId: any) => {
-                          return trilhaProgresso.some(p => Number(p.aula_id) === Number(targetAulaId)) ||
-                            (alunoEadProgresso?.questionariosAprovados || []).some((q: any) => Number(q.aulaTrilhaId || q.aula_trilha_id) === Number(targetAulaId)) ||
-                            (alunoData?.questionariosAprovados || []).some((q: any) => Number(q.aulaTrilhaId || q.aula_trilha_id) === Number(targetAulaId));
-                        };
-
-                        const isModuloDesbloqueado = !isEmProducao && (modIdx === 0 || (() => {
-                          const modAnterior = modulosCompletos[modIdx - 1];
-                          const aulasModAnterior = aulasCompletas.filter(a => String(a.modulo_id) === String(modAnterior.id));
-                          const todasConcluidas = aulasModAnterior.length === 0 || aulasModAnterior.every(a => isAulaConcluidaHelper(a.id));
-                          const provaConcluida = !modAnterior.prova_final || 
-                            (Array.isArray(modAnterior.prova_final) && modAnterior.prova_final.length === 0) || 
-                            (alunoData?.conquistas?.some((c: any) => Number(c.id) === Number(modAnterior.conquista_id) || Number(c.conquista_id) === Number(modAnterior.conquista_id))) ||
-                            (alunoEadProgresso?.questionariosAprovados?.some((q: any) => Number(q.moduloTrilhaId || q.modulo_trilha_id || q.modulo_id) === Number(modAnterior.id)));
-                          return todasConcluidas && provaConcluida;
-                        })());
-
-                        const moduloConcluidoCount = modAulas.filter(a => isAulaConcluidaHelper(a.id)).length;
-                        const modPct = modAulas.length > 0 ? Math.round((moduloConcluidoCount / modAulas.length) * 100) : 0;
-                        const totalXpModulo = modAulas.length * 100;
-
-                        // Módulo Bloqueado ou Em Produção (Fidelidade total ao Stitch 2c579b324ea94823a81bad4b4fa14b93)
-                        if (!isModuloDesbloqueado || isEmProducao) {
-                          return (
-                            <section key={modulo.id} className="relative w-full font-['Space_Mono']">
-                              {/* Zone Sticker Header */}
-                              <div className="absolute -top-5 -left-2 z-20 bg-[#7b5647] text-[#fff8f6] border-2 border-[#261812] px-4 py-1 text-xs font-bold uppercase tracking-tight rotate-[1deg] shadow-[4px_4px_0px_0px_#261812]">
-                                MÓDULO {modIdx + 1}: {modulo.nome}
-                              </div>
-
-                              {/* Module Content Card (Locked State) */}
-                              <div className="bg-[#feccba]/30 border-4 border-[#7b5647] p-8 pt-10 flex flex-col gap-8 rounded-lg overflow-hidden relative">
-                                {/* Overlay Bloqueado */}
-                                <div className="absolute inset-0 bg-black/80 p-6 flex items-center justify-center z-30">
-                                  <div className="bg-black/90 p-6 border-4 border-white text-center flex flex-col items-center gap-2 -rotate-2 shadow-[6px_6px_0px_0px_#261812]">
-                                    <span className="material-symbols-outlined text-6xl text-white">lock_person</span>
-                                    <p className="text-sm font-bold uppercase text-white tracking-widest">
-                                      {isEmProducao ? 'ÁREA EM PRODUÇÃO' : 'ÁREA BLOQUEADA'}
-                                    </p>
-                                    <p className="text-[11px] text-white/70 font-['Plus_Jakarta_Sans'] font-medium">
-                                      {isEmProducao ? 'Nossos professores estão gravando este módulo!' : `Complete o Módulo ${modIdx} para desbloquear`}
-                                    </p>
-                                  </div>
-                                </div>
-
-                                {/* Dummy Grid Background */}
-                                <div className="grid grid-cols-2 gap-x-12 gap-y-12 relative opacity-20 py-4">
-                                  <div className="flex flex-col items-center gap-2">
-                                    <div className="w-16 h-16 rounded-lg bg-[#7b5647] border-4 border-[#261812] flex items-center justify-center"></div>
-                                  </div>
-                                  <div className="flex flex-col items-center gap-2 mt-12">
-                                    <div className="w-16 h-16 rounded-lg bg-[#7b5647] border-4 border-[#261812] flex items-center justify-center"></div>
-                                  </div>
-                                </div>
-                              </div>
-                            </section>
-                          );
-                        }
-
-                        // Módulo Desbloqueado (Cartão Ilha Flutuante Stitch)
-                        return (
-                          <section key={modulo.id} className="relative w-full font-['Space_Mono']">
-                            {/* Zone Sticker Header */}
-                            <div className="absolute -top-5 -left-2 z-20 bg-[#fff8f6] text-[#261812] border-2 border-[#261812] px-4 py-1 text-xs font-bold uppercase tracking-tight -rotate-2 shadow-[4px_4px_0px_0px_#261812]">
-                              MÓDULO {modIdx + 1}: {modulo.nome}
-                            </div>
-
-                            {/* Module Content Card (Floating Island) */}
-                            <div className="bg-[#fff8f6] text-[#261812] p-8 pt-10 flex flex-col gap-8 rounded-lg border-4 border-[#261812] shadow-[6px_6px_0px_0px_#261812] relative overflow-hidden">
-                              <div className="absolute top-0 right-0 p-2 opacity-10 pointer-events-none">
-                                <span className="material-symbols-outlined text-6xl text-[#261812]">piano</span>
-                              </div>
-
-                              {/* Lesson Nodes (Zig-Zag Grid 100% Stitch) */}
-                              <div className="grid grid-cols-2 gap-x-12 gap-y-12 relative">
-                                {/* Connecting Line SVG (Background of grid) */}
-                                <svg className="absolute inset-0 w-full h-full pointer-events-none opacity-30" preserveAspectRatio="none">
-                                  <path d="M 40,40 L 160,120 L 40,200 L 160,280" fill="none" stroke="#261812" strokeWidth="4" strokeDasharray="8 8"></path>
-                                </svg>
-
-                                {modAulas.map((aula, aIdx) => {
-                                  const isAulaEmProducao = aula.em_producao;
-                                  const isConcluida = !isAulaEmProducao && isAulaConcluidaHelper(aula.id);
-                                  const isAulaDesbloqueada = !isAulaEmProducao && isModuloDesbloqueado && (aIdx === 0 || isAulaConcluidaHelper(modAulas[aIdx - 1].id));
-                                  const isAtiva = isAulaDesbloqueada && !isConcluida;
-                                  const isSecondColumn = (aIdx % 2 !== 0);
-
-                                  return (
-                                    <div key={aula.id} className={`flex flex-col items-center gap-2 relative z-10 ${isSecondColumn ? 'mt-12' : ''}`}>
-                                      {isAtiva && (
-                                        <div className="absolute -top-4 -right-2 bg-[#ff6b00] text-white px-2 py-0.5 rounded font-bold text-[10px] animate-bounce z-20 border border-black shadow-[2px_2px_0_#000]">
-                                          AGORA
-                                        </div>
-                                      )}
-
-                                      {isConcluida ? (
-                                        <button 
-                                          onClick={() => { setSelectedTrilhaAula(aula); setVideoCompleto(true); setQuestionarioFinalizado(false); setQuestionarioCorreto(null); setQuestionarioRespostas({}); setCurrentQuestionIdx(0); setTentativaResultado(null); }}
-                                          className="lesson-node w-16 h-16 rounded-lg bg-green-500 border-4 border-[#261812] shadow-[4px_4px_0px_0px_#261812] flex items-center justify-center text-white hover:scale-105 active:translate-y-1 transition-all cursor-pointer"
-                                        >
-                                          <span className="material-symbols-outlined text-4xl" style={{ fontVariationSettings: "'FILL' 1" }}>check_circle</span>
-                                        </button>
-                                      ) : isAtiva ? (
-                                        <button 
-                                          onClick={() => { setSelectedTrilhaAula(aula); setVideoCompleto(false); setQuestionarioFinalizado(false); setQuestionarioCorreto(null); setQuestionarioRespostas({}); setCurrentQuestionIdx(0); setTentativaResultado(null); }}
-                                          className="lesson-node w-20 h-20 rounded-lg bg-[#ff6b00] border-4 border-[#261812] shadow-[6px_6px_0px_0px_#261812] flex items-center justify-center text-white scale-110 hover:scale-115 active:translate-y-1 transition-all cursor-pointer animate-pulse"
-                                        >
-                                          <span className="material-symbols-outlined text-5xl" style={{ fontVariationSettings: "'FILL' 1" }}>play_arrow</span>
-                                        </button>
-                                      ) : (
-                                        <button className="lesson-node w-16 h-16 rounded-lg bg-[#e2bfb0] border-4 border-[#261812] shadow-[4px_4px_0px_0px_#261812] flex items-center justify-center text-[#5a4136] opacity-50 cursor-not-allowed">
-                                          <span className="material-symbols-outlined text-4xl">lock</span>
-                                        </button>
-                                      )}
-
-                                      <span className={`text-[12px] text-[#261812] text-center uppercase leading-tight line-clamp-2 max-w-[140px] mt-1 ${isAtiva ? 'font-bold' : ''}`}>
-                                        {aula.titulo}
-                                      </span>
-                                    </div>
-                                  );
-                                })}
-                              </div>
-
-                              {/* Challenge Prova Final (Boss Stage Stitch) */}
-                              {modulo.prova_final && modulo.prova_final.length > 0 && (() => {
-                                const isProvaConcluida = alunoData?.conquistas?.some((c: any) => Number(c.id) === Number(modulo.conquista_id) || Number(c.conquista_id) === Number(modulo.conquista_id)) || (alunoData?.questionariosAprovados || []).some((q: any) => Number(q.modulo_trilha_id) === Number(modulo.id));
-                                const isProvaDesbloqueada = !isEmProducao && isModuloDesbloqueado && (modAulas.length === 0 || modAulas.every(a => isAulaConcluidaHelper(a.id)));
-                                return (
-                                  <div className="mt-2 pt-4 border-t-2 border-dashed border-[#261812] flex flex-col items-center gap-2">
-                                    <button
-                                      disabled={!isProvaDesbloqueada}
-                                      onClick={() => { 
-                                        // A prova pode ser refeita quantas vezes o aluno quiser (cada aprovação vale pontos)
-                                        setSelectedTrilhaModulo(modulo); 
-                                        handleStartQuestionario(true, modulo); 
-                                      }}
-                                      className={`w-full py-3 px-4 rounded-lg border-4 border-[#261812] shadow-[4px_4px_0px_0px_#261812] font-bold text-xs uppercase flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                                        isProvaConcluida 
-                                          ? 'bg-yellow-400 text-black hover:bg-yellow-300' 
-                                          : isProvaDesbloqueada 
-                                            ? 'bg-gradient-to-r from-red-600 via-orange-600 to-amber-500 text-white animate-bounce' 
-                                            : 'bg-[#e2bfb0] text-[#5a4136] opacity-60 cursor-not-allowed'
-                                      }`}
-                                    >
-                                      <span className="material-symbols-outlined text-xl">workspace_premium</span>
-                                      {isProvaConcluida ? '🔁 REFAZER PROVA FINAL (+100.000 PTS POR APROVAÇÃO)' : '👑 PROVA FINAL DO MÓDULO (100.000 PTS) 🏆'}
-                                    </button>
-                                  </div>
-                                );
-                              })()}
-
-                              {/* Progress Footer (Exact Stitch 2c579b324ea94823a81bad4b4fa14b93) */}
-                              <div className="mt-2 pt-4 border-t-2 border-dashed border-[#e2bfb0] flex justify-between items-center">
-                                <div className="flex items-center gap-1">
-                                  <span className="material-symbols-outlined text-[#a04100] text-xl" style={{ fontVariationSettings: "'FILL' 1" }}>stars</span>
-                                  <span className="text-[12px] text-[#5a4136] uppercase font-bold">{totalXpModulo} XP DISPONÍVEL</span>
-                                </div>
-                                <span className="text-[12px] font-bold bg-[#feccba] text-[#7a5446] px-2 py-1 border-2 border-[#261812]">
-                                  PROGRESSO: {modPct}%
-                                </span>
-                              </div>
-                            </div>
-
-                            {/* Floating Sticker Decoration (Stitch style) */}
-                            <div className="absolute -right-4 top-1/3 pointer-events-none floating-sticker-stitch hidden sm:block">
-                              <div className="bg-[#fff8f6] border-2 border-[#261812] p-2 shadow-[2px_2px_0px_0px_#261812] rotate-12">
-                                <span className="material-symbols-outlined text-[#a04100] text-3xl">music_note</span>
-                              </div>
-                            </div>
-                          </section>
-                        );
-                      })}
-                    </div>
-
-                    {modulosCompletos.length === 0 && (
-                      <div className="bg-[#261812] border-4 border-black p-8 text-center shadow-[4px_4px_0_#000]">
-                        <p className="text-[#feccba] font-black text-xs uppercase font-['Space_Mono']">Nenhum módulo EAD disponível para o seu curso ainda.</p>
-                        <p className="text-[#8e7164] font-black text-[9px] uppercase tracking-wider mt-2">Em breve, nossos professores adicionarão videoaulas exclusivas aqui!</p>
-                      </div>
-                    )}
-                  </div>
+            const modulos = [...trilhaModulos].sort((a, b) => (Number(a.ordem) || 0) - (Number(b.ordem) || 0));
+            const concluiu = (id: any) => trilhaProgresso.some(p => Number(p.aula_id) === Number(id)) ||
+              (alunoEadProgresso?.questionariosAprovados || []).some((q: any) => Number(q.aulaTrilhaId || q.aula_trilha_id) === Number(id)) ||
+              (alunoData?.questionariosAprovados || []).some((q: any) => Number(q.aulaTrilhaId || q.aula_trilha_id) === Number(id));
+            const moduloLivre = (indice: number) => {
+              const modulo = modulos[indice];
+              if (modulo?.em_producao) return false;
+              if (indice === 0) return true;
+              const anterior = modulos[indice - 1];
+              const aulasAnteriores = trilhaAulas.filter(a => String(a.modulo_id) === String(anterior.id));
+              const provaConcluida = !anterior.prova_final || (Array.isArray(anterior.prova_final) && anterior.prova_final.length === 0) ||
+                alunoData?.conquistas?.some((c: any) => Number(c.id) === Number(anterior.conquista_id) || Number(c.conquista_id) === Number(anterior.conquista_id)) ||
+                alunoEadProgresso?.questionariosAprovados?.some((q: any) => Number(q.moduloTrilhaId || q.modulo_trilha_id || q.modulo_id) === Number(anterior.id));
+              return aulasAnteriores.every(a => concluiu(a.id)) && Boolean(provaConcluida);
+            };
+            const lista = modulos.flatMap((modulo, indice) => {
+              const aulas = trilhaAulas.filter(a => String(a.modulo_id) === String(modulo.id));
+              return aulas.map((aula, posicao) => ({
+                aula, modulo, indice, posicao,
+                concluida: concluiu(aula.id),
+                livre: moduloLivre(indice) && !aula.em_producao && (posicao === 0 || concluiu(aulas[posicao - 1].id))
+              }));
+            });
+            const concluidas = lista.filter(item => item.concluida).length;
+            const pct = lista.length ? Math.round(concluidas / lista.length * 100) : 0;
+            const atual = lista.find(item => item.livre && !item.concluida) || lista.find(item => item.livre);
+            const proxima = selectedTrilhaAula ? lista.find((item, indice) => {
+              const atualIndice = lista.findIndex(entrada => String(entrada.aula.id) === String(selectedTrilhaAula.id));
+              return indice > atualIndice && item.livre;
+            }) : atual;
+            const abrirAula = (aula: any, concluida: boolean) => {
+              setSelectedTrilhaAula(aula);
+              setVideoCompleto(concluida);
+              setQuestionarioFinalizado(false);
+              setQuestionarioCorreto(null);
+              setQuestionarioRespostas({});
+              setCurrentQuestionIdx(0);
+              setTentativaResultado(null);
+            };
+            return <div className="course-page">
+              <div className="course-intro">
+                <span className="course-eyebrow"><BookOpen size={16} /> Studio Acorde • Vídeo-aulas</span>
+                <h1>Sua jornada musical</h1>
+                <p>Assista, pratique e avance no seu ritmo.</p>
+              </div>
+              <section className="course-player-card" aria-label="Aula em destaque">
+                <div className="course-player-heading">
+                  <div><span className="course-eyebrow">{selectedTrilhaAula ? 'Assistindo agora' : 'Continue de onde parou'}</span><h2>{selectedTrilhaAula?.titulo || atual?.aula.titulo || 'Seu curso começa aqui'}</h2></div>
+                  {selectedTrilhaAula && <button className="course-text-button" onClick={() => setSelectedTrilhaAula(null)}>Fechar</button>}
                 </div>
-              );
-            })()}
+                {selectedTrilhaAula ? <YoutubePlayer videoUrl={selectedTrilhaAula.youtube_url} onVideoComplete={handleVideoCompleto} /> :
+                  <button className="course-preview" disabled={!atual} onClick={() => atual && abrirAula(atual.aula, atual.concluida)} aria-label={atual ? `Reproduzir ${atual.aula.titulo}` : 'Nenhuma aula disponível'}><span className="course-preview-icon"><Play fill="currentColor" /></span><span>{atual ? 'Toque para começar a aula' : 'Novas aulas em breve'}</span></button>}
+                {selectedTrilhaAula && <div className="course-player-actions">
+                  {videoCompleto ? <button className="app-action" onClick={() => handleStartQuestionario(false)}>Iniciar questionário</button> : <p>Assista ao vídeo completo para liberar o questionário.</p>}
+                  {proxima && <button className="course-next" onClick={() => abrirAula(proxima.aula, proxima.concluida)}>Próxima aula <ChevronRight size={17} /></button>}
+                </div>}
+              </section>
+              <section className="course-progress-card" aria-label="Progresso da trilha"><div className="course-progress-head"><div><span className="course-eyebrow">Seu progresso</span><strong>{concluidas} de {lista.length} aulas concluídas</strong></div><b>{pct}%</b></div><div className="course-progress-track"><div style={{width: `${pct}%`}} /></div></section>
+              <div className="course-modules">
+                {modulos.map((modulo, indice) => {
+                  const aulas = trilhaAulas.filter(a => String(a.modulo_id) === String(modulo.id));
+                  const livre = moduloLivre(indice);
+                  const feitas = aulas.filter(a => concluiu(a.id)).length;
+                  const provaConcluida = alunoData?.conquistas?.some((c: any) => Number(c.id) === Number(modulo.conquista_id) || Number(c.conquista_id) === Number(modulo.conquista_id)) || (alunoData?.questionariosAprovados || []).some((q: any) => Number(q.modulo_trilha_id) === Number(modulo.id));
+                  const provaLivre = livre && aulas.every(a => concluiu(a.id));
+                  return <section className="course-module" key={modulo.id}>
+                    <div className="course-module-head"><div className="course-module-number">{livre ? <Music2 size={20} /> : <LockKeyhole size={20} />}</div><div><span className="course-eyebrow">Módulo {indice + 1} • {feitas}/{aulas.length} aulas</span><h2>{modulo.nome}</h2>{modulo.descricao && <p>{modulo.descricao}</p>}</div></div>
+                    <div className="course-lesson-list">{aulas.map((aula, posicao) => {
+                      const concluida = concluiu(aula.id);
+                      const liberada = livre && !aula.em_producao && (posicao === 0 || concluiu(aulas[posicao - 1].id));
+                      const selecionada = String(selectedTrilhaAula?.id) === String(aula.id);
+                      return <button key={aula.id} className={`course-lesson ${selecionada ? 'is-selected' : ''}`} disabled={!liberada} onClick={() => abrirAula(aula, concluida)}>
+                        <span className="course-lesson-icon">{concluida ? <CheckCircle2 size={20} /> : liberada ? <Play size={20} /> : <LockKeyhole size={18} />}</span>
+                        <span className="course-lesson-copy"><strong>{aula.titulo}</strong><small>{aula.em_producao ? 'Em produção' : concluida ? 'Concluída' : liberada ? 'Disponível agora' : 'Bloqueada'}{(aula.duracao || aula.duracao_minutos) && <> • <Clock3 size={11} /> {aula.duracao || `${aula.duracao_minutos} min`}</>}</small></span>
+                        {liberada && <ChevronRight className="course-lesson-chevron" size={18} />}
+                      </button>;
+                    })}</div>
+                    {modulo.prova_final && modulo.prova_final.length > 0 && <button className="course-exam" disabled={!provaLivre} onClick={() => { setSelectedTrilhaModulo(modulo); handleStartQuestionario(true, modulo); }}><Award size={19} />{provaConcluida ? 'Refazer prova final (+100.000 pts)' : 'Prova final do módulo (100.000 pts)'}{!provaLivre && <LockKeyhole size={15} />}</button>}
+                  </section>;
+                })}
+                {modulos.length === 0 && <div className="app-panel"><h2>Vídeo-aulas em breve</h2><p>Seus professores estão preparando o conteúdo do curso.</p></div>}
+                {modulos.length > 0 && modulos.length < 3 && Array.from({length: 3 - modulos.length}, (_, indice) => <div className="course-module course-coming" key={`em-breve-${indice}`}><div className="course-module-head"><div className="course-module-number"><LockKeyhole size={20} /></div><div><span className="course-eyebrow">Módulo {modulos.length + indice + 1}</span><h2>Em produção</h2><p>Novas vídeo-aulas estão chegando.</p></div></div></div>)}
+              </div>
+            </div>;
+          })()}
 
           {/* ===== ABA: JOGOS ===== */}
           {activeTab === 'jogos' && (
@@ -2997,42 +2805,33 @@ export default function AreaAluno() {
             />
           )}
 
-          {/* ===== ABA: HOME (HUB INTEGRADO DO JOGADOR) ===== */}
+          {/* ===== ABA: INÍCIO ===== */}
           {activeTab === 'home' && (
-            <div className="app-content">
-              <div><p className="app-subtle text-xs font-bold">{format(new Date(), `EEEE, d 'de' MMMM`, { locale: ptBR })}</p><h1>Olá, {String(alunoData?.nome || user?.nome || 'aluno').split(' ')[0]}.</h1></div>
-              {aulasHoje[0] ? (() => {
-                const prox = aulasHoje[0];
-                const dt = prox.data ? new Date(prox.data + 'T12:00:00') : null;
-                return <div className="app-panel app-panel--orange flex gap-3 items-stretch">
-                  {dt && <div className="shrink-0 w-16 bg-[#fff8f6] text-[#1a0f0a] border-2 border-black text-center flex flex-col">
-                    <span className="bg-black text-white text-[10px] font-black py-1 uppercase">{format(dt, 'EEE', { locale: ptBR }).replace('.', '')}</span>
-                    <span className="text-3xl font-black leading-none flex-1 grid place-items-center">{format(dt, 'd')}</span>
-                    <span className="text-[10px] font-black pb-1 uppercase">{format(dt, 'MMM', { locale: ptBR }).replace('.', '')}</span>
-                  </div>}
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[11px] font-black uppercase tracking-wide">Sua próxima aula · {String(prox.horario || '').slice(0, 5)}</p>
-                    <h2 className="text-xl font-black leading-tight">{prox.curso_nome || alunoData?.matriculas?.[0]?.cursos?.nome || 'Aula'}{prox.professor_nome ? ` com ${String(prox.professor_nome).split(' ')[0]}` : ''}</h2>
-                    {prox.status === 'confirmada'
-                      ? <p className="mt-2 inline-block bg-[#1a0f0a] text-[#ffcc22] text-xs font-black px-2 py-1">✓ Presença confirmada</p>
-                      : <button className="app-action app-action--light mt-2" onClick={() => handleConfirmarPresenca(prox.id)}>Confirmar presença</button>}
-                  </div>
-                </div>;
-              })() : <div className="app-panel"><p className="font-black">Nenhuma aula marcada</p><p className="app-subtle text-sm">Quando a escola agendar, ela aparece aqui.</p></div>}
-              <div className="grid grid-cols-2 gap-3">
-                <button className="app-panel app-panel--brown text-left flex flex-col justify-between min-h-[104px]" onClick={() => { setActiveTab('treino'); fetchTreinos(); }}>
-                  <span className="text-2xl" aria-hidden="true">🎸</span><span><b className="block">Praticar</b><span className="text-xs opacity-80">treino, metrônomo, afinador</span></span>
-                </button>
-                <button className="app-panel text-left flex flex-col justify-between min-h-[104px]" onClick={() => { setActiveTab('ranking'); fetchRanking(); }}>
-                  <span className="text-2xl" aria-hidden="true">🏆</span><span><b className="block">Ranking</b><span className="app-subtle text-xs">nível {nivel} · {Number(xp).toLocaleString('pt-BR')} XP</span></span>
-                </button>
-              </div>
-              {aulasRealizadas[0] && <button className="app-panel text-left w-full flex items-center gap-3" onClick={() => setSelectedFicha(aulasRealizadas[0])}>
-                <span className="shrink-0 w-12 h-12 grid place-items-center bg-[#ffcc22] text-[#1a0f0a] border-2 border-black text-xl" aria-hidden="true">📒</span>
-                <span className="min-w-0"><span className="app-subtle text-xs font-bold block">Última aula · {aulasRealizadas[0].data ? format(new Date(aulasRealizadas[0].data + 'T12:00:00'), "d 'de' MMMM", { locale: ptBR }) : ''}</span><b className="block truncate">Rever o que vimos →</b></span>
-              </button>}
-              <details className="app-details app-legacy-section"><summary>Ver mais do meu início</summary><div className="space-y-6">
-              {/* Próximas Aulas e Confirmação */}
+            <div className="app-content student-home">
+              {secaoInicio ? <div className="home-section-head"><button onClick={() => setSecaoInicio(null)} aria-label="Voltar ao início"><ChevronLeft size={20} /> Início</button><h1>{{agenda:'Minha agenda', fichas:'Fichas e tarefas', progresso:'Meu progresso', conquistas:'Conquistas', atividade:'Atividades'}[secaoInicio]}</h1></div> : <>
+                <div className="home-greeting"><div className="home-avatar" aria-hidden="true">{alunoData?.foto_url ? <img src={alunoData.foto_url} alt="" /> : (alunoData?.nome || user?.nome || 'A').charAt(0).toUpperCase()}</div><div className="home-greeting-copy"><p>Bom te ver por aqui,</p><h1>{String(alunoData?.nome || user?.nome || 'aluno').split(' ')[0]}!</h1><span><Sparkles size={13} /> {Number(xp).toLocaleString('pt-BR')} XP <span aria-hidden="true">·</span> <Flame size={13} /> {Number(treinos?.[0]?.streak_count || 0)} dias</span></div></div>
+                {aulasHoje[0] && (() => { const prox = aulasHoje[0]; const dt = prox.data ? new Date(prox.data + 'T12:00:00') : null; return <div className="home-next-class"><div className="home-next-icon"><CalendarDays size={24} /></div><div><span>Próxima aula</span><h2>{prox.curso_nome || alunoData?.matriculas?.[0]?.cursos?.nome || 'Aula'}</h2><p>{dt ? format(dt, "EEEE, d 'de' MMMM", { locale: ptBR }) : ''} {String(prox.horario || '').slice(0, 5)}</p>{prox.professor_nome && <p>Com {String(prox.professor_nome).split(' ')[0]}</p>}{prox.status === 'confirmada' && <p className="home-confirmed">✓ Presença confirmada</p>}{prox.status !== 'confirmada' && <button className="home-confirm" onClick={() => handleConfirmarPresenca(prox.id)}>Confirmar presença</button>}</div><ChevronRight size={19} /></div>; })()}
+                <section className="home-apps"><div className="home-apps-heading"><h2>Seus apps</h2><p>Tudo para sua jornada musical</p></div><div className="home-app-grid">
+                  {[
+                    {label:'Vídeo-aulas', icon:BookOpen, tone:'orange', action:() => setActiveTab('aulas')},
+                    {label:'Treinos', icon:Target, tone:'gold', action:() => {setActiveTab('treino'); fetchTreinos();}},
+                    {label:'Fichas e tarefas', icon:FileText, tone:'peach', action:() => setSecaoInicio('fichas')},
+                    {label:'Jogos', icon:Gamepad2, tone:'purple', action:() => setActiveTab('jogos')},
+                    {label:'Ranking', icon:Trophy, tone:'gold', action:() => {setActiveTab('ranking'); fetchRanking();}},
+                    {label:'Conquistas', icon:Award, tone:'green', action:() => setSecaoInicio('conquistas')},
+                    {label:'Contrato', icon:ScrollText, tone:'brown', action:() => {setVoltarPerfilInicio(true); setActiveTab('perfil'); setTimeout(() => document.getElementById('aluno-contrato')?.scrollIntoView({behavior:'smooth'}), 50);}},
+                    {label:'Financeiro', icon:CreditCard, tone:'blue', action:() => {setVoltarPerfilInicio(true); setActiveTab('perfil'); setTimeout(() => document.getElementById('aluno-financeiro')?.scrollIntoView({behavior:'smooth'}), 50);}},
+                    {label:'Perfil', icon:User, tone:'peach', action:() => {setVoltarPerfilInicio(true); setActiveTab('perfil');}},
+                    {label:'Agenda', icon:CalendarDays, tone:'orange', action:() => setSecaoInicio('agenda')},
+                    {label:'Progresso', icon:Activity, tone:'green', action:() => setSecaoInicio('progresso')},
+                    {label:'Atividades', icon:Bell, tone:'blue', action:() => setSecaoInicio('atividade')},
+                  ].map(item => <button className="home-app" key={item.label} onClick={item.action}><span className={`home-app-icon tone-${item.tone}`}><item.icon size={28} strokeWidth={2.1} /></span><span>{item.label}</span></button>)}
+                </div></section>
+              </>}
+              {secaoInicio && <div className="home-legacy-content">
+              {secaoInicio === 'agenda' && <div className="space-y-6">
+          {/* Próximas Aulas e Confirmação */}
+              {aulasHoje.length === 0 && <div className="app-panel"><strong>Nenhuma aula marcada</strong><p className="app-subtle text-sm">Quando a escola agendar, ela aparecerá aqui.</p></div>}
               {aulasHoje.length > 0 && (
                 <div className="bg-[#fff8f6] border-8 border-black p-4 shadow-[8px_8px_0_#000] space-y-3">
                   <div className="flex justify-between items-center">
@@ -3076,6 +2875,8 @@ export default function AreaAluno() {
                 </div>
               )}
               
+              </div>}
+              {secaoInicio === 'fichas' && <div className="space-y-6">
               {/* Diário de Evolução (Últimas Aulas Recentes no Topo) */}
               <div className="bg-[#261812] border-8 border-black p-4 shadow-[8px_8px_0_#000] space-y-3">
                 <div className="flex justify-between items-center">
@@ -3133,6 +2934,8 @@ export default function AreaAluno() {
                 </div>
               </div>
 
+              </div>}
+              {secaoInicio === 'progresso' && <div className="space-y-6">
               {/* Painel Simplificado do Jogador */}
               <div className="bg-[#fff8f6] border-8 border-black p-4 shadow-[8px_8px_0_#000] flex flex-col md:flex-row items-center gap-4">
                 {/* Avatar config */}
@@ -3187,6 +2990,8 @@ export default function AreaAluno() {
                 </div>
               </div>
 
+              </div>}
+              {secaoInicio === 'conquistas' && <div className="space-y-6">
               {/* Zepp Gallery - Galeria de Troféus (Integrada à Home) */}
               <div className="space-y-4">
                 {/* Preview de Temporada para Usuário de Teste / Admin */}
@@ -3313,6 +3118,8 @@ export default function AreaAluno() {
                 })()}
               </div>
 
+              </div>}
+              {secaoInicio === 'atividade' && <div className="space-y-6">
               {/* Feed de Atividades / CRM */}
               {feed.length > 0 && <div className="bg-[#fff8f6] border-4 border-black p-4 shadow-[4px_4px_0_#000]">
                 <div className="flex items-center gap-2 mb-3">
@@ -3350,12 +3157,14 @@ export default function AreaAluno() {
                 </div>
               </div>}
 
-              </div></details>
+              </div>}
+              </div>}
             </div>
           )} {/* end activeTab === home */}
 
           {activeTab === 'perfil' && (
-            <div className="px-4 py-5 space-y-6">
+            <div className="px-4 py-5 space-y-6 student-profile">
+              {voltarPerfilInicio && <button className="profile-back" onClick={() => {setActiveTab('home'); setSecaoInicio(null); setVoltarPerfilInicio(false);}}><ChevronLeft size={18} /> Voltar ao Início</button>}
               <h1 className="app-section-title">Meu perfil</h1>
               <div className="app-panel"><h2 className="app-section-title">Meu personagem</h2><p>{alunoData?.nome} · {Number(alunoData?.xp || 0).toLocaleString('pt-BR')} XP</p><div className="grid grid-cols-2 gap-2 mt-3"><button className="app-action" onClick={() => setShowAvatarEditor(true)}>Avatar</button><button className="app-action" onClick={() => setShowAvatarStore(true)}>Loja</button><button className="app-action" onClick={() => setSelectedAluno(alunoData)}>Troféus</button><button className="app-action" onClick={() => document.getElementById('photo-input')?.click()}>Trocar foto</button></div><input id="photo-input" type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} /></div>
               <div className="app-panel"><h2 className="app-section-title">Aparência</h2><div className="app-theme-control mt-3"><button aria-pressed={choice === null} onClick={() => setTheme(null)}>Celular</button><button aria-pressed={choice === 'light'} onClick={() => setTheme('light')}>Claro</button><button aria-pressed={choice === 'dark'} onClick={() => setTheme('dark')}>Escuro</button></div></div>
@@ -3432,7 +3241,7 @@ export default function AreaAluno() {
                 </div>
 
                 {/* Tabela de Mensalidades */}
-                <div className="space-y-2">
+                <div id="aluno-financeiro" className="space-y-2">
                   <h3 className="text-black font-black text-xs uppercase tracking-widest">Histórico Financeiro (Mensalidades)</h3>
                   <div className="overflow-x-auto border-4 border-black bg-white">
                     <table className="w-full text-left border-collapse text-xs font-['Space_Mono']">
@@ -3488,7 +3297,7 @@ export default function AreaAluno() {
                 </div>
 
                 {/* CONTRATO DE MATRÍCULA */}
-                <div className="bg-[#feccba]/20 border-4 border-black p-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 shadow-[4px_4px_0_#000]">
+                <div id="aluno-contrato" className="bg-[#feccba]/20 border-4 border-black p-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4 shadow-[4px_4px_0_#000]">
                   <div className="space-y-1">
                     <h3 className="font-black text-xs uppercase text-black">CONTRATO DE PRESTAÇÃO DE SERVIÇOS</h3>
                     {alunoContrato?.status === 'assinado' ? (
@@ -3921,7 +3730,7 @@ export default function AreaAluno() {
             { icon: Flame, label: 'Praticar', tab: 'treino' as const },
             { icon: Gamepad2, label: 'Jogos', tab: 'jogos' as const },
             { icon: User, label: 'Perfil', tab: 'perfil' as const },
-          ].map((item) => <button key={item.tab} type="button" aria-current={activeTab === item.tab ? 'page' : undefined} onClick={() => { setActiveTab(item.tab); if (item.tab === 'treino') fetchTreinos(); }}><item.icon aria-hidden="true" />{item.label}</button>)}
+          ].map((item) => <button key={item.tab} type="button" aria-current={activeTab === item.tab ? 'page' : undefined} onClick={() => { setActiveTab(item.tab); if (item.tab === 'home') setSecaoInicio(null); if (item.tab === 'perfil') setVoltarPerfilInicio(false); if (item.tab === 'treino') fetchTreinos(); }}><item.icon aria-hidden="true" />{item.label}</button>)}
         </nav>
 
       </div>
@@ -4073,7 +3882,7 @@ export default function AreaAluno() {
       )}
 
       {/* ================= MODAL ASSISTIR VIDEOAULA EAD ================= */}
-      {selectedTrilhaAula && !showQuestionarioModal && (
+      {selectedTrilhaAula && activeTab !== 'aulas' && !showQuestionarioModal && (
         <div className="fixed inset-0 bg-black/95 z-[200] flex items-center justify-center p-2 sm:p-4 overflow-y-auto font-['Space_Mono']">
           <div className="bg-[#fff8f6] border-4 sm:border-8 border-black p-3 sm:p-6 w-full max-w-4xl relative shadow-[6px_6px_0_#000] sm:shadow-[12px_12px_0_#000] space-y-4">
             <div className="flex justify-between items-center border-b-4 border-black pb-3">
