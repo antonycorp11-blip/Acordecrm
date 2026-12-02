@@ -29,6 +29,7 @@ import EadTrilhaAdmin from './pages/EadTrilhaAdmin';
 import Relatorios from './pages/Relatorios';
 import Privacidade from './pages/Privacidade';
 import CadastroLead from './pages/CadastroLead';
+import EntrarTeste from './pages/EntrarTeste';
 import Remarketing from './pages/Remarketing';
 import { AssistenteIA } from './components/AssistenteIA';
 
@@ -251,6 +252,7 @@ export default function App() {
           <Route path="/privacidade" element={<Privacidade tipo="privacidade" />} />
           <Route path="/termos" element={<Privacidade tipo="termos" />} />
           <Route path="/cadastro" element={<CadastroLead />} />
+          <Route path="/entrar-teste/:chave" element={<EntrarTeste />} />
 
           {/* Rotas Privadas */}
           <Route path="/*" element={

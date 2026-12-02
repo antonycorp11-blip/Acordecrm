@@ -561,7 +561,7 @@ const authenticateToken = (req: any, res: any, next: any) => {
     // Ignorar rotas não-API e rotas públicas da API
     if (!req.path.startsWith('/api/')) return next();
     
-    const publicRoutes = ['/api/ping', '/api/auth/login', '/api/auth/register', '/api/auth/verify', '/api/auth/check-student', '/api/auth/setup-password', '/api/vagas', '/api/sistema/versao', '/api/cron/cleanup-videos', '/api/cron/backup', '/api/drive/oauth/callback', '/api/publico/cursos', '/api/publico/lead'];
+    const publicRoutes = ['/api/ping', '/api/auth/login', '/api/auth/aluno-teste', '/api/auth/register', '/api/auth/verify', '/api/auth/check-student', '/api/auth/setup-password', '/api/vagas', '/api/sistema/versao', '/api/cron/cleanup-videos', '/api/cron/backup', '/api/drive/oauth/callback', '/api/publico/cursos', '/api/publico/lead'];
     const isPublicContrato = !req.headers.authorization && (
         (req.method === 'GET' && /^\/api\/contratos\/[0-9a-f-]{36}$/i.test(req.path)) ||
         (req.method === 'POST' && /^\/api\/contratos\/[0-9a-f-]{36}\/assinar$/i.test(req.path))
@@ -1678,6 +1678,21 @@ async function startServer() {
     const likeExato = (valor: string) => valor.replace(/[\\%_]/g, (c) => '\\' + c);
 
     // Auth (Login)
+    // Link secreto para o dono ver o app como aluno (conta de teste arquivada: fora de ranking, financeiro, matrículas e metas)
+    app.post('/api/auth/aluno-teste', async (req, res) => {
+        try {
+            const chave = String(req.body?.chave || '');
+            const { data: cfg } = await supabase.from('system_config').select('key_value').eq('key_name', 'ALUNO_TESTE_CHAVE').maybeSingle();
+            if (!cfg?.key_value || chave.length < 20 || chave !== cfg.key_value) return res.status(403).json({ error: 'Link inválido.' });
+            const { data: aluno } = await supabase.from('alunos').select('email').eq('nome', 'Aluno Teste (não conta)').eq('status', 'arquivado').maybeSingle();
+            if (!aluno?.email) return res.status(404).json({ error: 'Aluno de teste não encontrado.' });
+            const { data: user } = await supabase.from('usuarios').select('id, nome, email, role').eq('email', aluno.email).eq('role', 'aluno').maybeSingle();
+            if (!user) return res.status(404).json({ error: 'Aluno de teste não encontrado.' });
+            const token = jwt.sign({ id: user.id, email: user.email, role: user.role }, JWT_SECRET, { expiresIn: '30d' });
+            res.json({ token, user });
+        } catch (error) { res.status(500).json({ error: 'Erro ao entrar como aluno de teste' }); }
+    });
+
     app.post('/api/auth/login', async (req, res) => {
         try {
             const { email, password, senha } = req.body;
