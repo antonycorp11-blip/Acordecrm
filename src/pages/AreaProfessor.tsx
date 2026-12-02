@@ -2,7 +2,8 @@ import React, { useState, useEffect, useRef } from 'react';
 import MelodiaBimanual from '../components/musiclass/MelodiaBimanual';
 import FichaAula from '../components/musiclass/FichaAula';
 import { baixarFichaPdf, nomeArquivoFicha, gerarArquivoFicha, enviarArquivoWhatsApp } from '../utils/fichaPdf';
-import { lerCifra, normalizarNota } from '../lib/acordes';
+import { lerCifra, normalizarNota, vozComOitava, lerNotacao, salvarNotacao, mostrarNota, type Notacao } from '../lib/acordes';
+import EscritaMao from '../components/musiclass/EscritaMao';
 import { useReactToPrint } from 'react-to-print';
 import { getMediaStreamUrl, getGoogleDrivePreviewUrl } from '../utils/mediaUtils';
 import { 
@@ -1774,6 +1775,41 @@ export default function AreaProfessor() {
     });
   };
   // Novo tempo só com a mão esquerda (a direita fica em pausa)
+  // Escrita à mão (caneta/dedo): acordes na aba Acordes e acordes/notas da mão esquerda na melodia
+  const [escrita, setEscrita] = useState<null | 'acorde' | 'esqAcordes' | 'esqNotas'>(null);
+  const [notacao, setNotacao] = useState<Notacao>(lerNotacao);
+  useEffect(() => {
+    const atualizar = () => setNotacao(lerNotacao());
+    window.addEventListener('acorde-notacao', atualizar);
+    return () => window.removeEventListener('acorde-notacao', atualizar);
+  }, []);
+  const notaTela = (n: string) => (/^[A-G]/.test(String(n || '')) ? mostrarNota(n, notacao) : translateNote(n));
+  const confirmarEscrita = (texto: string) => {
+    const itens = texto.split(/[\s,;]+/).filter(Boolean);
+    if (escrita === 'acorde') {
+      const novos = itens.map(t => lerCifra(t)).filter(l => l.root && l.notes.length > 0).map(l => ({
+        name: l.nome, root: l.root, typeId: 'cifra', extId: 'none', bass: l.bass || 'none', notes: l.notes,
+        isCustom: false, instrument: mcPlaygroundInstrument, group: currentGroupName || 'GERAL'
+      }));
+      setMcChords(prev => [...prev, ...novos]);
+      toast.success(`${novos.length} acorde(s) adicionado(s).`);
+    } else if (escrita === 'esqAcordes' || escrita === 'esqNotas') {
+      // cada acorde escrito vai para um tempo seguido da melodia (a partir do tempo escolhido)
+      const grupos: string[][] = escrita === 'esqAcordes'
+        ? itens.map(t => { const l = lerCifra(t); return l.root ? vozComOitava(l.notes, 3) : []; }).filter(g => g.length > 0)
+        : [vozComOitava(itens.map(n => normalizarNota(n)).filter(Boolean), 3)];
+      const inicio = newMelodyNotes.length === 0 ? 0 : (leftTarget ?? newMelodyNotes.length - 1);
+      const total = Math.max(newMelodyNotes.length, inicio + grupos.length);
+      const notas = Array.from({ length: total }, (_, k) => newMelodyNotes[k] ?? '-');
+      const esquerda = notas.map((_, k) => newMelodyLeft[k] || []);
+      grupos.forEach((g, k) => { esquerda[inicio + k] = g; });
+      setNewMelodyNotes(notas); setNewMelodyLeft(esquerda);
+      setMelodyHand('esquerda'); setLeftTarget(Math.min(total - 1, inicio + grupos.length));
+      toast.success('Mão esquerda adicionada.');
+    }
+    setEscrita(null);
+  };
+
   const novoTempoSoEsquerda = () => {
     setMelodyHand('esquerda');
     setNewMelodyNotes(prev => [...prev, '-']);
@@ -2461,6 +2497,9 @@ export default function AreaProfessor() {
                         + Adicionar
                       </button>
                     </div>
+                    <button type="button" onClick={() => setEscrita('acorde')} className="w-full min-h-[48px] rounded-xl bg-[#261812] text-white font-bold text-sm flex items-center justify-center gap-2">
+                      ✍️ Escrever o acorde com a caneta
+                    </button>
                     {lida ? (
                       <p className={`text-xs font-bold ${lida.erro ? 'text-red-600' : 'text-emerald-700'}`}>
                         {lida.root ? `Notas: ${lida.notes.join(' · ')}${lida.bass ? ` (baixo: ${lida.bass})` : ''}` : ''}{lida.erro ? ` ${lida.erro}` : ''}
@@ -3794,6 +3833,13 @@ export default function AreaProfessor() {
                   </button>
                 </div>
 
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => setEscrita('esqAcordes')} className="min-h-[48px] px-3 rounded-xl bg-[#261812] text-white font-bold text-xs sm:text-sm">✍️ Escrever acordes (mão esq.)</button>
+                  <button type="button" onClick={() => setEscrita('esqNotas')} className="min-h-[48px] px-3 rounded-xl bg-white border border-[#261812]/15 text-[#261812] font-bold text-xs sm:text-sm">✍️ Escrever notas (mão esq.)</button>
+                </div>
+                <button type="button" onClick={() => salvarNotacao(notacao === 'cifra' ? 'nome' : 'cifra')} className="w-full min-h-[40px] rounded-xl bg-white border border-[#261812]/15 text-[#261812] font-bold text-xs">
+                  Mostrar notas como: <b>{notacao === 'cifra' ? 'C D E' : 'Dó Ré Mi'}</b> (toque para trocar)
+                </button>
                 {/* Botão sempre visível para novo tempo só com a mão esquerda */}
                 <button
                   type="button"
@@ -3831,7 +3877,7 @@ export default function AreaProfessor() {
                                   : 'bg-white text-[#261812] hover:bg-[#fff8f6]'
                               }`}
                             >
-                              {translateNote(note)}
+                              {notaTela(note)}
                             </button>
                           );
                         })}
@@ -3862,7 +3908,7 @@ export default function AreaProfessor() {
                                   : 'bg-[#261812] hover:bg-[#3a251c]'
                               }`}
                             >
-                              {translateNote(note)}
+                              {notaTela(note)}
                             </button>
                           );
                         })}
@@ -3903,7 +3949,7 @@ export default function AreaProfessor() {
                         >
                           {(newMelodyLeft[i] || []).map((l, li) => (
                             <span key={li} className="bg-[#047857] text-white px-2 py-0.5 rounded-md text-xs font-extrabold min-w-[32px] text-center">
-                              {translateNote(l)}
+                              {notaTela(l)}
                             </span>
                           ))}
                           {ehPausa ? (
@@ -3912,7 +3958,7 @@ export default function AreaProfessor() {
                             </span>
                           ) : (
                             <span className="bg-[#1e40af] text-white px-2.5 py-1 rounded-lg text-sm font-extrabold min-w-[36px] text-center">
-                              {translateNote(note)}
+                              {notaTela(note)}
                             </span>
                           )}
                         </button>
@@ -6104,6 +6150,15 @@ export default function AreaProfessor() {
       )}
 
       {/* ===== MODAL: BIBLIOTECA DE MATERIAIS SALVOS ===== */}
+      {escrita && (
+        <EscritaMao
+          modo={escrita === 'esqNotas' ? 'notas' : 'acordes'}
+          instrumento={escrita === 'acorde' ? mcPlaygroundInstrument : 'teclado'}
+          titulo={escrita === 'acorde' ? 'Escreva o acorde' : escrita === 'esqAcordes' ? 'Acordes da mão esquerda (um por tempo)' : 'Notas da mão esquerda'}
+          onConfirmar={confirmarEscrita}
+          onFechar={() => setEscrita(null)}
+        />
+      )}
       {showBibliotecaModal && (
         <div
           className="fixed inset-0 z-[110] bg-[#261812]/60 backdrop-blur-[2px] flex items-end sm:items-center justify-center sm:p-4"

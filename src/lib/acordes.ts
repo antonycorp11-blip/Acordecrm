@@ -131,3 +131,28 @@ function calcularVozViolao(notas: string[], baixo?: string | null) {
   const fingers = frets.map(f => (f && f > 0 ? Math.min(4, casasOrd.indexOf(f) + 1) : 0));
   return { frets, fingers, barre: null as number | null };
 }
+
+// Nome em português (Dó, Ré...) mantendo sustenido/bemol e sem a oitava
+const PT: Record<string, string> = { C: 'Dó', D: 'Ré', E: 'Mi', F: 'Fá', G: 'Sol', A: 'Lá', B: 'Si' };
+export const nomePt = (n: string) => {
+  const m = String(n || '').match(/^([A-G])([#b]?)/);
+  return m ? PT[m[1]] + m[2] : String(n || '');
+};
+export type Notacao = 'cifra' | 'nome';
+export const lerNotacao = (): Notacao => (localStorage.getItem('acorde_notacao') === 'nome' ? 'nome' : 'cifra');
+export const salvarNotacao = (n: Notacao) => { try { localStorage.setItem('acorde_notacao', n); window.dispatchEvent(new Event('acorde-notacao')); } catch { /* */ } };
+export const mostrarNota = (n: string, notacao: Notacao) => {
+  const semOitava = String(n || '').replace(/[\d*]+$/, '');
+  return notacao === 'nome' ? nomePt(semOitava) : semOitava;
+};
+
+// Notas do acorde (já ordenadas a partir do baixo) com oitava, subindo a partir da oitava dada
+export function vozComOitava(notas: string[], oitava = 3) {
+  let o = oitava, ultimo = -1;
+  return notas.map(n => {
+    const p = pc(n);
+    if (ultimo >= 0 && p <= ultimo) o++;
+    ultimo = p;
+    return `${normalizarNota(n)}${o}`;
+  });
+}

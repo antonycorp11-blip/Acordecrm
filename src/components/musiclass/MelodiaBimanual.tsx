@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { lerNotacao, salvarNotacao, mostrarNota, type Notacao } from '../../lib/acordes';
 
 // Mostra uma melodia de teclado: notas da mão direita embaixo e,
 // empilhadas em cima de cada uma, as notas da mão esquerda tocadas junto.
@@ -33,6 +34,13 @@ export function temMaoEsquerda(mel: any) {
 }
 
 export default function MelodiaBimanual({ mel, tamanho = 'normal' }: { mel: any; tamanho?: 'normal' | 'pequeno' }) {
+  const [notacao, setNotacao] = useState<Notacao>(lerNotacao);
+  useEffect(() => {
+    const atualizar = () => setNotacao(lerNotacao());
+    window.addEventListener('acorde-notacao', atualizar);
+    return () => window.removeEventListener('acorde-notacao', atualizar);
+  }, []);
+  const nomeNota = (n: string) => mostrarNota(n, notacao);
   const partes = partesDaMelodia(mel);
   const bimanual = temMaoEsquerda(mel);
   const nome = mel?.name || mel?.title || mel?.titulo;
@@ -44,6 +52,11 @@ export default function MelodiaBimanual({ mel, tamanho = 'normal' }: { mel: any;
       {nome && nome !== 'NOVA MELODIA / GUIA' && (
         <p className="text-xs font-black uppercase text-[#c2410c]">{nome}</p>
       )}
+      <div className="flex justify-end print:hidden">
+        <button type="button" onClick={() => salvarNotacao(notacao === 'cifra' ? 'nome' : 'cifra')} className="h-8 px-3 rounded-full bg-gray-100 text-gray-700 text-xs font-black">
+          {notacao === 'cifra' ? 'C D E → Dó Ré Mi' : 'Dó Ré Mi → C D E'}
+        </button>
+      </div>
       {bimanual && (
         <div className="flex flex-wrap gap-3 text-[11px] font-bold text-gray-700">
           <span className="flex items-center gap-1"><span className="inline-block w-3 h-3 rounded-sm bg-[#047857]" /> Mão esquerda (em cima)</span>

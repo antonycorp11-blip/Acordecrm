@@ -8563,6 +8563,35 @@ ${textoBruto}
         return decryptSecret(cfg['GEMINI_API_KEY']);
     };
 
+    // Lê acordes/notas escritos à mão (caneta ou dedo) na montagem de aula
+    app.post('/api/ia/ler-escrita', requireStaff, async (req, res) => {
+        try {
+            const { imagem, modo } = req.body || {};
+            const m = String(imagem || '').match(/^data:image\/(png|jpeg|webp);base64,(.+)$/);
+            if (!m || m[2].length > 1_500_000) return res.status(400).json({ error: 'Imagem inválida.' });
+            const apiKey = await getGeminiKey();
+            if (!apiKey) return res.status(500).json({ error: 'Gemini não configurado.' });
+            const instrucao = modo === 'notas'
+                ? 'A imagem tem nomes de NOTAS musicais escritos à mão (cifra: C D E F G A B com # ou b, ou em português: Dó Ré Mi Fá Sol Lá Si). Responda SOMENTE as notas em cifra americana separadas por espaço, na ordem escrita (ex.: "D F# A"). Se não houver nada legível, responda "?".'
+                : 'A imagem tem uma ou mais CIFRAS de acordes escritas à mão (ex.: D, F#m, Bm, B/A, G7, D/F#, A/E, C7M(9), Dsus4). Responda SOMENTE as cifras na ordem escrita, separadas por espaço, sem explicação. Atenção: "m" minúsculo = menor; "M" ou "7M" = sétima maior; "/" = baixo invertido; "#" = sustenido; "b" = bemol. Se não houver nada legível, responda "?".';
+            const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+                body: JSON.stringify({
+                    contents: [{ role: 'user', parts: [{ text: instrucao }, { inlineData: { mimeType: `image/${m[1]}`, data: m[2] } }] }],
+                    generationConfig: { temperature: 0, maxOutputTokens: 60, thinkingConfig: { thinkingBudget: 0 } }
+                })
+            });
+            const data: any = await r.json().catch(() => ({}));
+            if (!r.ok) return res.status(502).json({ error: r.status === 429 ? 'Limite do Gemini atingido. Tente de novo em instantes.' : (data?.error?.message || `Erro ${r.status}`) });
+            const texto = String(data?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || '').join(' ') || '').replace(/[`"']/g, '').trim();
+            res.json({ texto: texto === '?' ? '' : texto });
+        } catch (error: any) {
+            console.error('Erro ler escrita:', error);
+            res.status(500).json({ error: 'Erro ao ler a escrita.' });
+        }
+    });
+
     const DIAS_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 
     const ferramentasLeitura: Record<string, (args: any) => Promise<any>> = {
