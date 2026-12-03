@@ -21,6 +21,10 @@ export const DIR_VETOR: readonly [number, number][] = [
 
 const DURACAO_EFEITO: Record<string, number> = {
   ataque: 0.18,
+  ataque_espada: 0.2,
+  ataque_arco: 0.24,
+  ataque_cajado: 0.28,
+  ataque_martelo: 0.3,
   dash: 0.24,
   arpejo: 0.28,
   batida_forte: 0.34,
@@ -38,10 +42,34 @@ const DURACAO_EFEITO: Record<string, number> = {
   luau: 0.55,
   nota: 0.26,
   onda: 0.45,
+  // novas skills de classe
+  corte_staccato: 0.3,
+  laminas_oitava: 0.42,
+  escudo_fermata: 0.52,
+  golpe_fortissimo: 0.38,
+  tempestade_clave: 0.48,
+  flecha_harmonica: 0.3,
+  chuva_notas: 0.32,
+  armadilha_acorde: 0.6,
+  disparo_crescendo: 0.36,
+  orbe_melodia: 0.32,
+  canto_curativo: 0.55,
+  eco_arcano: 0.6,
+  falsete_astral: 0.45,
+  coro_celestial: 0.52,
+  impacto_bumbo: 0.36,
+  batida_sismica: 0.38,
+  ritmo_ferro: 0.52,
+  solo_trovao: 0.6,
+  terremoto_compasso: 0.58,
 };
 
 const COR_EFEITO: Record<string, string> = {
   ataque: '#ffffff',
+  ataque_espada: '#7dd3fc',
+  ataque_arco: '#fde68a',
+  ataque_cajado: '#d8b4fe',
+  ataque_martelo: '#fb923c',
   dash: '#7dd3fc',
   arpejo: '#fbbf24',
   batida_forte: '#f97316',
@@ -59,6 +87,25 @@ const COR_EFEITO: Record<string, string> = {
   luau: '#10b981',
   nota: '#ffcc22',
   onda: '#ff6b00',
+  corte_staccato: '#38bdf8',
+  laminas_oitava: '#60a5fa',
+  escudo_fermata: '#34d399',
+  golpe_fortissimo: '#a855f7',
+  tempestade_clave: '#facc15',
+  flecha_harmonica: '#fbbf24',
+  chuva_notas: '#fb923c',
+  armadilha_acorde: '#2dd4bf',
+  disparo_crescendo: '#f43f5e',
+  orbe_melodia: '#c084fc',
+  canto_curativo: '#34d399',
+  eco_arcano: '#a855f7',
+  falsete_astral: '#f472b6',
+  coro_celestial: '#fde047',
+  impacto_bumbo: '#f97316',
+  batida_sismica: '#ef4444',
+  ritmo_ferro: '#4ade80',
+  solo_trovao: '#ef4444',
+  terremoto_compasso: '#facc15',
 };
 
 export function criarEfeitoVisual(
@@ -92,11 +139,191 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
 
   c.save();
   switch (ef.tipo) {
-    case 'ataque': {
-      c.strokeStyle = `rgba(255,255,255,${p.toFixed(2)})`;
+    case 'ataque':
+    case 'ataque_espada': {
+      c.globalAlpha = p;
+      c.strokeStyle = ef.cor || '#ffffff';
+      c.lineWidth = 3.5;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 10, 15 + inv * 5, ang - 1.15, ang + 1.15);
+      c.stroke();
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 10, 12 + inv * 4, ang - 0.9, ang + 0.9);
+      c.stroke();
+      break;
+    }
+
+    case 'ataque_arco': {
+      const dist = 10 + inv * 68;
+      const px = ef.x + ef.dx * dist;
+      const py = ef.y - 10 + ef.dy * dist;
+      c.globalAlpha = p;
+      c.strokeStyle = ef.cor || '#fde68a';
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.moveTo(px - ef.dx * 10, py - ef.dy * 10);
+      c.lineTo(px + ef.dx * 4, py + ef.dy * 4);
+      c.stroke();
+      break;
+    }
+
+    case 'ataque_cajado': {
+      const dist = 10 + inv * 60;
+      const px = ef.x + ef.dx * dist;
+      const py = ef.y - 10 + ef.dy * dist;
+      c.globalAlpha = p * 0.9;
+      c.fillStyle = ef.cor || '#c084fc';
+      c.fillRect(px - 4, py - 4, 8, 8);
+      c.fillStyle = '#ffffff';
+      c.fillRect(px - 2, py - 2, 4, 4);
+      break;
+    }
+
+    case 'ataque_martelo':
+    case 'impacto_bumbo': {
+      const cx = ef.x + ef.dx * 18;
+      const cy = ef.y - 6 + ef.dy * 18;
+      const r = 8 + inv * (ef.tipo === 'impacto_bumbo' ? 28 : 18);
+      c.globalAlpha = p * 0.35;
+      c.fillStyle = ef.cor;
+      c.beginPath();
+      c.arc(cx, cy, r, 0, 6.28);
+      c.fill();
+      c.globalAlpha = p;
+      c.strokeStyle = '#ffedd5';
       c.lineWidth = 3;
       c.beginPath();
-      c.arc(ef.x, ef.y - 10, 14, ang - 1.05, ang + 1.05);
+      c.arc(cx, cy, r, 0, 6.28);
+      c.stroke();
+      break;
+    }
+
+    case 'corte_staccato':
+    case 'golpe_fortissimo':
+    case 'batida_sismica': {
+      const r = 14 + inv * (ef.tipo === 'corte_staccato' ? 38 : 48);
+      c.globalAlpha = p * 0.4;
+      c.fillStyle = ef.cor;
+      c.beginPath();
+      c.moveTo(ef.x, ef.y - 8);
+      c.arc(ef.x, ef.y - 8, r, ang - 1.0, ang + 1.0);
+      c.closePath();
+      c.fill();
+      c.globalAlpha = p * 0.95;
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r, ang - 1.0, ang + 1.0);
+      c.stroke();
+      break;
+    }
+
+    case 'laminas_oitava':
+    case 'falsete_astral':
+    case 'terremoto_compasso': {
+      const r = 14 + inv * (ef.tipo === 'terremoto_compasso' ? 68 : 54);
+      c.globalAlpha = p * 0.32;
+      c.fillStyle = ef.cor;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
+      c.fill();
+      c.globalAlpha = p;
+      c.strokeStyle = ef.cor;
+      c.lineWidth = 4;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
+      c.stroke();
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r * 0.72, 0, 6.28);
+      c.stroke();
+      break;
+    }
+
+    case 'escudo_fermata':
+    case 'canto_curativo':
+    case 'ritmo_ferro': {
+      const r = 12 + inv * 40;
+      c.globalAlpha = p * 0.28;
+      c.fillStyle = '#4ade80';
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
+      c.fill();
+      c.globalAlpha = p;
+      c.strokeStyle = '#bbf7d0';
+      c.lineWidth = 3;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
+      c.stroke();
+      break;
+    }
+
+    case 'disparo_crescendo': {
+      const len = 135;
+      const x1 = ef.x + ef.dx * 8;
+      const y1 = ef.y - 10 + ef.dy * 8;
+      const x2 = x1 + ef.dx * len;
+      const y2 = y1 + ef.dy * len;
+      c.globalAlpha = p * 0.9;
+      c.strokeStyle = ef.cor;
+      c.lineWidth = 9 * p + 2;
+      c.lineCap = 'round';
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+      c.strokeStyle = '#fef08a';
+      c.lineWidth = 3 * p + 1;
+      c.beginPath();
+      c.moveTo(x1, y1);
+      c.lineTo(x2, y2);
+      c.stroke();
+      break;
+    }
+
+    case 'tempestade_clave':
+    case 'coro_celestial': {
+      const dist = 10 + inv * 56;
+      c.globalAlpha = p;
+      c.fillStyle = ef.cor;
+      for (let i = 0; i < 8; i++) {
+        const a = i * (Math.PI / 4) + inv * 0.6;
+        c.fillRect(ef.x + Math.cos(a) * dist - 3, ef.y - 10 + Math.sin(a) * dist - 3, 6, 6);
+      }
+      break;
+    }
+
+    case 'flecha_harmonica':
+    case 'chuva_notas':
+    case 'orbe_melodia': {
+      const dist = 10 + inv * 62;
+      const spreads = ef.tipo === 'chuva_notas' ? [-0.36, -0.18, 0, 0.18, 0.36] : ef.tipo === 'orbe_melodia' ? [-0.25, 0, 0.25] : [0];
+      c.globalAlpha = p;
+      c.fillStyle = ef.cor;
+      spreads.forEach(sp => {
+        const a = ang + sp;
+        c.fillRect(ef.x + Math.cos(a) * dist - 3, ef.y - 10 + Math.sin(a) * dist - 3, 6, 6);
+      });
+      break;
+    }
+
+    case 'armadilha_acorde':
+    case 'eco_arcano':
+    case 'solo_trovao': {
+      const r = 34 + Math.sin(inv * 16) * 5;
+      c.globalAlpha = p * 0.32;
+      c.fillStyle = ef.cor;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 6, r, 0, 6.28);
+      c.fill();
+      c.globalAlpha = p * 0.9;
+      c.strokeStyle = '#ffffff';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.arc(ef.x, ef.y - 6, r, 0, 6.28);
       c.stroke();
       break;
     }

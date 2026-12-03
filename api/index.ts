@@ -5648,8 +5648,12 @@ async function startServer() {
             await syncProvaTrophiesAndScores(supabase);
 
             const ranking = await calcularRanking();
-
-            res.json(ranking);
+            // Professores ativos também entram no ranking (id com prefixo "p" para não colidir com alunos)
+            const { data: profs } = await supabase.from('professores').select('id, nome, xp, acorde_coins, status');
+            const profsRanking = (profs || [])
+                .filter((p: any) => String(p.status || 'ativo').toLowerCase() !== 'inativo')
+                .map((p: any) => ({ id: `p${p.id}`, nome: p.nome, foto_url: null, avatar_config: null, acorde_coins: Number(p.acorde_coins) || 0, xp: Number(p.xp) || 0, xp_aulas: Number(p.xp) || 0, xp_conquistas: 0, curso_ativo: 'PROFESSOR', tipo: 'professor', conquistas: [] }));
+            res.json([...ranking, ...profsRanking].sort((a: any, b: any) => b.xp - a.xp));
         } catch (error) { console.error('Erro no ranking:', error); res.status(500).json({ error: 'Erro ao gerar ranking' }); }
     });
 

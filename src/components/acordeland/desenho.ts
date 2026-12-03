@@ -1,6 +1,8 @@
 // Desenho da Accord Land: tudo feito com retângulos em canvas (sem imagens).
 // O cenário é desenhado UMA vez num canvas fora da tela; no jogo só se copia o pedaço visível.
 
+import { obterArma, type ClasseId } from './classes';
+
 export type Visual = { pele: string; cabelo: number; corCabelo: string; camisa: string; calca: string; olhos: number };
 export type Predio = { id: string; nome: string; icone: string; x: number; y: number; w: number; h: number; parede: string; telhado: string };
 export type Npc = { nome: string; fala: string; acao: string; rotulo: string; visual: Visual; x: number; y: number };
@@ -23,6 +25,7 @@ export const PREDIOS: Predio[] = [
   { id: 'palco', nome: 'Palco', icone: '🎤', x: 71, y: 11, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
   { id: 'escola', nome: 'Escola', icone: '📚', x: 10, y: 38, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
   { id: 'loja', nome: 'Loja', icone: '🛍️', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
+  { id: 'magias', nome: 'Sala das Magias', icone: '🔮', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
   { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
@@ -67,6 +70,10 @@ export const SALAS: Record<string, Sala> = {
   loja: { id: 'loja', nome: 'Loja', w: 14, h: 10, piso: '#a5d6a7', parede: '#d6f5e2', npcs: [
     { nome: 'Seu Zé', fala: 'Estou arrumando as prateleiras. Volta logo!', acao: 'embreve', rotulo: 'Loja em breve', visual: npcV('#f9d7b5', 4, '#2b2118', '#1b8a4a'), x: 7, y: 4 },
   ] },
+  magias: { id: 'magias', nome: 'Sala das Magias', w: 16, h: 11, piso: '#4b326d', parede: '#ede7ff', npcs: [
+    { nome: 'Arquimaga Clave', fala: 'Quer aprender novas magias e equipar seu grimório?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
+    { nome: 'Ferreiro Bemol', fala: 'Trago armas lendárias forjadas no som! Quer ver?', acao: 'forja', rotulo: 'Abrir Forja', visual: npcV('#c68642', 1, '#2b2118', '#c2410c', '#292524'), x: 11, y: 5 },
+  ] },
   casa: { id: 'casa', nome: 'Sua Casa', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [] },
 };
 
@@ -101,6 +108,115 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
   else if (v.cabelo === 2) { R(-1.5, -1.5, 15, 4.5, CONT); R(-1.5, 2, 3, 11, CONT); R(10.5, 2, 3, 11, CONT); R(-1, -1, 14, 3.5, cc); R(-1, 2, 2, 10.5, cc); R(11, 2, 2, 10.5, cc); }
   else if (v.cabelo === 3) { R(3.5, -5.5, 5, 7.5, CONT); R(4, -5, 4, 7, cc); R(4, -5, 4, 1, 'rgba(255,255,255,.3)'); }
   if (dir === 2 && v.cabelo !== 4) { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
+}
+
+// Arma simples em retângulos na mão do personagem (leve para Android fraco)
+export function desenharArmaNaMao(
+  c: CanvasRenderingContext2D,
+  classe: ClasseId | undefined,
+  armaId: string | undefined,
+  x: number,
+  y: number,
+  dir: number,
+  passo: number,
+  atacando = false,
+  s = 1,
+) {
+  if (!classe) return;
+  const arma = obterArma(armaId, classe);
+  if (!arma) return;
+
+  const bob = Math.abs(Math.sin(passo)) * 1.2 * s;
+  const braco = Math.sin(passo) * 1.2 * s;
+  const emp = atacando ? 3.5 * s : 0;
+
+  // Posição da mão de acordo com a direção (0=baixo, 1=esq, 2=cima, 3=dir)
+  let mx = x + 6 * s;
+  let my = y - 8 * s - bob + braco;
+  let lado = 1; // 1 = direita, -1 = esquerda
+  if (dir === 1) {
+    mx = x - 6.5 * s - emp;
+    my = y - 8.5 * s - bob;
+    lado = -1;
+  } else if (dir === 3) {
+    mx = x + 6.5 * s + emp;
+    my = y - 8.5 * s - bob;
+    lado = 1;
+  } else if (dir === 2) {
+    mx = x + 6 * s;
+    my = y - 10 * s - bob - emp;
+    lado = 1;
+  } else {
+    mx = x + 6 * s;
+    my = y - 8 * s - bob + emp;
+    lado = 1;
+  }
+
+  const R = (rx: number, ry: number, rw: number, rh: number, cor: string) => {
+    c.fillStyle = cor;
+    c.fillRect(Math.round(mx + rx * s), Math.round(my + ry * s), Math.max(1, Math.round(rw * s)), Math.max(1, Math.round(rh * s)));
+  };
+
+  // Brilho sutil para armas raras/épicas/lendárias
+  if (arma.brilho) {
+    c.save();
+    c.globalAlpha = 0.28;
+    R(lado > 0 ? -2 : -7, -10, 9, 13, arma.brilho);
+    c.restore();
+  }
+
+  if (classe === 'espada') {
+    const dx = atacando ? lado * 2 : 0;
+    // Cabo e guarda
+    R(dx - 1, 0, 3, 3, '#5d3519');
+    R(dx - 2.5, -1.5, 6, 2, CONT);
+    R(dx - 2, -1, 5, 1.5, arma.corDetalhe);
+    // Lâmina vertical (ou inclinada ao atacar)
+    if (atacando && (dir === 1 || dir === 3)) {
+      const lx = lado > 0 ? 1 : -11;
+      R(lx - 0.5, -2.5, 11, 4, CONT);
+      R(lx, -2, 10, 3, arma.cor);
+      R(lx + (lado > 0 ? 2 : 1), -2, 6, 1, '#ffffff');
+    } else {
+      R(dx - 1.5, -11.5, 4, 10.5, CONT);
+      R(dx - 1, -11, 3, 9.5, arma.cor);
+      R(dx, -10, 1, 8, '#ffffff');
+    }
+  } else if (classe === 'arco') {
+    const ox = lado > 0 ? 0 : -4;
+    // Corpo curvado do arco feito com 3 retângulos
+    R(ox + (lado > 0 ? 1 : -1), -7, 3, 13, CONT);
+    R(ox + (lado > 0 ? 1.5 : -0.5), -6.5, 2, 12, arma.cor);
+    R(ox + (lado > 0 ? -0.5 : 1.5), -7.5, 3, 2.5, arma.corDetalhe);
+    R(ox + (lado > 0 ? -0.5 : 1.5), 4.5, 3, 2.5, arma.corDetalhe);
+    // Corda do arco
+    R(ox + (lado > 0 ? 0 : 2.5), -6, 1, 11, '#fff8e1');
+    // Flecha pronta se atacando
+    if (atacando) {
+      const fx = lado > 0 ? 1 : -7;
+      R(fx, -1, 7, 1.5, arma.corDetalhe);
+    }
+  } else if (classe === 'cajado') {
+    // Haste do cajado
+    R(-1, -11, 3, 16, CONT);
+    R(-0.5, -10.5, 2, 15, '#6b4423');
+    // Orbe mágico no topo
+    R(-2.5, -14.5, 6, 5.5, CONT);
+    R(-2, -14, 5, 4.5, arma.cor);
+    R(-1, -13, 3, 2.5, arma.corDetalhe);
+    R(-1, -13.5, 1.5, 1.5, '#ffffff');
+  } else {
+    // Martelo (Tanque)
+    const dx = atacando ? lado * 2 : 0;
+    // Cabo resistente
+    R(dx - 1, -9, 3, 13, CONT);
+    R(dx - 0.5, -8.5, 2, 12, '#6b4423');
+    // Cabeça pesada do martelo
+    R(dx - 4.5, -13, 10, 6.5, CONT);
+    R(dx - 4, -12.5, 9, 5.5, arma.cor);
+    R(dx - 4, -12.5, 9, 1.5, arma.corDetalhe);
+    R(dx - 3.5, -8.5, 8, 1.5, escurecer(arma.cor, 0.7));
+  }
 }
 
 export function bolha(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, cor: string) {
@@ -238,6 +354,20 @@ function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Arr
   c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(X - 4, Y, W + 8, 2);
   c.fillStyle = escurecer(p.telhado, .6); c.fillRect(X - 4, Y + tel, W + 8, 2);
   if (p.id === 'observatorio') { bolha(c, X + W / 2, Y + 4, 14, CONT); bolha(c, X + W / 2, Y + 4, 13, '#b0bec5'); c.fillStyle = '#37474f'; c.fillRect(X + W / 2 - 2, Y - 9, 4, 13); bolha(c, X + W / 2 - 4, Y, 4, '#eceff1'); }
+  else if (p.id === 'magias') {
+    // Cristal arcano no topo do telhado da Sala das Magias
+    const cx = X + W / 2;
+    c.fillStyle = CONT;
+    c.fillRect(cx - 5, Y - 10, 10, 11);
+    c.fillRect(cx - 3, Y - 14, 6, 5);
+    c.fillStyle = '#a855f7';
+    c.fillRect(cx - 4, Y - 9, 8, 9);
+    c.fillRect(cx - 2, Y - 13, 4, 4);
+    c.fillStyle = '#fde047';
+    c.fillRect(cx - 2, Y - 8, 4, 4);
+    c.fillStyle = '#ffffff';
+    c.fillRect(cx - 1, Y - 11, 2, 3);
+  }
   else { c.fillStyle = CONT; c.fillRect(X + W - 15, Y - 7, 8, 9); c.fillStyle = '#9e6b4a'; c.fillRect(X + W - 14, Y - 6, 6, 7); }
   const janela = (jx: number, jy: number) => {
     c.fillStyle = CONT; c.fillRect(jx - 1, jy - 1, 14, 12);
@@ -299,7 +429,7 @@ export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8A
     c.fillStyle = cor; c.fillRect(x + 2, 10, 16, 12);
     c.font = '9px sans-serif'; c.textAlign = 'center'; c.fillText(simbolo, x + 10, 20);
   };
-  const simbolos: Record<string, string[]> = { ritmo: ['🥁', '🎶'], acordes: ['🎸', '🎹'], observatorio: ['⭐', '🌙'], palco: ['🎤', '✨'], escola: ['📚', '🎼'], loja: ['🛍️', '👕'], casa: ['🖼️', '🪴'] };
+  const simbolos: Record<string, string[]> = { ritmo: ['🥁', '🎶'], acordes: ['🎸', '🎹'], observatorio: ['⭐', '🌙'], palco: ['🎤', '✨'], escola: ['📚', '🎼'], loja: ['🛍️', '👕'], magias: ['🔮', '⚒️'], casa: ['🖼️', '🪴'] };
   const sb = simbolos[s.id] || ['🎵', '🎵'];
   quadro(T * 2, '#fff3e0', sb[0]); quadro(s.w * T - T * 2 - 20, '#e3f2fd', sb[1]);
   // móveis nos cantos
@@ -313,6 +443,21 @@ export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8A
   movel(1, 2, 2, 1, '#8d6e63'); movel(s.w - 3, 2, 2, 1, '#8d6e63');
   if (s.id === 'palco') { c.fillStyle = '#4a148c'; c.fillRect(3 * T, 2.5 * T, (s.w - 6) * T, T * 1.2); for (let i = 0; i < 6; i++) bolha(c, (4 + i * 2) * T, 3 * T, 3, '#fff59d'); }
   if (s.id === 'observatorio') { c.fillStyle = '#1a237e'; c.fillRect(T * 5, 2, (s.w - 10) * T, T * 2.3); for (let i = 0; i < 14; i++) { c.fillStyle = '#fff'; c.fillRect(T * 5 + ((i * 37) % ((s.w - 10) * T)), 4 + ((i * 13) % 30), 1, 1); } }
+  if (s.id === 'magias') {
+    // Mesa rúnica à esquerda (Arquimaga) e bigorna à direita (Ferreiro)
+    c.fillStyle = '#6d28d9'; c.fillRect(tx + 2, ty + 2, tw * T - 4, th * T - 4);
+    c.fillStyle = '#fde047'; c.fillRect(tx + 6, ty + 6, tw * T - 12, 2); c.fillRect(tx + 6, ty + th * T - 8, tw * T - 12, 2);
+    // Bigorna da forja no canto superior direito
+    c.fillStyle = CONT; c.fillRect(12 * T, 3 * T + 2, 16, 10);
+    c.fillStyle = '#64748b'; c.fillRect(12 * T + 1, 3 * T + 3, 14, 4);
+    c.fillStyle = '#334155'; c.fillRect(12 * T + 4, 3 * T + 7, 8, 4);
+    // Estante de livros mágicos à esquerda
+    c.fillStyle = CONT; c.fillRect(3 * T, 2.5 * T, 16, 12);
+    c.fillStyle = '#5b21b6'; c.fillRect(3 * T + 1, 2.5 * T + 1, 14, 10);
+    c.fillStyle = '#facc15'; c.fillRect(3 * T + 2, 2.5 * T + 3, 3, 6);
+    c.fillStyle = '#38bdf8'; c.fillRect(3 * T + 6, 2.5 * T + 3, 3, 6);
+    c.fillStyle = '#f472b6'; c.fillRect(3 * T + 10, 2.5 * T + 3, 3, 6);
+  }
   // vasos de planta
   [[1, s.h - 2], [s.w - 2, s.h - 2]].forEach(([x, y]) => { c.fillStyle = '#8d4f2b'; c.fillRect(x * T + 4, y * T + 8, 8, 7); bolha(c, x * T + 8, y * T + 5, 5, '#2e7d32'); bolha(c, x * T + 7, y * T + 4, 2, '#66bb6a'); solido[y * s.w + x] = 1; });
   return { canvas: cv, solido };

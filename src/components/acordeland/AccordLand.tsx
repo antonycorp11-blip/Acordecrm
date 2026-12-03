@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { T, MW, MH, PREDIOS, SALAS, POSTES, MAESTRO_QUIZ, portaDe, janelasDe, desenharBoneco, montarVila, montarSala, type Visual, type Predio, type Npc } from './desenho';
+import { T, MW, MH, PREDIOS, SALAS, POSTES, MAESTRO_QUIZ, portaDe, janelasDe, desenharBoneco, desenharArmaNaMao, montarVila, montarSala, type Visual, type Predio, type Npc } from './desenho';
 import { obterCicloDiaNoite } from './ciclo';
 import { supabase as supaOnline } from '../jogos/ritmo-pro/services/supabaseClient';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
@@ -22,7 +22,25 @@ import {
   type Atributos,
 } from './atributos';
 import { PainelAtributos } from './PainelAtributos';
-import { obterKitInstrumento, type KitInstrumento, type SkillDef } from './instrumentos';
+import { obterKitInstrumento, type KitInstrumento } from './instrumentos';
+import {
+  CLASSES_INFO,
+  INVENTARIO_RAID_VAZIO,
+  ITENS_RAID_MAPA,
+  descontarItensRaid,
+  ehClasseValida,
+  normalizarProgressoCombate,
+  obterArma,
+  obterSkillsEquipadasDef,
+  sortearItemRaid,
+  verificarRequisitos,
+  type ArmaDef,
+  type ClasseId,
+  type InventarioRaid,
+  type SkillCatalogo,
+} from './classes';
+import { ModalEscolhaClasse } from './ModalEscolhaClasse';
+import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
 import {
   acumularXpVila,
@@ -57,6 +75,12 @@ type Salvo = {
   coins: number;
   atributos?: Atributos;
   pontosLivres?: number;
+  classe?: ClasseId;
+  armaEquipada?: string;
+  armasDesbloqueadas?: string[];
+  skillsDesbloqueadas?: string[];
+  skillsEquipadas?: [string, string];
+  itensRaid?: InventarioRaid;
 };
 
 type Monstro = {
@@ -87,7 +111,8 @@ type Tiro = {
   atravessa?: boolean;
   empurrao?: number;
   acertados?: Set<object | string>;
-  estilo: 'nota' | 'raio' | 'bolinha' | 'tecla';
+  estilo: 'nota' | 'raio' | 'bolinha' | 'tecla' | 'flecha' | 'energia';
+  explodeRaio?: number;
 };
 
 type ZonaDano = {
@@ -100,9 +125,11 @@ type ZonaDano = {
   intervalo: number;
   multDano: number;
   cor: string;
-  tipo: 'distorcao' | 'vibrato';
+  tipo: 'distorcao' | 'vibrato' | 'armadilha_acorde' | 'eco_arcano' | 'solo_trovao';
   segueJogador?: boolean;
 };
+
+type BauTesouro = { x: number; y: number; respawn: number; fase: number };
 
 type Rajada = {
   tipo: 'rufo' | 'dedilhado';
@@ -136,6 +163,12 @@ type HudEstado = {
   atributos: Atributos;
   pontosLivres: number;
   buffVel: number;
+  classe?: ClasseId;
+  armaEquipada?: string;
+  armasDesbloqueadas: string[];
+  skillsDesbloqueadas: string[];
+  skillsEquipadas?: [string, string];
+  itensRaid: InventarioRaid;
 };
 
 const CHAVE = 'accordland_v1';
@@ -170,10 +203,12 @@ const normalizarTecla = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 const estaNaZonaSegura = (cenaId: string, x: number, y: number) =>
   cenaId !== 'vila' || Math.hypot(x - PRACA.x, y - PRACA.y) < RAIO_ZONA_SEGURA;
 
-function normalizarSalvo(raw: Salvo | null): Salvo | null {
+function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstrumento): Salvo | null {
   if (!raw) return null;
   const nivel = Math.max(1, Math.floor(raw.nivel || 1));
   const { atributos, pontosLivres } = normalizarAtributos(nivel, raw.atributos, raw.pontosLivres);
+  const kitUso = kit || obterKitInstrumento(instrumento);
+  const prog = normalizarProgressoCombate(raw, instrumento, kitUso);
   return {
     ...raw,
     nivel,
@@ -181,6 +216,12 @@ function normalizarSalvo(raw: Salvo | null): Salvo | null {
     coins: Math.max(0, raw.coins || 0),
     atributos,
     pontosLivres,
+    classe: prog.classe,
+    armaEquipada: prog.armaEquipada,
+    armasDesbloqueadas: prog.armasDesbloqueadas,
+    skillsDesbloqueadas: prog.skillsDesbloqueadas,
+    skillsEquipadas: prog.skillsEquipadas,
+    itensRaid: prog.itensRaid,
   };
 }
 
@@ -203,22 +244,24 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const kitRef = useRef<KitInstrumento>(kit);
   kitRef.current = kit;
 
-  const [salvo, setSalvo] = useState<Salvo | null>(() => normalizarSalvo(lerJSON<Salvo>(CHAVE)));
+  const [salvo, setSalvo] = useState<Salvo | null>(() => normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit));
   const [criando, setCriando] = useState<boolean>(() => !lerJSON<Salvo>(CHAVE));
   const [visual, setVisual] = useState<Visual>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
   const [online, setOnline] = useState(1);
   const [hud, setHud] = useState<HudEstado>(() => {
-    const s = normalizarSalvo(lerJSON<Salvo>(CHAVE));
+    const s = normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit);
     const nivel = s?.nivel || 1;
     const atributos = s?.atributos || { ...ATRIBUTOS_BASE };
+    const armaInit = obterArma(s?.armaEquipada, s?.classe);
     const st = calcularStatus(nivel, atributos);
+    const hpMax = st.hpMax + (armaInit?.bonus.vidaMax || 0);
     return {
       nivel,
       xp: s?.xp || 0,
       coins: s?.coins || 0,
-      hp: st.hpMax,
-      hpMax: st.hpMax,
+      hp: hpMax,
+      hpMax,
       cd1: 0,
       cd2: 0,
       cdDash: 0,
@@ -229,6 +272,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       atributos,
       pontosLivres: s?.pontosLivres ?? 0,
       buffVel: 0,
+      classe: s?.classe,
+      armaEquipada: s?.armaEquipada,
+      armasDesbloqueadas: s?.armasDesbloqueadas || [],
+      skillsDesbloqueadas: s?.skillsDesbloqueadas || [],
+      skillsEquipadas: s?.skillsEquipadas,
+      itensRaid: s?.itensRaid || { ...INVENTARIO_RAID_VAZIO },
     };
   });
   const [porta, setPorta] = useState<Predio | null>(null);
@@ -237,6 +286,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [ranking, setRanking] = useState<AlunoRanking[]>([]);
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
+  const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
   const [aviso, setAviso] = useState('');
   const [toastMissao, setToastMissao] = useState('');
   const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
@@ -254,11 +304,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     salvarPos: () => void;
     ganhar: (xp: number, coins: number) => void;
     aplicarAtributos: (a: Atributos, livres: number) => void;
+    definirClasse: (cl: ClasseId) => void;
+    desbloquearSkill: (sk: SkillCatalogo) => void;
+    equiparSkill: (skillId: string, slot: 0 | 1) => void;
+    desbloquearArma: (arma: ArmaDef) => void;
+    equiparArma: (armaId: string) => void;
   } | null>(null);
   const missoesRef = useRef<EstadoMissoes>(missoes);
   missoesRef.current = missoes;
+  const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking;
+  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || precisaEscolherClasse;
   const telaoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ativoMontadoRef = useRef(true);
   const quizRecentes = useRef<number[]>([]);
@@ -409,17 +465,37 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       else { const s = SALAS[id]; if (!salas[id]) salas[id] = montarSala(s); Object.assign(cena, { id, mapa: salas[id].canvas, solido: salas[id].solido, w: s.w, h: s.h }); }
     };
 
-    const salvoAtual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo) || salvo;
+    const salvoAtual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo, instrumento, kitRef.current) || salvo;
     const attrInit = normalizarAtributos(salvoAtual.nivel, salvoAtual.atributos, salvoAtual.pontosLivres);
+    const progInit = normalizarProgressoCombate(salvoAtual, instrumento, kitRef.current);
     const est = {
       nivel: salvoAtual.nivel,
       xp: salvoAtual.xp,
       coins: salvoAtual.coins,
       atributos: attrInit.atributos,
       pontosLivres: attrInit.pontosLivres,
+      classe: progInit.classe,
+      armaEquipada: progInit.armaEquipada,
+      armasDesbloqueadas: [...progInit.armasDesbloqueadas],
+      skillsDesbloqueadas: [...progInit.skillsDesbloqueadas],
+      skillsEquipadas: progInit.skillsEquipadas ? ([...progInit.skillsEquipadas] as [string, string]) : undefined,
+      itensRaid: { ...progInit.itensRaid },
     };
     const meuNome = salvo.nome || 'Músico';
-    const statusInit = calcularStatus(est.nivel, est.atributos);
+    const statusComArma = () => {
+      const base = calcularStatus(est.nivel, est.atributos);
+      const arma = obterArma(est.armaEquipada, est.classe);
+      return {
+        ...base,
+        arma,
+        danoBase: base.danoBase + (arma?.dano || 0),
+        hpMax: base.hpMax + (arma?.bonus.vidaMax || 0),
+        chanceCrit: Math.min(0.75, base.chanceCrit + (arma?.bonus.critPct || 0) / 100),
+        fatorRecarga: Math.max(0.4, base.fatorRecarga * (1 - (arma?.bonus.recargaPct || 0) / 100)),
+        bonusEmpurrao: arma?.bonus.empurrao || 0,
+      };
+    };
+    const statusInit = statusComArma();
     const tutorialNoInicio = missoesRef.current.tutorial.tut_praca.prog < 1;
     const p = {
       x: tutorialNoInicio && !posSalva ? POS_INICIO_TUTORIAL.x : PRACA.x,
@@ -471,6 +547,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const pos = novaPosNota();
       return { x: pos.x, y: pos.y, respawn: 0, fase: i * 0.7 };
     });
+    const novaPosBau = (): { x: number; y: number } => {
+      let x = 20 * T, y = 20 * T, tent = 0;
+      do { x = (4 + Math.random() * (MW - 8)) * T; y = (4 + Math.random() * (MH - 8)) * T; tent++; }
+      while (tent < 80 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - PRACA.x, y - PRACA.y) < 170));
+      return { x, y };
+    };
+    const baus: BauTesouro[] = Array.from({ length: 4 }, (_, i) => {
+      const pos = novaPosBau();
+      return { x: pos.x, y: pos.y, respawn: 0, fase: i * 1.4 };
+    });
     const cicloInit = obterCicloDiaNoite();
     const monstros: Monstro[] = Array.from({ length: 16 }, () => novoMonstro(cicloInit.ehNoite));
     const tiros: Tiro[] = [];
@@ -493,9 +579,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       coins: est.coins,
       atributos: est.atributos,
       pontosLivres: est.pontosLivres,
+      classe: est.classe,
+      armaEquipada: est.armaEquipada,
+      armasDesbloqueadas: est.armasDesbloqueadas,
+      skillsDesbloqueadas: est.skillsDesbloqueadas,
+      skillsEquipadas: est.skillsEquipadas,
+      itensRaid: est.itensRaid,
     }));
     const salvarPos = () => localStorage.setItem(CHAVE_POS, JSON.stringify({ cena: cena.id, x: p.x, y: p.y }));
-    // garante persistência imediata de pontos retroativos para jogadores antigos
+    // garante persistência imediata de pontos retroativos e migração para jogadores antigos
     salvar();
 
     const estourar = (x: number, y: number, cor: string, n: number) => {
@@ -510,7 +602,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
     const atualizarHudAgora = () => {
       const ci = obterCicloDiaNoite();
-      const st = calcularStatus(est.nivel, est.atributos);
+      const st = statusComArma();
       setHud({
         nivel: est.nivel,
         xp: est.xp,
@@ -527,6 +619,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         atributos: { ...est.atributos },
         pontosLivres: est.pontosLivres,
         buffVel: p.buffVel,
+        classe: est.classe,
+        armaEquipada: est.armaEquipada,
+        armasDesbloqueadas: [...est.armasDesbloqueadas],
+        skillsDesbloqueadas: [...est.skillsDesbloqueadas],
+        skillsEquipadas: est.skillsEquipadas ? ([...est.skillsEquipadas] as [string, string]) : undefined,
+        itensRaid: { ...est.itensRaid },
       });
     };
 
@@ -538,7 +636,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         est.xp -= xpParaNivel(est.nivel);
         est.nivel++;
         est.pontosLivres += PONTOS_POR_NIVEL;
-        const stNovo = calcularStatus(est.nivel, est.atributos);
+        const stNovo = statusComArma();
         p.hp = stNovo.hpMax;
         textos.push({ x: p.x, y: p.y - 36, txt: `NÍVEL ${est.nivel}! +3 PTS`, cor: '#fff', vida: 1.9 });
         estourar(p.x, p.y - 12, '#ffcc22', 20);
@@ -562,6 +660,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       visto: number;
       hp: number;
       hpMax: number;
+      classe?: ClasseId;
+      arma?: string;
     };
     const outros = new Map<string, Outro>();
     let ultimoAtacante: { id: string; nome: string; em: number } | null = null;
@@ -569,10 +669,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     let ultimoEnvio = 0, ultimaPos = '';
     const enviar = (agora: number, forcar = false) => {
-      const st = calcularStatus(est.nivel, est.atributos);
+      const st = statusComArma();
       const hpInt = Math.max(0, Math.round(p.hp));
       const hpMaxInt = Math.round(st.hpMax);
-      const chave = `${cena.id}|${Math.round(p.x)}|${Math.round(p.y)}|${p.dir}|${hpInt}|${hpMaxInt}`;
+      const chave = `${cena.id}|${Math.round(p.x)}|${Math.round(p.y)}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}`;
       if (!forcar && (agora - ultimoEnvio < 110 || (chave === ultimaPos && agora - ultimoEnvio < 2000))) return;
       ultimoEnvio = agora;
       const mudou = chave !== ultimaPos;
@@ -591,6 +691,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           mov: mudou,
           hp: hpInt,
           hpMax: hpMaxInt,
+          classe: est.classe,
+          arma: est.armaEquipada,
         },
       });
     };
@@ -641,6 +743,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (!payload?.id || payload.id === meuId) return;
         const hpVal = typeof payload.hp === 'number' && Number.isFinite(payload.hp) ? payload.hp : 100;
         const hpMaxVal = typeof payload.hpMax === 'number' && Number.isFinite(payload.hpMax) && payload.hpMax > 0 ? payload.hpMax : 100;
+        const clVal = ehClasseValida(payload.classe) ? payload.classe : undefined;
+        const armaVal = typeof payload.arma === 'string' ? payload.arma : undefined;
         const o = outros.get(payload.id);
         if (o) {
           Object.assign(o, {
@@ -653,6 +757,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             mov: payload.mov,
             hp: hpVal,
             hpMax: hpMaxVal,
+            classe: clVal,
+            arma: armaVal,
             visto: performance.now(),
           });
         } else {
@@ -669,6 +775,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             passo: 0,
             hp: hpVal,
             hpMax: hpMaxVal,
+            classe: clVal,
+            arma: armaVal,
             visto: performance.now(),
           });
         }
@@ -728,7 +836,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (andando) o.passo += dt * 12;
         if (o.cena !== cena.id) return;
         ents.push({ y: o.y, d: () => {
-          desenharBoneco(c, o.visual, o.x, o.y, o.dir, andando ? o.passo : 0);
+          const passoO = andando ? o.passo : 0;
+          desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
+          desenharArmaNaMao(c, o.classe, o.arma, o.x, o.y, o.dir, passoO, false);
           // barrinha de vida acima do nome
           const pctHp = Math.max(0, Math.min(1, o.hp / Math.max(1, o.hpMax)));
           c.fillStyle = '#1d120d';
@@ -749,10 +859,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     let noiteAtual = cicloInit.ehNoite;
     const rolarDano = (mult = 1) => {
-      const st = calcularStatus(est.nivel, est.atributos);
+      const st = statusComArma();
       const crit = Math.random() < st.chanceCrit;
       const dano = Math.max(1, Math.round(st.danoBase * mult * (crit ? 1.6 : 1)));
       return { dano, crit };
+    };
+
+    const ganharItemRaid = (x: number, y: number, avisoTela = false) => {
+      const id = sortearItemRaid();
+      est.itensRaid[id] = (est.itensRaid[id] || 0) + 1;
+      const info = ITENS_RAID_MAPA[id];
+      textos.push({ x, y: y - 34, txt: `+1 ${info.icone} ${info.nomeCurto}!`, cor: info.cor, vida: 1.5 });
+      estourar(x, y - 10, info.cor, 10);
+      if (avisoTela) mostrarAvisoRef.current(`✨ Você encontrou: ${info.icone} ${info.nome}!`);
+      salvar();
     };
 
     const danoEm = (
@@ -782,6 +902,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         m.morto = 1;
         estourar(m.x, m.y - 8, pal.cor, 14);
         ganhar(8 + est.nivel * 2 + (noiteAtual ? 2 : 0), 3 + Math.floor(Math.random() * 3) + (noiteAtual ? 1 : 0), m.x, m.y);
+        if (Math.random() < (noiteAtual ? 0.22 : 0.14)) {
+          ganharItemRaid(m.x, m.y, false);
+        }
         dispararMissaoRef.current({ tipo: 'matou_monstro' });
       }
     };
@@ -874,7 +997,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const curarJogador = (pct: number, cor = '#4ade80') => {
-      const st = calcularStatus(est.nivel, est.atributos);
+      const st = statusComArma();
       const cura = Math.max(8, Math.round(st.hpMax * pct));
       p.hp = Math.min(st.hpMax, p.hp + cura);
       textos.push({ x: p.x, y: p.y - 30, txt: `+${cura} HP`, cor, vida: 1 });
@@ -882,7 +1005,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       enviar(performance.now(), true);
     };
 
-    const usarSkill = (sk: SkillDef, frente: readonly [number, number]) => {
+    const usarSkill = (sk: SkillCatalogo, frente: readonly [number, number]) => {
       const fx = frente[0], fy = frente[1];
       const angBase = Math.atan2(fy, fx);
       enviarFx(sk.id, p.x, p.y, p.dir, sk.cor, fx, fy);
@@ -1043,6 +1166,227 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
           break;
         }
+        // ===== NOVAS SKILLS DE ESPADA =====
+        case 'corte_staccato': {
+          adicionarEfeito(criarEfeitoVisual('corte_staccato', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarCone(p.x, p.y - 8, fx, fy, 52, 0.35, 1.35, 28);
+          estourar(p.x + fx * 20, p.y - 8 + fy * 20, sk.corClaro, 9);
+          break;
+        }
+        case 'laminas_oitava': {
+          adicionarEfeito(criarEfeitoVisual('laminas_oitava', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarArea(p.x, p.y - 8, 58, 1.45, { empurrao: 26, origemX: p.x, origemY: p.y });
+          estourar(p.x, p.y - 8, sk.corClaro, 12);
+          break;
+        }
+        case 'escudo_fermata': {
+          adicionarEfeito(criarEfeitoVisual('escudo_fermata', p.x, p.y, p.dir, sk.cor, fx, fy));
+          curarJogador(0.32, '#34d399');
+          acertarArea(p.x, p.y - 8, 56, 0.85, { empurrao: 40, origemX: p.x, origemY: p.y });
+          break;
+        }
+        case 'golpe_fortissimo': {
+          adicionarEfeito(criarEfeitoVisual('golpe_fortissimo', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarArea(p.x + fx * 24, p.y - 8 + fy * 24, 38, 1.85, { empurrao: 30, atordoar: 1.5, origemX: p.x, origemY: p.y });
+          estourar(p.x + fx * 24, p.y - 8 + fy * 24, sk.corClaro, 12);
+          break;
+        }
+        case 'tempestade_clave': {
+          adicionarEfeito(criarEfeitoVisual('tempestade_clave', p.x, p.y, p.dir, sk.cor, fx, fy));
+          for (let i = 0; i < 8; i++) {
+            const a = i * (Math.PI / 4);
+            const { dano, crit } = rolarDano(0.95);
+            tiros.push({
+              x: p.x,
+              y: p.y - 10,
+              vx: Math.cos(a) * 225,
+              vy: Math.sin(a) * 225,
+              vida: 0.65,
+              dano,
+              crit,
+              cor: sk.corClaro,
+              empurrao: 16,
+              estilo: 'nota',
+            });
+          }
+          break;
+        }
+        // ===== NOVAS SKILLS DE ARCO =====
+        case 'flecha_harmonica': {
+          const { dano, crit } = rolarDano(1.3);
+          tiros.push({
+            x: p.x + fx * 6,
+            y: p.y - 10 + fy * 6,
+            vx: fx * 300,
+            vy: fy * 300,
+            vida: 0.72,
+            dano,
+            crit,
+            cor: sk.corClaro,
+            atravessa: true,
+            empurrao: 18,
+            acertados: new Set<object | string>(),
+            estilo: 'flecha',
+          });
+          break;
+        }
+        case 'chuva_notas': {
+          [-0.36, -0.18, 0, 0.18, 0.36].forEach(off => {
+            const a = angBase + off;
+            const { dano, crit } = rolarDano(0.68);
+            tiros.push({
+              x: p.x,
+              y: p.y - 10,
+              vx: Math.cos(a) * 255,
+              vy: Math.sin(a) * 255,
+              vida: 0.68,
+              dano,
+              crit,
+              cor: sk.corClaro,
+              empurrao: 12,
+              estilo: 'flecha',
+            });
+          });
+          break;
+        }
+        case 'armadilha_acorde': {
+          zonas.push({
+            x: p.x + fx * 28,
+            y: p.y - 4 + fy * 28,
+            raio: 50,
+            vida: 3.0,
+            vidaMax: 3.0,
+            tick: 0,
+            intervalo: 0.5,
+            multDano: 0.52,
+            cor: sk.cor,
+            tipo: 'armadilha_acorde',
+          });
+          estourar(p.x + fx * 28, p.y - 6 + fy * 28, sk.corClaro, 10);
+          break;
+        }
+        case 'disparo_crescendo': {
+          adicionarEfeito(criarEfeitoVisual('disparo_crescendo', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarRaio(p.x, p.y - 10, fx, fy, 145, 16, 1.9, 26);
+          estourar(p.x + fx * 36, p.y - 10 + fy * 36, sk.corClaro, 12);
+          break;
+        }
+        // ===== NOVAS SKILLS DE CAJADO =====
+        case 'orbe_melodia': {
+          [-0.24, 0, 0.24].forEach(off => {
+            const a = angBase + off;
+            const { dano, crit } = rolarDano(0.8);
+            tiros.push({
+              x: p.x,
+              y: p.y - 10,
+              vx: Math.cos(a) * 210,
+              vy: Math.sin(a) * 210,
+              vida: 0.78,
+              dano,
+              crit,
+              cor: sk.corClaro,
+              empurrao: 12,
+              estilo: 'energia',
+              explodeRaio: 20,
+            });
+          });
+          break;
+        }
+        case 'canto_curativo': {
+          adicionarEfeito(criarEfeitoVisual('canto_curativo', p.x, p.y, p.dir, sk.cor, fx, fy));
+          curarJogador(0.3, '#6ee7b7');
+          p.buffVel = Math.max(p.buffVel, 4.0);
+          textos.push({ x: p.x, y: p.y - 42, txt: '⚡ CANTO ÁGIL!', cor: '#6ee7b7', vida: 1.1 });
+          break;
+        }
+        case 'eco_arcano': {
+          zonas.push({
+            x: p.x + fx * 24,
+            y: p.y - 4 + fy * 24,
+            raio: 52,
+            vida: 2.8,
+            vidaMax: 2.8,
+            tick: 0,
+            intervalo: 0.45,
+            multDano: 0.56,
+            cor: sk.cor,
+            tipo: 'eco_arcano',
+          });
+          estourar(p.x + fx * 24, p.y - 6 + fy * 24, sk.corClaro, 10);
+          break;
+        }
+        case 'falsete_astral': {
+          adicionarEfeito(criarEfeitoVisual('falsete_astral', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarArea(p.x, p.y - 8, 66, 1.55, { empurrao: 30, atordoar: 1.5, origemX: p.x, origemY: p.y });
+          estourar(p.x, p.y - 8, sk.corClaro, 12);
+          break;
+        }
+        case 'coro_celestial': {
+          adicionarEfeito(criarEfeitoVisual('coro_celestial', p.x, p.y, p.dir, sk.cor, fx, fy));
+          curarJogador(0.18, '#fde047');
+          for (let i = 0; i < 8; i++) {
+            const a = i * (Math.PI / 4);
+            const { dano, crit } = rolarDano(0.95);
+            tiros.push({
+              x: p.x,
+              y: p.y - 10,
+              vx: Math.cos(a) * 200,
+              vy: Math.sin(a) * 200,
+              vida: 0.72,
+              dano,
+              crit,
+              cor: sk.corClaro,
+              empurrao: 16,
+              estilo: 'energia',
+              explodeRaio: 18,
+            });
+          }
+          break;
+        }
+        // ===== NOVAS SKILLS DE MARTELO =====
+        case 'impacto_bumbo': {
+          adicionarEfeito(criarEfeitoVisual('impacto_bumbo', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarArea(p.x + fx * 20, p.y - 8 + fy * 20, 36, 1.5, { empurrao: 38, origemX: p.x, origemY: p.y });
+          estourar(p.x + fx * 20, p.y - 8 + fy * 20, sk.corClaro, 10);
+          break;
+        }
+        case 'batida_sismica': {
+          adicionarEfeito(criarEfeitoVisual('batida_sismica', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarCone(p.x, p.y - 8, fx, fy, 64, 0.45, 1.55, 34);
+          acertarArea(p.x + fx * 24, p.y - 8 + fy * 24, 34, 0.35, { atordoar: 1.3, origemX: p.x, origemY: p.y });
+          estourar(p.x + fx * 24, p.y - 8 + fy * 24, sk.corClaro, 12);
+          break;
+        }
+        case 'ritmo_ferro': {
+          adicionarEfeito(criarEfeitoVisual('ritmo_ferro', p.x, p.y, p.dir, sk.cor, fx, fy));
+          curarJogador(0.35, '#86efac');
+          p.buffVel = Math.max(p.buffVel, 3.2);
+          textos.push({ x: p.x, y: p.y - 42, txt: '🛡️ RITMO FIRME!', cor: '#86efac', vida: 1.1 });
+          break;
+        }
+        case 'solo_trovao': {
+          zonas.push({
+            x: p.x,
+            y: p.y - 6,
+            raio: 58,
+            vida: 2.8,
+            vidaMax: 2.8,
+            tick: 0,
+            intervalo: 0.5,
+            multDano: 0.58,
+            cor: sk.cor,
+            tipo: 'solo_trovao',
+            segueJogador: true,
+          });
+          estourar(p.x, p.y - 8, sk.corClaro, 10);
+          break;
+        }
+        case 'terremoto_compasso': {
+          adicionarEfeito(criarEfeitoVisual('terremoto_compasso', p.x, p.y, p.dir, sk.cor, fx, fy));
+          acertarArea(p.x, p.y - 8, 78, 2.05, { empurrao: 38, atordoar: 2.0, origemX: p.x, origemY: p.y });
+          estourar(p.x, p.y - 8, '#fef08a', 16);
+          break;
+        }
         default: {
           // onda
           adicionarEfeito(criarEfeitoVisual('onda', p.x, p.y, p.dir, '#ff6b00', fx, fy));
@@ -1069,15 +1413,104 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         atualizarHudAgora();
       },
       aplicarAtributos: (novos: Atributos, novosLivres: number) => {
-        const antes = calcularStatus(est.nivel, est.atributos);
+        const antes = statusComArma();
         est.atributos = { ...novos };
         est.pontosLivres = Math.max(0, novosLivres);
-        const depois = calcularStatus(est.nivel, est.atributos);
+        const depois = statusComArma();
         if (depois.hpMax > antes.hpMax) p.hp += depois.hpMax - antes.hpMax;
         p.hp = Math.min(depois.hpMax, p.hp);
         salvar();
         enviar(performance.now(), true);
         atualizarHudAgora();
+      },
+      definirClasse: (cl: ClasseId) => {
+        const prog = normalizarProgressoCombate(
+          {
+            classe: cl,
+            armaEquipada: est.armaEquipada,
+            armasDesbloqueadas: est.armasDesbloqueadas,
+            skillsDesbloqueadas: est.skillsDesbloqueadas,
+            skillsEquipadas: est.skillsEquipadas,
+            itensRaid: est.itensRaid,
+          },
+          undefined,
+          kitRef.current,
+        );
+        est.classe = prog.classe;
+        est.armaEquipada = prog.armaEquipada;
+        est.armasDesbloqueadas = [...prog.armasDesbloqueadas];
+        est.skillsDesbloqueadas = [...prog.skillsDesbloqueadas];
+        est.skillsEquipadas = prog.skillsEquipadas ? ([...prog.skillsEquipadas] as [string, string]) : undefined;
+        const stNovo = statusComArma();
+        p.hp = stNovo.hpMax;
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        const info = CLASSES_INFO[cl];
+        mostrarAvisoRef.current(`${info.icone} Classe escolhida: ${info.nome} (${info.armaNome})!`);
+      },
+      desbloquearSkill: (sk: SkillCatalogo) => {
+        if (est.skillsDesbloqueadas.includes(sk.id)) return;
+        const req = verificarRequisitos(est.nivel, est.coins, est.itensRaid, sk.nivelMin, sk.moedas, sk.itensRaid);
+        if (!req.ok) {
+          mostrarAvisoRef.current('Faltam requisitos para desbloquear esta magia.');
+          return;
+        }
+        est.coins = Math.max(0, est.coins - sk.moedas);
+        est.itensRaid = descontarItensRaid(est.itensRaid, sk.itensRaid);
+        est.skillsDesbloqueadas = [...est.skillsDesbloqueadas, sk.id];
+        salvar();
+        atualizarHudAgora();
+        mostrarAvisoRef.current(`🔮 Magia aprendida: ${sk.nome}!`);
+      },
+      equiparSkill: (skillId: string, slot: 0 | 1) => {
+        if (!est.skillsDesbloqueadas.includes(skillId)) return;
+        const atuais = obterSkillsEquipadasDef(est.classe, est.skillsEquipadas, kitRef.current);
+        const novo: [string, string] = [atuais[0].id, atuais[1].id];
+        const outroSlot: 0 | 1 = slot === 0 ? 1 : 0;
+        if (novo[outroSlot] === skillId) {
+          novo[outroSlot] = novo[slot];
+        }
+        novo[slot] = skillId;
+        est.skillsEquipadas = novo;
+        if (slot === 0) p.cd1 = 0;
+        else p.cd2 = 0;
+        salvar();
+        atualizarHudAgora();
+        mostrarAvisoRef.current(`✨ Equipada no Botão ${slot + 1}!`);
+      },
+      desbloquearArma: (arma: ArmaDef) => {
+        if (est.armasDesbloqueadas.includes(arma.id)) return;
+        const req = verificarRequisitos(est.nivel, est.coins, est.itensRaid, arma.nivelMin, arma.moedas, arma.itensRaid);
+        if (!req.ok) {
+          mostrarAvisoRef.current('Faltam requisitos para forjar esta arma.');
+          return;
+        }
+        const antes = statusComArma();
+        est.coins = Math.max(0, est.coins - arma.moedas);
+        est.itensRaid = descontarItensRaid(est.itensRaid, arma.itensRaid);
+        est.armasDesbloqueadas = [...est.armasDesbloqueadas, arma.id];
+        est.armaEquipada = arma.id;
+        const depois = statusComArma();
+        if (depois.hpMax > antes.hpMax) p.hp += depois.hpMax - antes.hpMax;
+        p.hp = Math.min(depois.hpMax, p.hp);
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        mostrarAvisoRef.current(`⚒️ Forjada e equipada: ${arma.nome}!`);
+      },
+      equiparArma: (armaId: string) => {
+        if (!est.armasDesbloqueadas.includes(armaId)) return;
+        const antes = statusComArma();
+        est.armaEquipada = armaId;
+        const depois = statusComArma();
+        if (depois.hpMax > antes.hpMax) p.hp += depois.hpMax - antes.hpMax;
+        p.hp = Math.min(depois.hpMax, p.hp);
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        const arma = obterArma(armaId, est.classe);
+        if (arma) mostrarAvisoRef.current(`⚔️ Arma equipada: ${arma.nome}!`);
       },
     };
 
@@ -1137,8 +1570,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       noiteAtual = ciclo.ehNoite;
       const naVila = cena.id === 'vila';
       const pausado = modalAbertoRef.current;
-      const st = calcularStatus(est.nivel, est.atributos);
+      const st = statusComArma();
       const kitAtual = kitRef.current;
+      const skillsEq = obterSkillsEquipadasDef(est.classe, est.skillsEquipadas, kitAtual);
 
       let mx = pausado ? 0 : joy.current.dx, my = pausado ? 0 : joy.current.dy;
       const k = teclas.current;
@@ -1229,18 +1663,73 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const frenteAtual = DIR_VETOR[p.dir] || DIR_VETOR[0];
       if (naVila && !pausado) {
         if ((botoes.current.atacar || k[' ']) && p.ataque <= 0) {
-          p.ataque = .35;
-          const ax = p.x + frenteAtual[0] * 14, ay = p.y - 8 + frenteAtual[1] * 14;
-          acertarArea(ax, ay, 20, 1, { empurrao: 16, origemX: p.x, origemY: p.y });
-          enviarFx('ataque', p.x, p.y, p.dir, '#ffffff', frenteAtual[0], frenteAtual[1]);
+          const armaAtual = st.arma;
+          const velArma = armaAtual?.velocidade || 1;
+          const empExtra = st.bonusEmpurrao;
+          const fx = frenteAtual[0], fy = frenteAtual[1];
+          const classeAtual = est.classe || 'espada';
+
+          if (classeAtual === 'arco') {
+            p.ataque = Math.max(0.22, 0.4 / velArma);
+            const velFlecha = 265 * (0.9 + velArma * 0.1);
+            const alcance = armaAtual?.alcance || 115;
+            const { dano, crit } = rolarDano(0.95);
+            tiros.push({
+              x: p.x + fx * 6,
+              y: p.y - 10 + fy * 6,
+              vx: fx * velFlecha,
+              vy: fy * velFlecha,
+              vida: Math.max(0.32, alcance / velFlecha),
+              dano,
+              crit,
+              cor: armaAtual?.corDetalhe || '#fde68a',
+              empurrao: 10 + empExtra,
+              estilo: 'flecha',
+            });
+            enviarFx('ataque_arco', p.x, p.y, p.dir, armaAtual?.corDetalhe || '#fde68a', fx, fy);
+          } else if (classeAtual === 'cajado') {
+            p.ataque = Math.max(0.25, 0.44 / velArma);
+            const velOrbe = 215 * (0.9 + velArma * 0.1);
+            const alcance = armaAtual?.alcance || 100;
+            const { dano, crit } = rolarDano(1.05);
+            tiros.push({
+              x: p.x + fx * 6,
+              y: p.y - 10 + fy * 6,
+              vx: fx * velOrbe,
+              vy: fy * velOrbe,
+              vida: Math.max(0.35, alcance / velOrbe),
+              dano,
+              crit,
+              cor: armaAtual?.cor || '#c084fc',
+              empurrao: 12 + empExtra,
+              estilo: 'energia',
+              explodeRaio: 20,
+            });
+            enviarFx('ataque_cajado', p.x, p.y, p.dir, armaAtual?.cor || '#c084fc', fx, fy);
+          } else if (classeAtual === 'martelo') {
+            p.ataque = Math.max(0.38, 0.62 / velArma);
+            const ax = p.x + fx * 18, ay = p.y - 8 + fy * 18;
+            const raio = armaAtual?.alcance || 24;
+            acertarArea(ax, ay, raio, 1.45, { empurrao: 26 + empExtra, atordoar: 0.35, origemX: p.x, origemY: p.y });
+            adicionarEfeito(criarEfeitoVisual('ataque_martelo', p.x, p.y, p.dir, armaAtual?.cor || '#fb923c', fx, fy));
+            estourar(ax, ay, armaAtual?.corDetalhe || '#fed7aa', 6);
+            enviarFx('ataque_martelo', p.x, p.y, p.dir, armaAtual?.cor || '#fb923c', fx, fy);
+          } else {
+            // Espada (Guerreiro): golpe corpo a corpo em arco
+            p.ataque = Math.max(0.2, 0.35 / velArma);
+            const alcance = armaAtual?.alcance || 24;
+            acertarCone(p.x, p.y - 8, fx, fy, alcance + 8, 0.25, 1.05, 16 + empExtra);
+            adicionarEfeito(criarEfeitoVisual('ataque_espada', p.x, p.y, p.dir, armaAtual?.cor || '#ffffff', fx, fy));
+            enviarFx('ataque_espada', p.x, p.y, p.dir, armaAtual?.cor || '#ffffff', fx, fy);
+          }
         }
         if ((botoes.current.skill1 || k.q) && p.cd1 <= 0) {
-          p.cd1 = Math.max(0.45, kitAtual.skill1.recarga * st.fatorRecarga);
-          usarSkill(kitAtual.skill1, frenteAtual);
+          p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
+          usarSkill(skillsEq[0], frenteAtual);
         }
         if ((botoes.current.skill2 || k.e) && p.cd2 <= 0) {
-          p.cd2 = Math.max(0.8, kitAtual.skill2.recarga * st.fatorRecarga);
-          usarSkill(kitAtual.skill2, frenteAtual);
+          p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
+          usarSkill(skillsEq[1], frenteAtual);
         }
       }
 
@@ -1274,7 +1763,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (rj.restantes <= 0) rajadas.splice(i, 1);
       }
 
-      // Zonas contínuas (Distorção / Vibrato)
+      // Zonas contínuas (Distorção / Vibrato / Campo Acústico / Eco Arcano / Solo Trovão)
       for (let i = zonas.length - 1; i >= 0; i--) {
         const z = zonas[i];
         if (z.segueJogador) { z.x = p.x; z.y = p.y - 6; }
@@ -1282,7 +1771,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         z.tick -= dt;
         if (z.tick <= 0) {
           z.tick = z.intervalo;
-          acertarArea(z.x, z.y, z.raio, z.multDano, z.tipo === 'vibrato' ? { lento: 2.8 } : undefined);
+          const aplicaLento = z.tipo === 'vibrato' || z.tipo === 'armadilha_acorde';
+          acertarArea(z.x, z.y, z.raio, z.multDano, aplicaLento ? { lento: 2.6 } : undefined);
         }
         if (z.vida <= 0) zonas.splice(i, 1);
       }
@@ -1296,6 +1786,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (t.acertados?.has(m)) return;
           if (Math.hypot(m.x - t.x, m.y - 8 - t.y) < 13) {
             danoEm(m, t.dano, t.crit, { empurrao: t.empurrao || 12, origemX: t.x - t.vx * 0.05, origemY: t.y - t.vy * 0.05 });
+            if (t.explodeRaio) estourar(t.x, t.y, t.cor, 5);
             if (t.atravessa && t.acertados) t.acertados.add(m);
             else t.vida = 0;
           }
@@ -1307,6 +1798,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             if (t.acertados?.has(id)) return;
             if (Math.hypot(o.x - t.x, o.y - 8 - t.y) < 14) {
               enviarHit(id, o, t.dano, t.crit, t.empurrao || 14, t.x - t.vx * 0.05, t.y - t.vy * 0.05);
+              if (t.explodeRaio) estourar(t.x, t.y, t.cor, 5);
               if (t.atravessa && t.acertados) t.acertados.add(id);
               else t.vida = 0;
             }
@@ -1337,6 +1829,22 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           estourar(nt.x, nt.y - 6, '#ffe066', 8);
           ganhar(3, 2, nt.x, nt.y);
           dispararMissaoRef.current({ tipo: 'coletou_nota' });
+        }
+      });
+      // baús musicais na vila (dão moedas + item de raid garantido)
+      if (naVila) baus.forEach(b => {
+        if (b.respawn > 0) {
+          b.respawn -= dt;
+          if (b.respawn <= 0) { const pos = novaPosBau(); b.x = pos.x; b.y = pos.y; b.respawn = 0; }
+          return;
+        }
+        b.fase += dt * 3;
+        if (!pausado && Math.hypot(p.x - b.x, p.y - b.y) < 18) {
+          b.respawn = 75;
+          const moedasBau = 10 + Math.floor(Math.random() * 7);
+          estourar(b.x, b.y - 6, '#facc15', 14);
+          ganhar(6, moedasBau, b.x, b.y);
+          ganharItemRaid(b.x, b.y, true);
         }
       });
 
@@ -1523,6 +2031,23 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = '#fff9c4'; c.fillRect(nx - 3, ny - 1, 2, 1);
         } });
       });
+      if (naVila) baus.forEach(b => {
+        if (b.respawn > 0 || b.x < camX - 18 || b.x > camX + VW + 18 || b.y < camY - 18 || b.y > camY + VH + 18) return;
+        ents.push({ y: b.y, d: () => {
+          const bx = Math.round(b.x), by = Math.round(b.y);
+          c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(bx - 7, by - 1, 14, 3);
+          if (bonito) {
+            c.fillStyle = `rgba(250,204,21,${(0.18 + Math.sin(b.fase) * 0.08).toFixed(2)})`;
+            c.beginPath(); c.arc(bx, by - 6, 10, 0, 6.28); c.fill();
+          }
+          c.fillStyle = '#1d120d'; c.fillRect(bx - 7, by - 11, 14, 11);
+          c.fillStyle = '#92400e'; c.fillRect(bx - 6, by - 10, 12, 9);
+          c.fillStyle = '#b45309'; c.fillRect(bx - 6, by - 10, 12, 4);
+          c.fillStyle = '#facc15'; c.fillRect(bx - 6, by - 6, 12, 2);
+          c.fillRect(bx - 1, by - 7, 2, 4);
+          c.fillStyle = '#fef08a'; c.fillRect(bx - 5, by - 9, 4, 1);
+        } });
+      });
       if (naVila && mqX >= camX - 24 && mqX <= camX + VW + 24 && mqY >= camY - 40 && mqY <= camY + VH + 24) {
         ents.push({ y: mqY, d: () => {
           desenharBoneco(c, MAESTRO_QUIZ.visual, mqX, mqY, 0, 0);
@@ -1570,15 +2095,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.lineWidth = 1.5;
           c.beginPath(); c.arc(p.x, p.y - 2, 9 + Math.sin(agora / 120), 0, 6.28); c.stroke();
         }
-        desenharBoneco(c, salvo.visual, p.x, p.y, p.dir, len > .15 ? p.passo : 0);
+        const passoP = len > .15 ? p.passo : 0;
+        desenharBoneco(c, salvo.visual, p.x, p.y, p.dir, passoP);
+        desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12);
         c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
         const tw = c.measureText(meuNome).width + 6;
         c.fillStyle = 'rgba(29,18,13,.75)'; c.fillRect(p.x - tw / 2, p.y - 36, tw, 8);
         c.fillStyle = '#fff'; c.fillText(meuNome, p.x, p.y - 30);
-        if (p.ataque > .18) {
-          const pr = (p.ataque - .18) / .17, base = Math.atan2(frenteAtual[1], frenteAtual[0]);
-          c.strokeStyle = `rgba(255,255,255,${pr})`; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y - 10, 13, base - 1, base + 1); c.stroke();
-        }
       } });
       desenharOutros(ents, agora, dt);
       enviar(agora);
@@ -1597,6 +2120,22 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = '#1d120d'; c.fillRect(t.x - 4, t.y - 5, 8, 10);
           c.fillStyle = t.cor; c.fillRect(t.x - 3, t.y - 4, 6, 8);
           c.fillStyle = '#1d120d'; c.fillRect(t.x - 1, t.y - 4, 2, 4);
+        } else if (t.estilo === 'flecha') {
+          const ang = Math.atan2(t.vy, t.vx);
+          c.save();
+          c.translate(t.x, t.y);
+          c.rotate(ang);
+          c.fillStyle = '#1d120d'; c.fillRect(-6, -2, 12, 4);
+          c.fillStyle = '#fef3c7'; c.fillRect(-5, -1, 8, 2);
+          c.fillStyle = t.cor; c.fillRect(2, -1.5, 4, 3);
+          c.fillStyle = '#f87171'; c.fillRect(-6, -1.5, 2, 3);
+          c.restore();
+        } else if (t.estilo === 'energia') {
+          c.fillStyle = 'rgba(192,132,252,.35)';
+          c.fillRect(t.x - t.vx * .022 - 4, t.y - t.vy * .022 - 4, 8, 8);
+          c.fillStyle = '#1d120d'; c.fillRect(t.x - 4, t.y - 4, 8, 8);
+          c.fillStyle = t.cor; c.fillRect(t.x - 3, t.y - 3, 6, 6);
+          c.fillStyle = '#ffffff'; c.fillRect(t.x - 1, t.y - 1, 2, 2);
         } else if (t.estilo === 'bolinha') {
           c.fillStyle = '#1d120d'; c.fillRect(t.x - 3, t.y - 3, 7, 7);
           c.fillStyle = t.cor; c.fillRect(t.x - 2, t.y - 2, 5, 5);
@@ -1788,6 +2327,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const falarCom = (n: Npc) => {
     if (n.acao === 'quiz') { abrirQuiz(); return; }
     aplicarEventoMissao({ tipo: 'falou_npc', nome: n.nome, salaId: hud.cena });
+    if (n.acao === 'magias' || n.acao === 'forja') {
+      setAbaSalaMagias(n.acao);
+      return;
+    }
     if (n.acao === 'embreve' || !onAbrir) { mostrarAviso(n.fala); return; }
     comandos.current?.salvarPos();
     onAbrir(n.acao);
@@ -1824,12 +2367,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           <div className="w-[38%] min-w-[180px] flex flex-col gap-3">
             <div className="flex-1 rounded-3xl flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 70%, #8bd36a, #2e7d32)' }}>
               <div className="absolute bottom-0 left-0 right-0 h-1/4 bg-black/10" />
-              <BonecoPreview visual={visual} />
+              <BonecoPreview visual={visual} classe={hud.classe} armaId={hud.armaEquipada} />
             </div>
             <button type="button" onClick={() => {
-              const atual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo);
+              const atual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo, instrumento, kit);
               const nivel = atual?.nivel || 1;
               const attr = normalizarAtributos(nivel, atual?.atributos, atual?.pontosLivres);
+              const prog = normalizarProgressoCombate(atual, instrumento, kit);
               const novo: Salvo = {
                 nome: nomeJogador || atual?.nome || 'Músico',
                 visual,
@@ -1838,8 +2382,25 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 coins: atual?.coins || 0,
                 atributos: attr.atributos,
                 pontosLivres: attr.pontosLivres,
+                classe: prog.classe,
+                armaEquipada: prog.armaEquipada,
+                armasDesbloqueadas: prog.armasDesbloqueadas,
+                skillsDesbloqueadas: prog.skillsDesbloqueadas,
+                skillsEquipadas: prog.skillsEquipadas,
+                itensRaid: prog.itensRaid,
               };
-              localStorage.setItem(CHAVE, JSON.stringify(novo)); setSalvo(novo); setCriando(false);
+              localStorage.setItem(CHAVE, JSON.stringify(novo));
+              setSalvo(novo);
+              setHud(h => ({
+                ...h,
+                classe: prog.classe,
+                armaEquipada: prog.armaEquipada,
+                armasDesbloqueadas: prog.armasDesbloqueadas,
+                skillsDesbloqueadas: prog.skillsDesbloqueadas,
+                skillsEquipadas: prog.skillsEquipadas,
+                itensRaid: prog.itensRaid,
+              }));
+              setCriando(false);
             }} className="h-12 rounded-2xl bg-[#ff6b00] text-base font-black shadow-lg shrink-0">{salvo ? 'Salvar e voltar ▶' : 'Entrar na Accord Land ▶'}</button>
           </div>
           <div className="flex-1 min-w-0 overflow-y-auto pr-1">
@@ -1870,7 +2431,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const naVila = hud.cena === 'vila';
   const pendentesMissoes = contarResgatesPendentes(missoes);
   const passoAtivo = passoTutorialAtual(missoes);
-  const modalAberto = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking;
+  const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
+  const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
+  const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
+  const modalAberto = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || precisaEscolherClasse;
 
   return (
     <div className={raiz} style={estiloRaiz}>
@@ -1930,13 +2494,28 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           </div>
 
           <div className="flex flex-wrap items-center gap-1">
+            {classeInfo && (
+              <div
+                className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/90 border text-[10px] font-black"
+                style={{ borderColor: `${classeInfo.cor}80`, color: classeInfo.cor }}
+              >
+                <span>{classeInfo.icone}</span>
+                <span>{classeInfo.nome}</span>
+                {armaEquipadaDef && (
+                  <>
+                    <span className="text-white/35">·</span>
+                    <span className="text-white/90 font-bold">{armaEquipadaDef.nome}</span>
+                  </>
+                )}
+              </div>
+            )}
             <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/85 border border-white/15 text-[10px] font-bold text-white/90">
               <span>{kit.icone}</span>
               <span>{kit.nome}</span>
               <span className="text-white/40">·</span>
-              <span className="text-[#ffe066]">{kit.skill1.nome}</span>
+              <span className="text-[#ffe066]">{skillsEquipadasDef[0].nomeCurto}</span>
               <span className="text-white/40">/</span>
-              <span className="text-[#ffe066]">{kit.skill2.nome}</span>
+              <span className="text-[#ffe066]">{skillsEquipadasDef[1].nomeCurto}</span>
             </div>
             {hud.buffVel > 0 && (
               <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-teal-950/90 border border-teal-400/60 text-[10px] font-black text-teal-200">
@@ -2009,7 +2588,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       {npc && !modalAberto && (
         <div className="absolute left-1/2 -translate-x-1/2 top-16 flex flex-col items-center gap-2 max-w-[70%]">
           <div className="px-4 py-2 rounded-2xl bg-white text-[#1d120d] font-bold text-sm shadow-lg text-center"><b>{npc.nome}:</b> {npc.fala}</div>
-          <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">{npc.acao === 'quiz' ? '🎼' : '🎮'} {npc.rotulo}</button>
+          <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">
+            {npc.acao === 'quiz' ? '🎼' : npc.acao === 'magias' ? '🔮' : npc.acao === 'forja' ? '⚒️' : '🎮'} {npc.rotulo}
+          </button>
         </div>
       )}
       {pertoTelao && naVila && !modalAberto && !porta && !npc && (
@@ -2042,7 +2623,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               {...segurar('atacar')}
               className="absolute right-0 bottom-0 w-[82px] h-[82px] rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#e65100] border-4 border-white/50 font-black text-xs shadow-[0_5px_0_#8a3000] active:translate-y-1 active:shadow-none flex flex-col items-center justify-center gap-0.5"
             >
-              <span className="text-2xl leading-none">⚔️</span>
+              <span className="text-2xl leading-none">{classeInfo?.icone || '⚔️'}</span>
               <span>Atacar</span>
             </button>
 
@@ -2064,14 +2645,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               type="button"
               {...segurar('skill1')}
               style={{
-                background: `linear-gradient(to bottom, ${kit.skill1.corClaro}, ${kit.skill1.cor})`,
-                boxShadow: `0 4px 0 ${kit.skill1.corEscura}`,
-                color: kit.skill1.textoEscuro ? '#2b1a00' : '#ffffff',
+                background: `linear-gradient(to bottom, ${skillsEquipadasDef[0].corClaro}, ${skillsEquipadasDef[0].cor})`,
+                boxShadow: `0 4px 0 ${skillsEquipadasDef[0].corEscura}`,
+                color: skillsEquipadasDef[0].textoEscuro ? '#2b1a00' : '#ffffff',
               }}
               className="absolute right-[92px] bottom-0.5 w-[64px] h-[64px] rounded-full border-[3px] border-white/55 font-black text-[9px] active:translate-y-1 active:shadow-none overflow-hidden flex flex-col items-center justify-center px-1 text-center leading-tight"
             >
-              <span className="text-lg leading-none">{kit.skill1.icone}</span>
-              <span className="truncate max-w-[54px]">{kit.skill1.nomeCurto}</span>
+              <span className="text-lg leading-none">{skillsEquipadasDef[0].icone}</span>
+              <span className="truncate max-w-[54px]">{skillsEquipadasDef[0].nomeCurto}</span>
               {hud.cd1 > 0 && (
                 <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-sm font-black">
                   {hud.cd1.toFixed(1)}
@@ -2083,14 +2664,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               type="button"
               {...segurar('skill2')}
               style={{
-                background: `linear-gradient(to bottom, ${kit.skill2.corClaro}, ${kit.skill2.cor})`,
-                boxShadow: `0 4px 0 ${kit.skill2.corEscura}`,
-                color: kit.skill2.textoEscuro ? '#2b1a00' : '#ffffff',
+                background: `linear-gradient(to bottom, ${skillsEquipadasDef[1].corClaro}, ${skillsEquipadasDef[1].cor})`,
+                boxShadow: `0 4px 0 ${skillsEquipadasDef[1].corEscura}`,
+                color: skillsEquipadasDef[1].textoEscuro ? '#2b1a00' : '#ffffff',
               }}
               className="absolute right-[74px] bottom-[76px] w-[64px] h-[64px] rounded-full border-[3px] border-white/55 font-black text-[9px] active:translate-y-1 active:shadow-none overflow-hidden flex flex-col items-center justify-center px-1 text-center leading-tight"
             >
-              <span className="text-lg leading-none">{kit.skill2.icone}</span>
-              <span className="truncate max-w-[54px]">{kit.skill2.nomeCurto}</span>
+              <span className="text-lg leading-none">{skillsEquipadasDef[1].icone}</span>
+              <span className="truncate max-w-[54px]">{skillsEquipadasDef[1].nomeCurto}</span>
               {hud.cd2 > 0 && (
                 <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-sm font-black">
                   {Math.ceil(hud.cd2)}
@@ -2107,6 +2688,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           atributos={hud.atributos}
           pontosLivres={hud.pontosLivres}
           kit={kit}
+          classeInfo={classeInfo}
+          arma={armaEquipadaDef}
+          skillsEquipadas={skillsEquipadasDef}
           onConfirmar={handleConfirmarAtributos}
           onFechar={() => setAbrirAtributos(false)}
         />
@@ -2136,11 +2720,35 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           onFechar={() => setAbrirRanking(false)}
         />
       )}
+      {abaSalaMagias && hud.classe && (
+        <ModalSalaMagias
+          abaInicial={abaSalaMagias}
+          classe={hud.classe}
+          kit={kit}
+          nivel={hud.nivel}
+          moedas={hud.coins}
+          itensRaid={hud.itensRaid}
+          armasDesbloqueadas={hud.armasDesbloqueadas}
+          armaEquipada={hud.armaEquipada || armaEquipadaDef?.id || ''}
+          skillsDesbloqueadas={hud.skillsDesbloqueadas}
+          skillsEquipadas={[skillsEquipadasDef[0].id, skillsEquipadasDef[1].id]}
+          onDesbloquearSkill={sk => comandos.current?.desbloquearSkill(sk)}
+          onEquiparSkill={(id, slot) => comandos.current?.equiparSkill(id, slot)}
+          onDesbloquearArma={arma => comandos.current?.desbloquearArma(arma)}
+          onEquiparArma={id => comandos.current?.equiparArma(id)}
+          onFechar={() => setAbaSalaMagias(null)}
+        />
+      )}
+      {precisaEscolherClasse && (
+        <ModalEscolhaClasse
+          onEscolher={cl => comandos.current?.definirClasse(cl)}
+        />
+      )}
     </div>
   );
 }
 
-function BonecoPreview({ visual }: { visual: Visual }) {
+function BonecoPreview({ visual, classe, armaId }: { visual: Visual; classe?: ClasseId; armaId?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
@@ -2149,10 +2757,11 @@ function BonecoPreview({ visual }: { visual: Visual }) {
     const tick = (t: number) => {
       c.clearRect(0, 0, cv.width, cv.height);
       desenharBoneco(c, visual, 40, 72, 0, t / 170, 2.6);
+      desenharArmaNaMao(c, classe, armaId, 40, 72, 0, t / 170, false, 2.6);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [visual]);
+  }, [visual, classe, armaId]);
   return <canvas ref={ref} width={80} height={84} className="w-36 h-36" style={{ imageRendering: 'pixelated' }} />;
 }

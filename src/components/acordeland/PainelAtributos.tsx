@@ -7,12 +7,16 @@ import {
   type ChaveAtributo,
 } from './atributos';
 import type { KitInstrumento } from './instrumentos';
+import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
 
 export function PainelAtributos({
   nivel,
   atributos,
   pontosLivres,
   kit,
+  classeInfo,
+  arma,
+  skillsEquipadas,
   onConfirmar,
   onFechar,
 }: {
@@ -20,6 +24,9 @@ export function PainelAtributos({
   atributos: Atributos;
   pontosLivres: number;
   kit: KitInstrumento;
+  classeInfo?: ClasseInfo | null;
+  arma?: ArmaDef | null;
+  skillsEquipadas?: [SkillCatalogo, SkillCatalogo];
   onConfirmar: (novos: Atributos, novosLivres: number) => void;
   onFechar: () => void;
 }) {
@@ -60,7 +67,7 @@ export function PainelAtributos({
             <span className="text-lg">📊</span>
             <h2 className="font-black text-sm sm:text-base truncate">Atributos · Nível {nivel}</h2>
             <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-bold text-white/90 shrink-0">
-              {kit.icone} {kit.nome}
+              {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -161,11 +168,22 @@ export function PainelAtributos({
 
           <div className="rounded-2xl px-3 py-2 bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/85">
+              {arma && (
+                <span>
+                  <b className="text-[#7dd3fc]">⚔️ {arma.nome}:</b> +{arma.dano} dano ({arma.bonus.descricao})
+                </span>
+              )}
               <span>
-                <b className="text-[#ffe066]">{kit.skill1.icone} {kit.skill1.nome}:</b> {kit.skill1.descricao}
+                <b className="text-[#ffe066]">
+                  {(skillsEquipadas?.[0] || kit.skill1).icone} {(skillsEquipadas?.[0] || kit.skill1).nome}:
+                </b>{' '}
+                {(skillsEquipadas?.[0] || kit.skill1).descricao}
               </span>
               <span>
-                <b className="text-[#ffe066]">{kit.skill2.icone} {kit.skill2.nome}:</b> {kit.skill2.descricao}
+                <b className="text-[#ffe066]">
+                  {(skillsEquipadas?.[1] || kit.skill2).icone} {(skillsEquipadas?.[1] || kit.skill2).nome}:
+                </b>{' '}
+                {(skillsEquipadas?.[1] || kit.skill2).descricao}
               </span>
             </div>
           </div>

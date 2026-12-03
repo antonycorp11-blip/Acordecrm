@@ -289,6 +289,16 @@ function normalizarTexto(txt?: string): string {
     .trim();
 }
 
+export const KITS_INSTRUMENTOS: Record<InstrumentoId, KitInstrumento> = KITS;
+
+export function obterSkillInstrumentoPorId(id: string): SkillDef | null {
+  for (const kit of Object.values(KITS)) {
+    if (kit.skill1.id === id) return kit.skill1;
+    if (kit.skill2.id === id) return kit.skill2;
+  }
+  return null;
+}
+
 export function obterKitInstrumento(instrumento?: string): KitInstrumento {
   const limpo = normalizarTexto(instrumento);
   if (!limpo) return { ...KITS.padrao, nome: 'Músico' };
