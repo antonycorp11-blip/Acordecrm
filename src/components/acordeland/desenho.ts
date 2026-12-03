@@ -9,8 +9,108 @@ export type Npc = { nome: string; fala: string; acao: string; rotulo: string; vi
 export type Sala = { id: string; nome: string; w: number; h: number; piso: string; parede: string; npcs: Npc[] };
 
 export const T = 16;
-export const MW = 90, MH = 60;
+export const MW = 140, MH = 90;
 const CONT = '#1d120d';
+
+export type RegiaoId = 'vila' | 'floresta' | 'lago' | 'ruinas';
+export type RegiaoInfo = {
+  id: RegiaoId;
+  nome: string;
+  icone: string;
+  cor: string;
+  multHp: number;
+  multDano: number;
+  multXp: number;
+  multCoins: number;
+  chanceRaid: number;
+};
+export type PlacaRegiao = {
+  x: number;
+  y: number;
+  titulo: string;
+  subtitulo?: string;
+  cor: string;
+};
+
+export const REGIOES_INFO: Record<RegiaoId, RegiaoInfo> = {
+  vila: {
+    id: 'vila',
+    nome: 'Vila Central',
+    icone: '🏘️',
+    cor: '#fde047',
+    multHp: 1,
+    multDano: 1,
+    multXp: 1,
+    multCoins: 1,
+    chanceRaid: 0.14,
+  },
+  floresta: {
+    id: 'floresta',
+    nome: 'Floresta dos Acordes',
+    icone: '🌲',
+    cor: '#4ade80',
+    multHp: 1.5,
+    multDano: 1.32,
+    multXp: 1.5,
+    multCoins: 1.45,
+    chanceRaid: 0.22,
+  },
+  lago: {
+    id: 'lago',
+    nome: 'Lago Harmônico',
+    icone: '🌊',
+    cor: '#38bdf8',
+    multHp: 1.38,
+    multDano: 1.25,
+    multXp: 1.4,
+    multCoins: 1.35,
+    chanceRaid: 0.2,
+  },
+  ruinas: {
+    id: 'ruinas',
+    nome: 'Ruínas do Silêncio',
+    icone: '🏛️',
+    cor: '#c084fc',
+    multHp: 1.9,
+    multDano: 1.55,
+    multXp: 1.95,
+    multCoins: 1.85,
+    chanceRaid: 0.3,
+  },
+};
+
+export const ARENA_BOSS = {
+  cx: 116,
+  cy: 28,
+  x: 116 * T,
+  y: 28 * T,
+  raioBlocos: 11,
+  raioPx: 11 * T,
+};
+
+export const PLACAS_REGIOES: PlacaRegiao[] = [
+  { x: 42, y: 58, titulo: '🌲 Floresta dos Acordes', subtitulo: 'Monstros fortes', cor: '#4ade80' },
+  { x: 48, y: 57, titulo: '🏘️ Vila Central', subtitulo: 'Zona Segura', cor: '#fde047' },
+  { x: 61, y: 70, titulo: '🌊 Lago Harmônico', subtitulo: 'Ponte das Notas', cor: '#38bdf8' },
+  { x: 92, y: 26, titulo: '🏛️ Ruínas do Silêncio', subtitulo: 'Perigo alto', cor: '#c084fc' },
+  { x: 88, y: 33, titulo: '🏘️ Vila Central', subtitulo: 'Zona Segura', cor: '#fde047' },
+  { x: 103, y: 26, titulo: '👑 Arena do Boss', subtitulo: 'Recomendado: Grupo', cor: '#f87171' },
+];
+
+export function obterRegiaoPorBloco(tx: number, ty: number): RegiaoId {
+  if (tx >= 90 && ty < 58) return 'ruinas';
+  if (ty >= 58 && tx < 57) return 'floresta';
+  if (ty >= 58 && tx >= 57) return 'lago';
+  return 'vila';
+}
+
+export function obterRegiao(xPx: number, yPx: number): RegiaoInfo {
+  return REGIOES_INFO[obterRegiaoPorBloco(xPx / T, yPx / T)];
+}
+
+export function estaNaArenaBoss(xPx: number, yPx: number, margemPx = 0): boolean {
+  return Math.hypot(xPx - ARENA_BOSS.x, yPx - ARENA_BOSS.y) <= ARENA_BOSS.raioPx + margemPx;
+}
 
 export const escurecer = (hex: string, f = .72) => {
   const n = parseInt(hex.slice(1), 16);
@@ -29,7 +129,11 @@ export const PREDIOS: Predio[] = [
   { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
-export const POSTES: [number, number][] = [[37, 24], [52, 24], [37, 35], [53, 36], [20, 27], [70, 27], [20, 32], [70, 32]];
+export const POSTES: [number, number][] = [
+  [37, 24], [52, 24], [37, 35], [53, 36], [20, 27], [70, 27], [20, 32], [70, 32],
+  [86, 27], [96, 27], [42, 64], [47, 70], [64, 71], [100, 71], [113, 56], [118, 44],
+  [105, 22], [105, 34], [127, 22], [127, 34], [116, 15], [112, 41], [119, 41],
+];
 export function janelasDe(p: Predio): { x: number; y: number }[] {
   const X = p.x * T, Y = p.y * T, W = p.w * T, tel = T * 2 + (p.h > 8 ? T : 0);
   const jy = Y + tel + 8;
@@ -232,54 +336,180 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   const solido = new Uint8Array(MW * MH);
   let semente = 11;
   const rnd = () => { semente = (semente * 9301 + 49297) % 233280; return semente / 233280; };
-  const tipo = new Uint8Array(MW * MH); // 0 grama, 1 caminho, 2 praça, 3 água, 4 reservado (prédio)
-  const marca = (x0: number, y0: number, w: number, h: number, t: number) => { for (let y = y0; y < y0 + h; y++) for (let x = x0; x < x0 + w; x++) if (x >= 0 && y >= 0 && x < MW && y < MH) tipo[y * MW + x] = t; };
-  // ruas principais
-  marca(2, 28, MW - 4, 4, 1); marca(43, 2, 4, MH - 4, 1); marca(8, 52, 60, 3, 1);
-  // ruazinhas da porta de cada prédio até a rua (sem passar por baixo dos prédios)
+  // 0 grama/chão região, 1 caminho/estrada, 2 praça, 3 água, 4 prédio, 5 arena boss, 6 ponte, 7 clareira livre
+  const tipo = new Uint8Array(MW * MH);
+  const marca = (x0: number, y0: number, w: number, h: number, t: number) => {
+    for (let y = y0; y < y0 + h; y++)
+      for (let x = x0; x < x0 + w; x++)
+        if (x >= 0 && y >= 0 && x < MW && y < MH) tipo[y * MW + x] = t;
+  };
+
+  // Ruas originais da Vila + estradas novas ligando Floresta dos Acordes, Lago Harmônico e Ruínas do Silêncio
+  marca(2, 28, 104, 4, 1);   // estrada horizontal principal (Vila -> Ruínas / Arena)
+  marca(43, 2, 4, 73, 1);    // estrada vertical principal (Vila -> Floresta / Sul)
+  marca(8, 52, 60, 3, 1);    // rua horizontal sul da vila (portas dos prédios de baixo)
+  marca(14, 72, 104, 3, 1);  // estrada sul (Floresta dos Acordes -> Lago Harmônico -> Leste)
+  marca(114, 39, 4, 36, 1);  // estrada leste subindo do Lago Harmônico até a Arena nas Ruínas
+
+  // Ruazinhas da porta de cada prédio até a rua (sem passar por baixo dos prédios)
   PREDIOS.forEach(p => {
     const px = Math.floor(p.x + p.w / 2) - 1, base = p.y + p.h;
     if (p.y < 28) marca(px, base, 2, 28 - base, 1); else marca(px, base, 2, 52 - base, 1);
   });
-  marca(36, 23, 18, 14, 2); // praça
-  marca(70, 38, 15, 11, 3); marca(4, 4, 6, 4, 3); // lagos
-  PREDIOS.forEach(p => marca(p.x - 1, p.y - 1, p.w + 2, p.h + 1, 4));
 
+  marca(36, 23, 18, 14, 2); // praça central
+  marca(70, 38, 15, 11, 3); marca(4, 4, 6, 4, 3); // lagos originais da vila
+
+  // Clareira de combate na Floresta dos Acordes
+  marca(18, 66, 16, 13, 7);
+
+  // Lago Harmônico (formato elíptico orgânico no sul-leste)
+  const lagoCx = 82, lagoCy = 73, lagoRx = 14.5, lagoRy = 10;
+  for (let y = 62; y <= 84; y++) {
+    for (let x = 66; x <= 98; x++) {
+      const d = ((x - lagoCx) / lagoRx) ** 2 + ((y - lagoCy) / lagoRy) ** 2;
+      if (d <= 1.0) tipo[y * MW + x] = 3;
+    }
+  }
+  // Ponte de madeira cruzando o Lago Harmônico (ligada na estrada y=72..74)
+  marca(66, 72, 33, 3, 6);
+
+  // Arena do Boss nas Ruínas do Silêncio
+  for (let y = ARENA_BOSS.cy - 13; y <= ARENA_BOSS.cy + 13; y++) {
+    for (let x = ARENA_BOSS.cx - 13; x <= ARENA_BOSS.cx + 13; x++) {
+      if (x <= 1 || y <= 1 || x >= MW - 2 || y >= MH - 2) continue;
+      const dist = Math.hypot(x - ARENA_BOSS.cx, y - ARENA_BOSS.cy);
+      if (dist <= ARENA_BOSS.raioBlocos) {
+        tipo[y * MW + x] = 5;
+      } else if (dist <= ARENA_BOSS.raioBlocos + 1.8 && tipo[y * MW + x] !== 1) {
+        tipo[y * MW + x] = 7;
+      }
+    }
+  }
+  // Entradas limpas da arena
+  marca(101, 28, 7, 4, 1);
+  marca(114, 37, 4, 6, 1);
+
+  // Reserva dos prédios (sem enfeites colados)
+  PREDIOS.forEach(p => marca(p.x - 1, p.y - 1, p.w + 2, p.h + 1, 4));
+  // Reserva suave ao redor das placas de região
+  PLACAS_REGIOES.forEach(pl => {
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const xx = pl.x + dx, yy = pl.y + dy;
+      if (xx > 1 && yy > 1 && xx < MW - 2 && yy < MH - 2 && tipo[yy * MW + xx] === 0) tipo[yy * MW + xx] = 7;
+    }
+  });
+
+  // 1) Fundo base por região
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const X = x * T, Y = y * T, r = rnd();
-    c.fillStyle = r > .66 ? '#6cc04a' : r > .33 ? '#66b845' : '#71c74f'; c.fillRect(X, Y, T, T);
-    for (let i = 0; i < 3; i++) { c.fillStyle = rnd() > .5 ? '#5aa83c' : '#80d35c'; c.fillRect(X + Math.floor(rnd() * 15), Y + Math.floor(rnd() * 15), 1, 2); }
-    if (rnd() > .9) { c.fillStyle = '#4e9a35'; c.fillRect(X + 5, Y + 7, 1, 3); c.fillRect(X + 7, Y + 6, 1, 4); c.fillRect(X + 9, Y + 7, 1, 3); }
-    if (rnd() > .95) { const fl = ['#fff', '#ffd54f', '#ff8a80', '#b39ddb'][Math.floor(rnd() * 4)]; c.fillStyle = fl; c.fillRect(X + 6, Y + 6, 2, 2); c.fillStyle = '#ffeb3b'; c.fillRect(X + 6, Y + 6, 1, 1); }
+    const reg = obterRegiaoPorBloco(x, y);
+    if (reg === 'floresta') {
+      c.fillStyle = r > .66 ? '#46993d' : r > .33 ? '#3f8f36' : '#4da344';
+      c.fillRect(X, Y, T, T);
+      for (let i = 0; i < 3; i++) { c.fillStyle = rnd() > .5 ? '#31752b' : '#5db852'; c.fillRect(X + Math.floor(rnd() * 15), Y + Math.floor(rnd() * 15), 1, 2); }
+      if (rnd() > .93) { c.fillStyle = '#c084fc'; c.fillRect(X + 6, Y + 6, 2, 2); c.fillStyle = '#fef08a'; c.fillRect(X + 6, Y + 6, 1, 1); }
+    } else if (reg === 'lago') {
+      c.fillStyle = r > .66 ? '#76cb56' : r > .33 ? '#6ec24e' : '#7fd15e';
+      c.fillRect(X, Y, T, T);
+      for (let i = 0; i < 3; i++) { c.fillStyle = rnd() > .5 ? '#5cb040' : '#92df72'; c.fillRect(X + Math.floor(rnd() * 15), Y + Math.floor(rnd() * 15), 1, 2); }
+      if (rnd() > .92) { const fl = ['#e0f2fe', '#7dd3fc', '#fde047', '#fff'][Math.floor(rnd() * 4)]; c.fillStyle = fl; c.fillRect(X + 6, Y + 6, 2, 2); }
+    } else if (reg === 'ruinas') {
+      c.fillStyle = r > .66 ? '#5e5c6b' : r > .33 ? '#555362' : '#676475';
+      c.fillRect(X, Y, T, T);
+      for (let i = 0; i < 3; i++) { c.fillStyle = rnd() > .5 ? '#464452' : '#787487'; c.fillRect(X + Math.floor(rnd() * 14), Y + Math.floor(rnd() * 14), 2, 1); }
+      if (rnd() > .88) { c.fillStyle = '#4c7349'; c.fillRect(X + 3, Y + 10, 4, 2); } // musgo antigo
+      if (rnd() > .94) { c.fillStyle = '#3b3946'; c.fillRect(X + 5, Y + 5, 5, 1); c.fillRect(X + 9, Y + 6, 1, 3); } // rachadura
+    } else {
+      c.fillStyle = r > .66 ? '#6cc04a' : r > .33 ? '#66b845' : '#71c74f';
+      c.fillRect(X, Y, T, T);
+      for (let i = 0; i < 3; i++) { c.fillStyle = rnd() > .5 ? '#5aa83c' : '#80d35c'; c.fillRect(X + Math.floor(rnd() * 15), Y + Math.floor(rnd() * 15), 1, 2); }
+      if (rnd() > .9) { c.fillStyle = '#4e9a35'; c.fillRect(X + 5, Y + 7, 1, 3); c.fillRect(X + 7, Y + 6, 1, 4); c.fillRect(X + 9, Y + 7, 1, 3); }
+      if (rnd() > .95) { const fl = ['#fff', '#ffd54f', '#ff8a80', '#b39ddb'][Math.floor(rnd() * 4)]; c.fillStyle = fl; c.fillRect(X + 6, Y + 6, 2, 2); c.fillStyle = '#ffeb3b'; c.fillRect(X + 6, Y + 6, 1, 1); }
+    }
   }
+
+  // 2) Estradas, praça, água, ponte e arena
   const viz = (x: number, y: number) => (x < 0 || y < 0 || x >= MW || y >= MH ? -1 : tipo[y * MW + x]);
   for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
     const t = tipo[y * MW + x], X = x * T, Y = y * T;
     if (t === 1) {
-      c.fillStyle = '#e6c88f'; c.fillRect(X, Y, T, T);
-      for (let i = 0; i < 4; i++) { c.fillStyle = rnd() > .5 ? '#d9b779' : '#f0d7a4'; c.fillRect(X + Math.floor(rnd() * 14), Y + Math.floor(rnd() * 14), 2, 2); }
-      c.fillStyle = '#c9a466';
-      const g = (v: number) => v === 0 || v === 4;
-      if (g(viz(x, y - 1))) c.fillRect(X, Y, T, 2);
-      if (g(viz(x, y + 1))) c.fillRect(X, Y + T - 2, T, 2);
-      if (g(viz(x - 1, y))) c.fillRect(X, Y, 2, T);
-      if (g(viz(x + 1, y))) c.fillRect(X + T - 2, Y, 2, T);
+      const nasRuinas = obterRegiaoPorBloco(x, y) === 'ruinas';
+      if (nasRuinas) {
+        c.fillStyle = (x + y) % 2 ? '#8b8699' : '#7f7a8e';
+        c.fillRect(X, Y, T, T);
+        c.fillStyle = '#656075'; c.fillRect(X, Y, T, 1); c.fillRect(X, Y, 1, T);
+        if (rnd() > .65) { c.fillStyle = '#a09ab0'; c.fillRect(X + 3, Y + 3, 5, 2); }
+      } else {
+        c.fillStyle = '#e6c88f'; c.fillRect(X, Y, T, T);
+        for (let i = 0; i < 4; i++) { c.fillStyle = rnd() > .5 ? '#d9b779' : '#f0d7a4'; c.fillRect(X + Math.floor(rnd() * 14), Y + Math.floor(rnd() * 14), 2, 2); }
+        c.fillStyle = '#c9a466';
+        const g = (v: number) => v === 0 || v === 4 || v === 7;
+        if (g(viz(x, y - 1))) c.fillRect(X, Y, T, 2);
+        if (g(viz(x, y + 1))) c.fillRect(X, Y + T - 2, T, 2);
+        if (g(viz(x - 1, y))) c.fillRect(X, Y, 2, T);
+        if (g(viz(x + 1, y))) c.fillRect(X + T - 2, Y, 2, T);
+      }
     } else if (t === 2) {
       c.fillStyle = (x + y) % 2 ? '#d7c6a8' : '#cdbb9b'; c.fillRect(X, Y, T, T);
       c.fillStyle = '#b8a582'; c.fillRect(X, Y, T, 1); c.fillRect(X, Y, 1, T); c.fillRect(X + 8, Y + 8, T - 8, 1); c.fillRect(X + 8, Y, 1, 8);
       c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(X + 1, Y + 1, 6, 1);
     } else if (t === 3) {
-      c.fillStyle = '#3d9be0'; c.fillRect(X, Y, T, T);
-      c.fillStyle = '#5bb4f0'; if (rnd() > .5) c.fillRect(X + 3, Y + 5, 6, 1); if (rnd() > .6) c.fillRect(X + 8, Y + 11, 5, 1);
+      const noLagoHarm = y >= 58;
+      c.fillStyle = noLagoHarm ? '#2993d9' : '#3d9be0'; c.fillRect(X, Y, T, T);
+      c.fillStyle = noLagoHarm ? '#5cc4f8' : '#5bb4f0';
+      if (rnd() > .5) c.fillRect(X + 3, Y + 5, 6, 1);
+      if (rnd() > .6) c.fillRect(X + 8, Y + 11, 5, 1);
+      // Vitórias-régias ocasionais no Lago Harmônico
+      if (noLagoHarm && rnd() > .93 && viz(x, y - 1) === 3 && viz(x, y + 1) === 3) {
+        bolha(c, X + 8, Y + 8, 5, '#2e7d32');
+        bolha(c, X + 7, Y + 7, 3, '#66bb6a');
+        c.fillStyle = '#f8bbd0'; c.fillRect(X + 7, Y + 6, 2, 2);
+      }
       solido[y * MW + x] = 1;
       c.fillStyle = '#e8d8a8';
-      if (viz(x, y - 1) !== 3) { c.fillRect(X, Y, T, 3); c.fillStyle = '#2f84c4'; c.fillRect(X, Y + 3, T, 2); c.fillStyle = '#e8d8a8'; }
-      if (viz(x, y + 1) !== 3) c.fillRect(X, Y + T - 2, T, 2);
-      if (viz(x - 1, y) !== 3) c.fillRect(X, Y, 2, T);
-      if (viz(x + 1, y) !== 3) c.fillRect(X + T - 2, Y, 2, T);
+      const bordaAgua = (v: number) => v !== 3 && v !== 6;
+      if (bordaAgua(viz(x, y - 1))) { c.fillRect(X, Y, T, 3); c.fillStyle = '#2473ad'; c.fillRect(X, Y + 3, T, 2); c.fillStyle = '#e8d8a8'; }
+      if (bordaAgua(viz(x, y + 1))) c.fillRect(X, Y + T - 2, T, 2);
+      if (bordaAgua(viz(x - 1, y))) c.fillRect(X, Y, 2, T);
+      if (bordaAgua(viz(x + 1, y))) c.fillRect(X + T - 2, Y, 2, T);
+    } else if (t === 5) {
+      // Piso da Arena do Boss
+      const dist = Math.hypot(x - ARENA_BOSS.cx, y - ARENA_BOSS.cy);
+      c.fillStyle = (x + y) % 2 ? '#3d344f' : '#342c44';
+      c.fillRect(X, Y, T, T);
+      c.fillStyle = '#261f33'; c.fillRect(X, Y, T, 1); c.fillRect(X, Y, 1, T);
+      if (dist > ARENA_BOSS.raioBlocos - 1.2) {
+        c.fillStyle = 'rgba(192,132,252,0.28)';
+        c.fillRect(X + 2, Y + 2, T - 4, T - 4);
+      } else if (Math.abs(dist - 5.5) < 0.65) {
+        c.fillStyle = 'rgba(250,204,21,0.22)';
+        c.fillRect(X + 3, Y + 3, T - 6, T - 6);
+      }
+    } else if (t === 6) {
+      // Ponte de madeira sobre o Lago Harmônico
+      c.fillStyle = '#8d5b34'; c.fillRect(X, Y, T, T);
+      c.fillStyle = '#a46c3f'; c.fillRect(X + 1, Y + 1, T - 2, T - 2);
+      c.fillStyle = '#5c391e';
+      c.fillRect(X, Y, 1, T); c.fillRect(X + 8, Y, 1, T);
+      if (viz(x, y - 1) === 3) { c.fillStyle = CONT; c.fillRect(X, Y, T, 3); c.fillStyle = '#d4a373'; c.fillRect(X, Y + 1, T, 1); }
+      if (viz(x, y + 1) === 3) { c.fillStyle = CONT; c.fillRect(X, Y + T - 3, T, 3); c.fillStyle = '#d4a373'; c.fillRect(X, Y + T - 2, T, 1); }
     }
   }
-  // fonte com estátua de nota musical
+
+  // Símbolo central da Arena do Boss (clave/círculo rúnico)
+  const acx = ARENA_BOSS.x, acy = ARENA_BOSS.y;
+  c.strokeStyle = 'rgba(250,204,21,0.35)';
+  c.lineWidth = 2;
+  c.beginPath(); c.arc(acx, acy, 44, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = 'rgba(192,132,252,0.35)';
+  c.beginPath(); c.arc(acx, acy, 92, 0, Math.PI * 2); c.stroke();
+  c.fillStyle = 'rgba(250,204,21,0.28)';
+  c.fillRect(acx - 2, acy - 18, 4, 34);
+  c.fillRect(acx - 10, acy + 8, 12, 8);
+  c.fillRect(acx, acy - 18, 12, 5);
+
+  // Fonte original com estátua de nota musical na praça
   const fx = 43 * T, fy = 28 * T;
   c.fillStyle = '#8d7b62'; c.fillRect(fx - 2, fy - 2, 4 * T + 4, 4 * T + 4);
   c.fillStyle = '#a8977c'; c.fillRect(fx, fy, 4 * T, 4 * T);
@@ -294,26 +524,91 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   PREDIOS.forEach(p => desenharPredio(c, p, solido));
 
   const livreParaEnfeite = (x: number, y: number) => {
-    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const v = viz(x + dx, y + dy); if (v !== 0) return false; }
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+      const v = viz(x + dx, y + dy);
+      if (v !== 0) return false;
+    }
     return !solido[y * MW + x];
   };
-  const arvore = (x: number, y: number, grande = rnd() > .5) => {
+  const arvore = (x: number, y: number, grande = rnd() > .5, escura = false) => {
     const cx = x * T + 8, base = y * T + 15;
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(cx - 7, base - 2, 14, 3);
     c.fillStyle = CONT; c.fillRect(cx - 3, base - 10, 6, 10);
     c.fillStyle = '#7a4e2d'; c.fillRect(cx - 2, base - 10, 4, 9); c.fillStyle = '#5e3a20'; c.fillRect(cx + 1, base - 10, 1, 9);
     const r = grande ? 9 : 7, cy = base - 13 - r / 2;
-    bolha(c, cx, cy, r + 1, '#1d4d1f'); bolha(c, cx, cy, r, '#2f7d32');
-    bolha(c, cx - 2, cy - 2, r - 3, '#43a047'); bolha(c, cx - 3, cy - 4, Math.max(2, r - 6), '#66bb6a');
+    bolha(c, cx, cy, r + 1, escura ? '#10341a' : '#1d4d1f');
+    bolha(c, cx, cy, r, escura ? '#1f5e2c' : '#2f7d32');
+    bolha(c, cx - 2, cy - 2, r - 3, escura ? '#2e7d3a' : '#43a047');
+    bolha(c, cx - 3, cy - 4, Math.max(2, r - 6), escura ? '#4caf50' : '#66bb6a');
     solido[y * MW + x] = 1;
   };
-  for (let x = 0; x < MW; x++) { arvore(x, 0, x % 2 === 0); arvore(x, MH - 1, x % 2 === 1); }
-  for (let y = 1; y < MH - 1; y++) { arvore(0, y, y % 2 === 0); arvore(MW - 1, y, y % 2 === 1); }
-  // bosques espalhados (só na grama, longe de ruas e prédios)
-  for (let i = 0; i < 260; i++) {
-    const x = 2 + Math.floor(rnd() * (MW - 4)), y = 2 + Math.floor(rnd() * (MH - 4));
+  const pilarRuina = (x: number, y: number, alto = rnd() > .4) => {
+    const X = x * T + 2, Y = y * T;
+    const h = alto ? 16 : 10;
+    c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(X - 1, Y + 13, 14, 3);
+    c.fillStyle = CONT; c.fillRect(X, Y + 15 - h, 12, h);
+    c.fillStyle = '#8b8599'; c.fillRect(X + 1, Y + 16 - h, 10, h - 2);
+    c.fillStyle = '#aba5ba'; c.fillRect(X + 1, Y + 16 - h, 4, h - 2);
+    c.fillStyle = '#686375'; c.fillRect(X + 8, Y + 16 - h, 3, h - 2);
+    c.fillStyle = '#4c7349'; c.fillRect(X + 2, Y + 12, 4, 2);
+    solido[y * MW + x] = 1;
+  };
+  const pedra = (x: number, y: number) => {
+    const cx = x * T + 8, cy = y * T + 10;
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(cx - 6, cy + 3, 12, 2);
+    bolha(c, cx, cy, 6, CONT);
+    bolha(c, cx, cy, 5, '#787586');
+    bolha(c, cx - 1, cy - 1, 3, '#a09db0');
+    solido[y * MW + x] = 1;
+  };
+
+  // Moldura de árvores/pedras nas bordas externas do mapa
+  for (let x = 0; x < MW; x++) {
+    if (x >= 90) { pilarRuina(x, 0, x % 2 === 0); } else { arvore(x, 0, x % 2 === 0); }
+    arvore(x, MH - 1, x % 2 === 1, x < 58);
+  }
+  for (let y = 1; y < MH - 1; y++) {
+    arvore(0, y, y % 2 === 0, y >= 58);
+    if (y < 58) pilarRuina(MW - 1, y, y % 2 === 0); else arvore(MW - 1, y, y % 2 === 1);
+  }
+
+  // Pilares decorativos formando o coliseu das Ruínas ao redor da Arena (sem fechar entradas)
+  const pilArena: [number, number][] = [
+    [107, 18], [111, 16], [121, 16], [125, 18],
+    [104, 24], [128, 24], [128, 32], [104, 33],
+    [107, 38], [125, 38], [122, 40], [110, 40],
+  ];
+  pilArena.forEach(([px, py]) => {
+    if (tipo[py * MW + px] !== 1 && tipo[py * MW + px] !== 5) pilarRuina(px, py, true);
+  });
+
+  // Bosques na Vila (mesma densidade agradável)
+  for (let i = 0; i < 230; i++) {
+    const x = 2 + Math.floor(rnd() * 86), y = 2 + Math.floor(rnd() * 54);
     if (livreParaEnfeite(x, y)) arvore(x, y);
   }
+  // Floresta dos Acordes: bem mais densa de árvores escuras!
+  for (let i = 0; i < 360; i++) {
+    const x = 2 + Math.floor(rnd() * 54), y = 59 + Math.floor(rnd() * 28);
+    if (livreParaEnfeite(x, y)) arvore(x, y, rnd() > .35, true);
+  }
+  // Lago Harmônico: árvores esparsas e pedras nas margens
+  for (let i = 0; i < 120; i++) {
+    const x = 58 + Math.floor(rnd() * 78), y = 59 + Math.floor(rnd() * 28);
+    if (livreParaEnfeite(x, y)) {
+      if (rnd() > .25) arvore(x, y, rnd() > .5, false);
+      else pedra(x, y);
+    }
+  }
+  // Ruínas do Silêncio: pilares quebrados e pedras antigas
+  for (let i = 0; i < 180; i++) {
+    const x = 91 + Math.floor(rnd() * 46), y = 2 + Math.floor(rnd() * 54);
+    if (livreParaEnfeite(x, y)) {
+      if (rnd() > .52) pilarRuina(x, y);
+      else pedra(x, y);
+    }
+  }
+
   const arbusto = (x: number, y: number) => {
     const cx = x * T + 8, cy = y * T + 10;
     c.fillStyle = 'rgba(0,0,0,.2)'; c.fillRect(cx - 6, cy + 4, 12, 2);
@@ -321,15 +616,35 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
     if (rnd() > .5) { c.fillStyle = '#ff6f91'; c.fillRect(cx - 2, cy - 2, 2, 2); c.fillRect(cx + 2, cy + 1, 2, 2); }
     solido[y * MW + x] = 1;
   };
-  for (let i = 0; i < 90; i++) { const x = 2 + Math.floor(rnd() * (MW - 4)), y = 2 + Math.floor(rnd() * (MH - 4)); if (livreParaEnfeite(x, y)) arbusto(x, y); }
+  for (let i = 0; i < 120; i++) {
+    const x = 2 + Math.floor(rnd() * (MW - 4)), y = 2 + Math.floor(rnd() * (MH - 4));
+    if (obterRegiaoPorBloco(x, y) !== 'ruinas' && livreParaEnfeite(x, y)) arbusto(x, y);
+  }
+
+  // Placas de madeira das regiões (o texto nítido é desenhado em tempo real no canvas do jogo)
+  const desenharPlacaPoste = (x: number, y: number) => {
+    const cx = x * T + 8, base = y * T + 14;
+    c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(cx - 5, base - 1, 10, 3);
+    c.fillStyle = CONT; c.fillRect(cx - 2, base - 12, 4, 12);
+    c.fillStyle = '#7a4e2d'; c.fillRect(cx - 1, base - 11, 2, 10);
+    c.fillStyle = CONT; c.fillRect(cx - 8, base - 16, 16, 8);
+    c.fillStyle = '#c88b4c'; c.fillRect(cx - 7, base - 15, 14, 6);
+    c.fillStyle = '#e6b173'; c.fillRect(cx - 7, base - 15, 14, 2);
+    c.fillStyle = '#5e3a20'; c.fillRect(cx - 5, base - 12, 10, 1);
+    solido[y * MW + x] = 1;
+  };
+  PLACAS_REGIOES.forEach(pl => desenharPlacaPoste(pl.x, pl.y));
+
   const poste = (x: number, y: number) => {
     const X = x * T + 7, Y = y * T;
+    const nasRuinas = obterRegiaoPorBloco(x, y) === 'ruinas';
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(X - 2, Y + 14, 6, 2);
-    c.fillStyle = CONT; c.fillRect(X - 1, Y - 6, 4, 21); c.fillStyle = '#4a4a4a'; c.fillRect(X, Y - 5, 2, 19);
-    c.fillStyle = CONT; c.fillRect(X - 3, Y - 11, 8, 7); c.fillStyle = '#ffe082'; c.fillRect(X - 2, Y - 10, 6, 5);
+    c.fillStyle = CONT; c.fillRect(X - 1, Y - 6, 4, 21); c.fillStyle = nasRuinas ? '#5b536b' : '#4a4a4a'; c.fillRect(X, Y - 5, 2, 19);
+    c.fillStyle = CONT; c.fillRect(X - 3, Y - 11, 8, 7); c.fillStyle = nasRuinas ? '#f97316' : '#ffe082'; c.fillRect(X - 2, Y - 10, 6, 5);
     solido[y * MW + x] = 1;
   };
   POSTES.forEach(([x, y]) => poste(x, y));
+
   const banco = (x: number, y: number) => { const X = x * T + 1, Y = y * T + 6; c.fillStyle = CONT; c.fillRect(X - 1, Y - 1, 16, 8); c.fillStyle = '#a0683a'; c.fillRect(X, Y, 14, 3); c.fillRect(X, Y + 4, 14, 2); c.fillStyle = '#3b3b3b'; c.fillRect(X + 1, Y + 6, 2, 3); c.fillRect(X + 11, Y + 6, 2, 3); };
   [[39, 25], [49, 25], [39, 34]].forEach(([x, y]) => banco(x, y));
   // área ocupada pelo telão do ranking na praça (quadrante sudeste, fora das ruas)
