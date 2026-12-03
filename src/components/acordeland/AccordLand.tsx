@@ -1,5 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
-import { T, MW, MH, PREDIOS, SALAS, portaDe, desenharBoneco, montarVila, montarSala, type Visual, type Predio, type Npc } from './desenho';
+import { T, MW, MH, PREDIOS, SALAS, POSTES, MAESTRO_QUIZ, portaDe, janelasDe, desenharBoneco, montarVila, montarSala, type Visual, type Predio, type Npc } from './desenho';
+import { obterCicloDiaNoite } from './ciclo';
+import { sortearPergunta, type PerguntaQuiz } from './quiz';
+import {
+  carregarMissoes,
+  contarResgatesPendentes,
+  passoTutorialAtual,
+  registrarEventoMissao,
+  resgatarRecompensa,
+  sincronizarHistorico,
+  type EstadoMissoes,
+  type EventoMissao,
+} from './missoes';
+import { ModalQuiz, PainelMissoes } from './PainelMissoes';
 
 // ACCORD LAND (MVP) — vila 2D vista de cima. Só na horizontal.
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
@@ -10,6 +23,7 @@ type Monstro = { x: number; y: number; hp: number; max: number; vx: number; vy: 
 type Tiro = { x: number; y: number; vx: number; vy: number; vida: number };
 type Texto = { x: number; y: number; txt: string; cor: string; vida: number };
 type Particula = { x: number; y: number; vx: number; vy: number; vida: number; cor: string; tam: number };
+type NotaColetavel = { x: number; y: number; respawn: number; fase: number };
 type Qualidade = 'leve' | 'bonito';
 type Pos = { cena: string; x: number; y: number };
 
@@ -28,6 +42,8 @@ const MONSTROS = [
   { cor: '#21c2a5', claro: '#8ef0dd', escuro: '#0e8170' },
 ];
 const PRACA = { x: 44.5 * T, y: 34 * T };
+const POS_INICIO_TUTORIAL = { x: 44.5 * T, y: 43 * T };
+const JANELAS_VILA = PREDIOS.flatMap(janelasDe);
 
 const xpParaNivel = (n: number) => 40 + n * 30;
 const lerJSON = <X,>(k: string): X | null => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
@@ -57,19 +73,74 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
   const [criando, setCriando] = useState<boolean>(!lerJSON<Salvo>(CHAVE));
   const [visual, setVisual] = useState<Visual>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
-  const [hud, setHud] = useState({ nivel: 1, xp: 0, coins: 0, hp: 100, cd1: 0, cd2: 0, cena: 'vila' });
+  const [hud, setHud] = useState({ nivel: 1, xp: 0, coins: 0, hp: 100, cd1: 0, cd2: 0, cena: 'vila', horaTxt: '08:00', ehNoite: false });
   const [porta, setPorta] = useState<Predio | null>(null);
   const [npc, setNpc] = useState<Npc | null>(null);
   const [aviso, setAviso] = useState('');
+  const [toastMissao, setToastMissao] = useState('');
+  const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
+  const [abrirMissoes, setAbrirMissoes] = useState(false);
+  const [perguntaQuiz, setPerguntaQuiz] = useState<PerguntaQuiz | null>(null);
   const [retrato, setRetrato] = useState(() => window.innerHeight > window.innerWidth);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const botoes = useRef({ atacar: false, skill1: false, skill2: false });
   const joy = useRef({ id: -1, ox: 0, oy: 0, dx: 0, dy: 0 });
   const [joyVis, setJoyVis] = useState<{ ox: number; oy: number; dx: number; dy: number } | null>(null);
   const teclas = useRef<Record<string, boolean>>({});
-  const comandos = useRef<{ entrar: (p: Predio) => void; salvarPos: () => void } | null>(null);
+  const comandos = useRef<{ entrar: (p: Predio) => void; salvarPos: () => void; ganhar: (xp: number, coins: number) => void } | null>(null);
+  const missoesRef = useRef<EstadoMissoes>(missoes);
+  missoesRef.current = missoes;
+  const modalAbertoRef = useRef(false);
+  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null;
+  const quizRecentes = useRef<number[]>([]);
+  const avisoTimer = useRef<number | null>(null);
+  const toastTimer = useRef<number | null>(null);
 
-  const mostrarAviso = (t: string) => { setAviso(t); window.setTimeout(() => setAviso(''), 2400); };
+  const mostrarAviso = (t: string) => {
+    setAviso(t);
+    if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
+    avisoTimer.current = window.setTimeout(() => setAviso(''), 2400);
+  };
+  const mostrarToastMissao = (nomes: string[]) => {
+    if (nomes.length === 0) return;
+    setToastMissao(nomes.length === 1 ? `🏆 Missão concluída: ${nomes[0]}!` : `🏆 ${nomes.length} missões concluídas!`);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToastMissao(''), 3400);
+  };
+  const aplicarEventoMissao = (ev: EventoMissao) => {
+    const res = registrarEventoMissao(missoesRef.current, ev);
+    if (res.mudou) {
+      missoesRef.current = res.estado;
+      setMissoes(res.estado);
+    }
+    if (res.concluidas.length > 0) mostrarToastMissao(res.concluidas);
+  };
+  const dispararMissaoRef = useRef(aplicarEventoMissao);
+  dispararMissaoRef.current = aplicarEventoMissao;
+
+  useEffect(() => {
+    const sincronizar = () => {
+      const posAtual = lerJSON<Pos>(CHAVE_POS);
+      const res = sincronizarHistorico(missoesRef.current, posAtual?.cena === 'ritmo');
+      if (res.mudou) {
+        missoesRef.current = res.estado;
+        setMissoes(res.estado);
+      }
+      if (res.concluidas.length > 0) mostrarToastMissao(res.concluidas);
+    };
+    sincronizar();
+    const aoVisivel = () => { if (!document.hidden) sincronizar(); };
+    window.addEventListener('focus', sincronizar);
+    window.addEventListener('storage', sincronizar);
+    document.addEventListener('visibilitychange', aoVisivel);
+    return () => {
+      window.removeEventListener('focus', sincronizar);
+      window.removeEventListener('storage', sincronizar);
+      document.removeEventListener('visibilitychange', aoVisivel);
+      if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
+  }, []);
 
   useEffect(() => {
     const travar = async () => {
@@ -114,21 +185,43 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       if (id === 'vila') Object.assign(cena, { id, mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
       else { const s = SALAS[id]; if (!salas[id]) salas[id] = montarSala(s); Object.assign(cena, { id, mapa: salas[id].canvas, solido: salas[id].solido, w: s.w, h: s.h }); }
     };
-    const p = { x: PRACA.x, y: PRACA.y, dir: 0, passo: 0, hp: 100, inv: 0, ataque: 0, cd1: 0, cd2: 0, onda: 0 };
+    const tutorialNoInicio = missoesRef.current.tutorial.tut_praca.prog < 1;
+    const p = {
+      x: tutorialNoInicio && !posSalva ? POS_INICIO_TUTORIAL.x : PRACA.x,
+      y: tutorialNoInicio && !posSalva ? POS_INICIO_TUTORIAL.y : PRACA.y,
+      dir: tutorialNoInicio && !posSalva ? 2 : 0,
+      passo: 0, hp: 100, inv: 0, ataque: 0, cd1: 0, cd2: 0, onda: 0,
+    };
     if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena])) { irPara(posSalva.cena); p.x = posSalva.x; p.y = posSalva.y; }
-    const est = { nivel: salvo.nivel, xp: salvo.xp, coins: salvo.coins };
+    const salvoAtual = lerJSON<Salvo>(CHAVE) || salvo;
+    const est = { nivel: salvoAtual.nivel, xp: salvoAtual.xp, coins: salvoAtual.coins };
     const livre = (x: number, y: number) => {
       const tx = Math.floor(x / T), ty = Math.floor(y / T);
       return tx >= 0 && ty >= 0 && tx < cena.w && ty < cena.h && !cena.solido[ty * cena.w + tx];
     };
-    const novoMonstro = (): Monstro => {
+    const novoMonstro = (ehNoite = false): Monstro => {
       let x = 0, y = 0, tent = 0;
       do { x = (2 + Math.random() * (MW - 4)) * T; y = (2 + Math.random() * (MH - 4)) * T; tent++; }
       while (tent < 50 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - p.x, y - p.y) < 140 || Math.hypot(x - PRACA.x, y - PRACA.y) < 150));
-      const max = 20 + est.nivel * 6;
+      const baseMax = 20 + est.nivel * 6;
+      const max = ehNoite ? Math.round(baseMax * 1.25) : baseMax;
       return { x, y, hp: max, max, vx: 0, vy: 0, t: 0, cor: Math.floor(Math.random() * MONSTROS.length), hit: 0, morto: 0, fase: Math.random() * 6 };
     };
-    const monstros: Monstro[] = Array.from({ length: 16 }, novoMonstro);
+    const novaPosNota = (): { x: number; y: number } => {
+      let x = PRACA.x, y = PRACA.y + 80, tent = 0;
+      do { x = (4 + Math.random() * (MW - 8)) * T; y = (4 + Math.random() * (MH - 8)) * T; tent++; }
+      while (tent < 60 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - p.x, y - p.y) < 90 || Math.hypot(x - PRACA.x, y - PRACA.y) < 60));
+      return { x, y };
+    };
+    const notas: NotaColetavel[] = Array.from({ length: 10 }, (_, i) => {
+      if (i === 0) return { x: 33 * T + 8, y: 29.5 * T, respawn: 0, fase: i * 0.7 };
+      if (i === 1) return { x: 56 * T + 8, y: 29.5 * T, respawn: 0, fase: i * 0.7 };
+      if (i === 2) return { x: 44.5 * T, y: 40 * T, respawn: 0, fase: i * 0.7 };
+      const pos = novaPosNota();
+      return { x: pos.x, y: pos.y, respawn: 0, fase: i * 0.7 };
+    });
+    const cicloInit = obterCicloDiaNoite();
+    const monstros: Monstro[] = Array.from({ length: 16 }, () => novoMonstro(cicloInit.ehNoite));
     const tiros: Tiro[] = [], textos: Texto[] = [], parts: Particula[] = [], ambiente: Particula[] = [];
     const nuvens = bonito ? Array.from({ length: 4 }, () => ({ x: Math.random() * MW * T, y: Math.random() * MH * T, r: 40 + Math.random() * 40 })) : [];
     const borboletas = bonito ? Array.from({ length: 8 }, () => ({ x: Math.random() * MW * T, y: Math.random() * MH * T, f: Math.random() * 6, cor: ['#fff176', '#f8bbd0', '#b3e5fc', '#ffffff'][Math.floor(Math.random() * 4)] })) : [];
@@ -149,13 +242,19 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       }
       salvar();
     };
+    let noiteAtual = cicloInit.ehNoite;
     const danoEm = (m: Monstro, dano: number) => {
       if (m.morto) return;
       m.hp -= dano; m.hit = .15;
       const pal = MONSTROS[m.cor];
       estourar(m.x, m.y - 8, pal.claro, 5);
       textos.push({ x: m.x, y: m.y - 18, txt: String(dano), cor: '#fff', vida: .6 });
-      if (m.hp <= 0) { m.morto = 1; estourar(m.x, m.y - 8, pal.cor, 14); ganhar(8 + est.nivel * 2, 3 + Math.floor(Math.random() * 3), m.x, m.y); }
+      if (m.hp <= 0) {
+        m.morto = 1;
+        estourar(m.x, m.y - 8, pal.cor, 14);
+        ganhar(8 + est.nivel * 2 + (noiteAtual ? 2 : 0), 3 + Math.floor(Math.random() * 3) + (noiteAtual ? 1 : 0), m.x, m.y);
+        dispararMissaoRef.current({ tipo: 'matou_monstro' });
+      }
     };
     const forca = () => 8 + est.nivel * 2;
     comandos.current = {
@@ -164,27 +263,92 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
         const s = SALAS[pr.id];
         p.x = s.w * T / 2; p.y = (s.h - 2) * T + 8; p.dir = 2;
         tiros.length = 0; parts.length = 0;
+        dispararMissaoRef.current({ tipo: 'entrou_sala', salaId: pr.id });
       },
       salvarPos,
+      ganhar: (xp: number, coins: number) => {
+        ganhar(xp, coins, p.x, p.y);
+        const ci = obterCicloDiaNoite();
+        setHud({ nivel: est.nivel, xp: est.xp, coins: est.coins, hp: Math.round(p.hp), cd1: p.cd1, cd2: p.cd2, cena: cena.id, horaTxt: ci.horaTxt, ehNoite: ci.ehNoite });
+      },
     };
 
-    let ultimo = performance.now(), acHud = 0, raf = 0;
+    const alvoTutorial = (): { x: number; y: number } | null => {
+      const passo = passoTutorialAtual(missoesRef.current);
+      if (!passo) return null;
+      const naV = cena.id === 'vila';
+      const saida = () => ({ x: (cena.w / 2) * T, y: (cena.h - 1) * T });
+      if (passo.id === 'tut_praca') return naV ? { x: PRACA.x, y: PRACA.y } : saida();
+      if (passo.id === 'tut_professor') {
+        if (cena.id === 'escola') {
+          const prof = SALAS.escola.npcs[0];
+          return prof ? { x: prof.x * T + 8, y: prof.y * T + 14 } : null;
+        }
+        if (!naV) return saida();
+        const pr = PREDIOS.find(q => q.id === 'escola');
+        return pr ? portaDe(pr) : null;
+      }
+      if (passo.id === 'tut_monstro') {
+        if (!naV) return saida();
+        let melhor: { x: number; y: number } | null = null, menor = Infinity;
+        monstros.forEach(m => {
+          if (m.morto) return;
+          const d = Math.hypot(m.x - p.x, m.y - p.y);
+          if (d < menor) { menor = d; melhor = { x: m.x, y: m.y }; }
+        });
+        return melhor;
+      }
+      if (passo.id === 'tut_ritmo') {
+        if (cena.id === 'ritmo') {
+          const n = SALAS.ritmo.npcs[0];
+          return n ? { x: n.x * T + 8, y: n.y * T + 14 } : null;
+        }
+        if (!naV) return saida();
+        const pr = PREDIOS.find(q => q.id === 'ritmo');
+        return pr ? portaDe(pr) : null;
+      }
+      if (passo.id === 'tut_notas') {
+        if (!naV) return saida();
+        let melhor: { x: number; y: number } | null = null, menor = Infinity;
+        notas.forEach(nt => {
+          if (nt.respawn > 0) return;
+          const d = Math.hypot(nt.x - p.x, nt.y - p.y);
+          if (d < menor) { menor = d; melhor = { x: nt.x, y: nt.y }; }
+        });
+        return melhor;
+      }
+      return null;
+    };
+
+    const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
+    let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
     let portaAtual: Predio | null = null, npcAtual: Npc | null = null;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
+      const ciclo = obterCicloDiaNoite();
+      noiteAtual = ciclo.ehNoite;
       const naVila = cena.id === 'vila';
-      let mx = joy.current.dx, my = joy.current.dy;
+      const pausado = modalAbertoRef.current;
+      let mx = pausado ? 0 : joy.current.dx, my = pausado ? 0 : joy.current.dy;
       const k = teclas.current;
-      if (k.ArrowLeft || k.a) mx = -1; if (k.ArrowRight || k.d) mx = 1;
-      if (k.ArrowUp || k.w) my = -1; if (k.ArrowDown || k.s) my = 1;
+      if (!pausado) {
+        if (k.ArrowLeft || k.a) mx = -1; if (k.ArrowRight || k.d) mx = 1;
+        if (k.ArrowUp || k.w) my = -1; if (k.ArrowDown || k.s) my = 1;
+      }
       const len = Math.hypot(mx, my);
       if (len > .15) {
+        const antX = p.x, antY = p.y;
         const vel = 88 * Math.min(1, len) / Math.max(1, len);
         const nx = p.x + mx * vel * dt, ny = p.y + my * vel * dt;
         if (livre(nx - 5, p.y) && livre(nx + 5, p.y)) p.x = nx;
         if (livre(p.x - 5, ny) && livre(p.x + 5, ny)) p.y = ny;
+        distAndada += Math.hypot(p.x - antX, p.y - antY);
         p.passo += dt * 12;
         p.dir = Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 1 : 3) : (my < 0 ? 2 : 0);
+      }
+      // passo 1 do tutorial: chegar na praça andando
+      if (naVila && missoesRef.current.tutorial.tut_praca.prog < 1 && distAndada >= 20 && Math.hypot(p.x - PRACA.x, p.y - PRACA.y) < 58) {
+        dispararMissaoRef.current({ tipo: 'chegou_praca' });
       }
       // saiu pela porta da sala: volta para a vila em frente ao prédio
       if (!naVila && p.y > (cena.h - 1) * T + 4) {
@@ -194,7 +358,7 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       }
       const frente = [[0, 1], [-1, 0], [0, -1], [1, 0]][p.dir];
       p.cd1 = Math.max(0, p.cd1 - dt); p.cd2 = Math.max(0, p.cd2 - dt); p.ataque = Math.max(0, p.ataque - dt);
-      if (naVila) {
+      if (naVila && !pausado) {
         if ((botoes.current.atacar || k[' ']) && p.ataque <= 0) {
           p.ataque = .35;
           const ax = p.x + frente[0] * 14, ay = p.y - 8 + frente[1] * 14;
@@ -214,17 +378,36 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       });
       for (let i = tiros.length - 1; i >= 0; i--) if (tiros[i].vida <= 0) tiros.splice(i, 1);
       p.inv = Math.max(0, p.inv - dt);
-      if (naVila) monstros.forEach((m, i) => {
-        if (m.morto) { m.morto -= dt; if (m.morto <= -4) monstros[i] = novoMonstro(); return; }
-        m.hit = Math.max(0, m.hit - dt); m.t -= dt; m.fase += dt * 6;
+      // notas musicais douradas coletáveis
+      if (naVila) notas.forEach(nt => {
+        if (nt.respawn > 0) {
+          nt.respawn -= dt;
+          if (nt.respawn <= 0) { const pos = novaPosNota(); nt.x = pos.x; nt.y = pos.y; nt.respawn = 0; }
+          return;
+        }
+        nt.fase += dt * 4;
+        if (!pausado && Math.hypot(p.x - nt.x, p.y - nt.y) < 16) {
+          nt.respawn = 25;
+          estourar(nt.x, nt.y - 6, '#ffe066', 8);
+          ganhar(3, 2, nt.x, nt.y);
+          dispararMissaoRef.current({ tipo: 'coletou_nota' });
+        }
+      });
+      const velPerseguir = ciclo.ehNoite ? 50 : 38;
+      const velPatrulha = ciclo.ehNoite ? 24 : 18;
+      const visaoMonstro = ciclo.ehNoite ? 115 : 90;
+      const danoMonstro = Math.round((6 + Math.floor(est.nivel / 2)) * (ciclo.ehNoite ? 1.35 : 1));
+      if (naVila && !pausado) monstros.forEach((m, i) => {
+        if (m.morto) { m.morto -= dt; if (m.morto <= -4) monstros[i] = novoMonstro(ciclo.ehNoite); return; }
+        m.hit = Math.max(0, m.hit - dt); m.t -= dt; m.fase += dt * (ciclo.ehNoite ? 7.5 : 6);
         const d = Math.hypot(p.x - m.x, p.y - m.y);
         const naPraca = Math.hypot(p.x - PRACA.x, p.y - PRACA.y) < 120; // praça é zona segura
-        if (d < 90 && !naPraca) { m.vx = (p.x - m.x) / d * 38; m.vy = (p.y - m.y) / d * 38; }
-        else if (m.t <= 0) { m.t = 1 + Math.random() * 2; const a = Math.random() * 6.28; m.vx = Math.cos(a) * 18; m.vy = Math.sin(a) * 18; }
+        if (d < visaoMonstro && !naPraca) { m.vx = (p.x - m.x) / Math.max(1, d) * velPerseguir; m.vy = (p.y - m.y) / Math.max(1, d) * velPerseguir; }
+        else if (m.t <= 0) { m.t = 1 + Math.random() * 2; const a = Math.random() * 6.28; m.vx = Math.cos(a) * velPatrulha; m.vy = Math.sin(a) * velPatrulha; }
         const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt;
         const okV = (x: number, y: number) => { const tx = Math.floor(x / T), ty = Math.floor(y / T); return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && !vila.solido[ty * MW + tx]; };
         if (okV(nx, m.y)) m.x = nx; if (okV(m.x, ny)) m.y = ny;
-        if (d < 12 && p.inv <= 0) { p.hp -= 6 + Math.floor(est.nivel / 2); p.inv = .8; textos.push({ x: p.x, y: p.y - 30, txt: 'ai!', cor: '#ff6b6b', vida: .6 }); }
+        if (d < 12 && p.inv <= 0) { p.hp -= danoMonstro; p.inv = .8; textos.push({ x: p.x, y: p.y - 30, txt: 'ai!', cor: '#ff6b6b', vida: .6 }); }
       });
       if (p.hp <= 0) { irPara('vila'); p.hp = 100; p.x = PRACA.x; p.y = PRACA.y; textos.push({ x: p.x, y: p.y - 30, txt: 'De volta à praça', cor: '#fff', vida: 1.5 }); }
       p.hp = Math.min(100, p.hp + dt * 2);
@@ -234,8 +417,12 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida <= 0) parts.splice(i, 1);
       // porta / NPC por perto
       portaAtual = null; npcAtual = null;
-      if (naVila) PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
-      else SALAS[cena.id].npcs.forEach(n => { if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n; });
+      if (naVila) {
+        PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
+        if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
+      } else {
+        SALAS[cena.id].npcs.forEach(n => { if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n; });
+      }
 
       const mapaW = cena.w * T, mapaH = cena.h * T;
       const camX = mapaW <= VW ? (mapaW - VW) / 2 : Math.max(0, Math.min(mapaW - VW, p.x - VW / 2));
@@ -286,12 +473,39 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
           c.fillStyle = m.hit > 0 ? '#ffffff' : pal.cor; c.fillRect(X, Y + 1, mw, mh - 1); c.fillRect(X + 2, Y, mw - 4, 2);
           if (m.hit <= 0) { c.fillStyle = pal.escuro; c.fillRect(X, Y + mh - 3, mw, 2); c.fillStyle = pal.claro; c.fillRect(X + 2, Y + 2, 3, 2); }
           const oy = Y + Math.round(mh / 2) - 1;
-          c.fillStyle = '#fff'; c.fillRect(m.x - 5, oy, 4, 4); c.fillRect(m.x + 1, oy, 4, 4);
-          c.fillStyle = '#1d120d'; c.fillRect(m.x - 3, oy + 1, 2, 3); c.fillRect(m.x + 3, oy + 1, 2, 3);
-          c.fillRect(m.x + 3, Y - 7, 1, 6); c.fillRect(m.x + 1, Y - 3, 3, 2);
+          c.fillStyle = ciclo.ehNoite ? '#ffe082' : '#fff'; c.fillRect(m.x - 5, oy, 4, 4); c.fillRect(m.x + 1, oy, 4, 4);
+          c.fillStyle = ciclo.ehNoite ? '#d50000' : '#1d120d'; c.fillRect(m.x - 3, oy + 1, 2, 3); c.fillRect(m.x + 3, oy + 1, 2, 3);
+          c.fillStyle = '#1d120d'; c.fillRect(m.x + 3, Y - 7, 1, 6); c.fillRect(m.x + 1, Y - 3, 3, 2);
           if (m.hp < m.max) { c.fillRect(m.x - 8, Y - 10, 16, 3); c.fillStyle = '#ff5252'; c.fillRect(m.x - 7, Y - 9, 14 * Math.max(0, m.hp) / m.max, 1); }
         } });
       });
+      if (naVila) notas.forEach(nt => {
+        if (nt.respawn > 0 || nt.x < camX - 16 || nt.x > camX + VW + 16 || nt.y < camY - 16 || nt.y > camY + VH + 16) return;
+        ents.push({ y: nt.y, d: () => {
+          const fl = Math.sin(nt.fase) * 2;
+          const nx = Math.round(nt.x), ny = Math.round(nt.y - 6 + fl);
+          c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(nx - 4, nt.y - 1, 8, 2);
+          if (bonito) {
+            c.fillStyle = 'rgba(255,224,102,.28)';
+            c.beginPath(); c.arc(nx, ny - 2, 7 + Math.sin(nt.fase * 1.5), 0, 6.28); c.fill();
+          }
+          c.fillStyle = '#1d120d'; c.fillRect(nx - 5, ny - 2, 7, 6); c.fillRect(nx, ny - 11, 3, 11); c.fillRect(nx + 2, ny - 11, 4, 4);
+          c.fillStyle = '#ffcc22'; c.fillRect(nx - 4, ny - 1, 5, 4); c.fillRect(nx + 1, ny - 10, 1, 9); c.fillRect(nx + 2, ny - 10, 3, 2);
+          c.fillStyle = '#fff9c4'; c.fillRect(nx - 3, ny - 1, 2, 1);
+        } });
+      });
+      if (naVila && mqX >= camX - 24 && mqX <= camX + VW + 24 && mqY >= camY - 40 && mqY <= camY + VH + 24) {
+        ents.push({ y: mqY, d: () => {
+          desenharBoneco(c, MAESTRO_QUIZ.visual, mqX, mqY, 0, 0);
+          const pulo = Math.sin(agora / 250) * 1.5;
+          c.fillStyle = '#ffcc22'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
+          c.fillText(npcAtual === MAESTRO_QUIZ ? '💬' : '❓', mqX, mqY - 30 + pulo);
+          c.font = 'bold 6px sans-serif';
+          const tw = c.measureText(MAESTRO_QUIZ.nome).width + 6;
+          c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(mqX - tw / 2, mqY + 2, tw, 8);
+          c.fillStyle = '#ffe066'; c.fillText(MAESTRO_QUIZ.nome, mqX, mqY + 8);
+        } });
+      }
       if (!naVila) SALAS[cena.id].npcs.forEach(n => {
         const nx = n.x * T + 8, ny = n.y * T + 14;
         ents.push({ y: ny, d: () => {
@@ -345,6 +559,78 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
           c.beginPath(); c.ellipse(n.x, n.y, n.r, n.r * .55, 0, 0, 6.28); c.ellipse(n.x + n.r * .6, n.y + 6, n.r * .7, n.r * .4, 0, 0, 6.28); c.fill();
         });
       }
+      // Ciclo de dia e noite + luzes à noite (somente na vila; dentro das salas não escurece)
+      if (naVila && ciclo.alphaOverlay > 0.005) {
+        c.fillStyle = ciclo.corOverlay;
+        c.fillRect(Math.round(camX) - 2, Math.round(camY) - 2, VW + 4, VH + 4);
+      }
+      if (naVila && ciclo.forcaLuz > 0.05) {
+        const fl = ciclo.forcaLuz;
+        if (bonito) {
+          c.save();
+          c.globalCompositeOperation = 'lighter';
+          POSTES.forEach(([px, py]) => {
+            const lx = px * T + 8, ly = py * T - 8;
+            if (lx < camX - 32 || lx > camX + VW + 32 || ly < camY - 32 || ly > camY + VH + 32) return;
+            c.fillStyle = `rgba(255,205,100,${(0.14 * fl).toFixed(3)})`;
+            c.beginPath(); c.arc(lx, ly, 28, 0, 6.28); c.fill();
+            c.fillStyle = `rgba(255,228,145,${(0.24 * fl).toFixed(3)})`;
+            c.beginPath(); c.arc(lx, ly, 14, 0, 6.28); c.fill();
+            c.fillStyle = `rgba(255,248,200,${(0.45 * fl).toFixed(3)})`;
+            c.beginPath(); c.arc(lx, ly, 5, 0, 6.28); c.fill();
+          });
+          JANELAS_VILA.forEach(j => {
+            if (j.x < camX - 24 || j.x > camX + VW + 24 || j.y < camY - 24 || j.y > camY + VH + 24) return;
+            c.fillStyle = `rgba(255,200,90,${(0.15 * fl).toFixed(3)})`;
+            c.beginPath(); c.arc(j.x + 6, j.y + 5, 16, 0, 6.28); c.fill();
+            c.fillStyle = `rgba(255,235,140,${(0.42 * fl).toFixed(3)})`;
+            c.fillRect(j.x, j.y, 12, 10);
+          });
+          c.restore();
+        } else {
+          POSTES.forEach(([px, py]) => {
+            const lx = px * T + 8, ly = py * T - 8;
+            if (lx < camX - 20 || lx > camX + VW + 20 || ly < camY - 20 || ly > camY + VH + 20) return;
+            c.fillStyle = `rgba(255,224,130,${(0.20 * fl).toFixed(3)})`;
+            c.fillRect(lx - 13, ly - 10, 26, 24);
+            c.fillStyle = `rgba(255,245,190,${(0.42 * fl).toFixed(3)})`;
+            c.fillRect(lx - 4, ly - 3, 8, 7);
+          });
+          c.fillStyle = `rgba(255,230,130,${(0.42 * fl).toFixed(3)})`;
+          JANELAS_VILA.forEach(j => {
+            if (j.x < camX - 16 || j.x > camX + VW + 16 || j.y < camY - 16 || j.y > camY + VH + 16) return;
+            c.fillRect(j.x, j.y, 12, 10);
+          });
+        }
+      }
+      // Seta/indicador do tutorial apontando o destino
+      const alvo = alvoTutorial();
+      if (alvo) {
+        const dx = alvo.x - p.x, dy = alvo.y - p.y;
+        const dist = Math.hypot(dx, dy);
+        const pulo = Math.sin(agora / 180) * 2.5;
+        if (alvo.x >= camX - 10 && alvo.x <= camX + VW + 10 && alvo.y >= camY - 10 && alvo.y <= camY + VH + 10) {
+          const ay = alvo.y - 26 + pulo;
+          c.fillStyle = '#1d120d';
+          c.beginPath(); c.moveTo(alvo.x, ay + 8); c.lineTo(alvo.x - 6, ay - 1); c.lineTo(alvo.x + 6, ay - 1); c.closePath(); c.fill();
+          c.fillStyle = '#ffcc22';
+          c.beginPath(); c.moveTo(alvo.x, ay + 6); c.lineTo(alvo.x - 4.5, ay); c.lineTo(alvo.x + 4.5, ay); c.closePath(); c.fill();
+        }
+        if (dist > 30) {
+          const ang = Math.atan2(dy, dx);
+          const raio = 22 + Math.sin(agora / 220) * 2;
+          const sxA = p.x + Math.cos(ang) * raio;
+          const syA = p.y - 10 + Math.sin(ang) * raio;
+          c.save();
+          c.translate(sxA, syA);
+          c.rotate(ang);
+          c.fillStyle = '#1d120d';
+          c.beginPath(); c.moveTo(7, 0); c.lineTo(-4, -5); c.lineTo(-2, 0); c.lineTo(-4, 5); c.closePath(); c.fill();
+          c.fillStyle = '#ffcc22';
+          c.beginPath(); c.moveTo(5.5, 0); c.lineTo(-3, -3.5); c.lineTo(-1.5, 0); c.lineTo(-3, 3.5); c.closePath(); c.fill();
+          c.restore();
+        }
+      }
       c.font = 'bold 8px sans-serif'; c.textAlign = 'center';
       textos.forEach(t => { c.globalAlpha = Math.min(1, t.vida * 2); c.fillStyle = '#1d120d'; c.fillText(t.txt, t.x + 1, t.y + 1); c.fillStyle = t.cor; c.fillText(t.txt, t.x, t.y); });
       c.globalAlpha = 1;
@@ -354,7 +640,7 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       acHud += dt;
       if (acHud > .2) {
         acHud = 0;
-        setHud({ nivel: est.nivel, xp: est.xp, coins: est.coins, hp: Math.round(p.hp), cd1: p.cd1, cd2: p.cd2, cena: cena.id });
+        setHud({ nivel: est.nivel, xp: est.xp, coins: est.coins, hp: Math.round(p.hp), cd1: p.cd1, cd2: p.cd2, cena: cena.id, horaTxt: ciclo.horaTxt, ehNoite: ciclo.ehNoite });
         setPorta(portaAtual); setNpc(npcAtual);
       }
       raf = requestAnimationFrame(loop);
@@ -367,7 +653,7 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
   }, [criando, salvo, retrato, qualidade]);
 
   const joyDown = (e: React.PointerEvent) => {
-    if (joy.current.id !== -1) return;
+    if (joy.current.id !== -1 || modalAbertoRef.current) return;
     joy.current = { id: e.pointerId, ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 };
     setJoyVis({ ox: e.clientX, oy: e.clientY, dx: 0, dy: 0 });
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
@@ -389,7 +675,32 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
     onPointerLeave: () => { botoes.current[k] = false; },
     onPointerCancel: () => { botoes.current[k] = false; },
   });
+  const abrirQuiz = () => {
+    const q = sortearPergunta(quizRecentes.current);
+    quizRecentes.current = [...quizRecentes.current.slice(-14), q.id];
+    setPerguntaQuiz(q);
+    aplicarEventoMissao({ tipo: 'falou_npc', nome: MAESTRO_QUIZ.nome, salaId: 'vila' });
+  };
+  const responderQuiz = (acertou: boolean) => {
+    if (acertou) comandos.current?.ganhar(15, 10);
+    aplicarEventoMissao({ tipo: 'respondeu_quiz' });
+  };
+  const proximaPergunta = () => {
+    const q = sortearPergunta(quizRecentes.current);
+    quizRecentes.current = [...quizRecentes.current.slice(-14), q.id];
+    setPerguntaQuiz(q);
+  };
+  const handleResgatar = (tipo: 'tutorial' | 'diaria' | 'bonus', id?: string) => {
+    const res = resgatarRecompensa(missoesRef.current, tipo, id);
+    if (!res) return;
+    missoesRef.current = res.estado;
+    setMissoes(res.estado);
+    comandos.current?.ganhar(res.xp, res.coins);
+    mostrarAviso(`🎁 Resgatado! +${res.xp} XP · +${res.coins} moedas`);
+  };
   const falarCom = (n: Npc) => {
+    if (n.acao === 'quiz') { abrirQuiz(); return; }
+    aplicarEventoMissao({ tipo: 'falou_npc', nome: n.nome, salaId: hud.cena });
     if (n.acao === 'embreve' || !onAbrir) { mostrarAviso(n.fala); return; }
     comandos.current?.salvarPos();
     onAbrir(n.acao);
@@ -429,7 +740,8 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
               <BonecoPreview visual={visual} />
             </div>
             <button type="button" onClick={() => {
-              const novo: Salvo = { nome: nomeJogador || salvo?.nome || 'Músico', visual, nivel: salvo?.nivel || 1, xp: salvo?.xp || 0, coins: salvo?.coins || 0 };
+              const atual = lerJSON<Salvo>(CHAVE) || salvo;
+              const novo: Salvo = { nome: nomeJogador || atual?.nome || 'Músico', visual, nivel: atual?.nivel || 1, xp: atual?.xp || 0, coins: atual?.coins || 0 };
               localStorage.setItem(CHAVE, JSON.stringify(novo)); setSalvo(novo); setCriando(false);
             }} className="h-12 rounded-2xl bg-[#ff6b00] text-base font-black shadow-lg shrink-0">{salvo ? 'Salvar e voltar ▶' : 'Entrar na Accord Land ▶'}</button>
           </div>
@@ -458,6 +770,8 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
 
   const xpMax = xpParaNivel(hud.nivel);
   const naVila = hud.cena === 'vila';
+  const pendentesMissoes = contarResgatesPendentes(missoes);
+  const passoAtivo = passoTutorialAtual(missoes);
   return (
     <div className={raiz} style={estiloRaiz}>
       <canvas ref={canvasRef} className="absolute inset-0 w-full h-full" style={{ imageRendering: 'pixelated' }} />
@@ -473,34 +787,75 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
         </div>
       )}
       <div className="absolute left-0 right-0 top-0 flex items-start justify-between gap-2 pt-3 pointer-events-none" style={seguro}>
-        <div className="flex items-center gap-2 bg-[#1d120d]/80 rounded-2xl p-1.5 pr-3 border border-white/10">
-          <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#ffe066] to-[#ffb300] text-[#3b2400] font-black flex flex-col items-center justify-center leading-none shadow-inner"><span className="text-[8px]">NÍVEL</span><span className="text-base">{hud.nivel}</span></div>
-          <div className="w-32 space-y-1">
-            <div className="flex items-center gap-1"><span className="text-[9px] w-4">❤️</span><div className="flex-1 h-2.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-[#ff5252] to-[#ff8a80]" style={{ width: `${hud.hp}%` }} /></div></div>
-            <div className="flex items-center gap-1"><span className="text-[9px] w-4">⭐</span><div className="flex-1 h-2.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-[#42a5f5] to-[#80d8ff]" style={{ width: `${hud.xp / xpMax * 100}%` }} /></div></div>
+        <div className="flex flex-col items-start gap-1.5">
+          <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2 bg-[#1d120d]/80 rounded-2xl p-1.5 pr-3 border border-white/10">
+              <div className="w-10 h-10 rounded-xl bg-gradient-to-b from-[#ffe066] to-[#ffb300] text-[#3b2400] font-black flex flex-col items-center justify-center leading-none shadow-inner"><span className="text-[8px]">NÍVEL</span><span className="text-base">{hud.nivel}</span></div>
+              <div className="w-28 sm:w-32 space-y-1">
+                <div className="flex items-center gap-1"><span className="text-[9px] w-4">❤️</span><div className="flex-1 h-2.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-[#ff5252] to-[#ff8a80]" style={{ width: `${hud.hp}%` }} /></div></div>
+                <div className="flex items-center gap-1"><span className="text-[9px] w-4">⭐</span><div className="flex-1 h-2.5 rounded-full bg-black/40 overflow-hidden"><div className="h-full bg-gradient-to-r from-[#42a5f5] to-[#80d8ff]" style={{ width: `${Math.min(100, (hud.xp / xpMax) * 100)}%` }} /></div></div>
+              </div>
+            </div>
+            <div className="bg-[#1d120d]/80 border border-white/10 rounded-2xl px-2.5 h-10 flex items-center gap-1 text-xs font-black">
+              <span>{hud.ehNoite ? '🌙' : '☀️'}</span>
+              <span className="tabular-nums">{hud.horaTxt}</span>
+            </div>
           </div>
+          {passoAtivo && (
+            <button
+              type="button"
+              onClick={() => setAbrirMissoes(true)}
+              className="pointer-events-auto flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-[#1d120d]/85 border border-[#ffcc22]/60 text-[11px] font-bold text-[#ffe066] shadow"
+            >
+              <span>🎯</span>
+              <span>{passoAtivo.curto}</span>
+              {passoAtivo.meta > 1 && <span className="text-white/80">({missoes.tutorial[passoAtivo.id].prog}/{passoAtivo.meta})</span>}
+            </button>
+          )}
         </div>
         {!naVila && <div className="bg-[#1d120d]/80 border border-white/10 rounded-2xl px-3 h-10 flex items-center font-black text-sm">{SALAS[hud.cena]?.nome}</div>}
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => { const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve'; localStorage.setItem(CHAVE_QUAL, q); setQualidade(q); mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito ✨' : 'Gráficos: Leve ⚡'); }} className="pointer-events-auto h-10 px-3 rounded-2xl bg-[#1d120d]/80 border border-white/10 text-xs font-bold">{qualidade === 'bonito' ? '✨ Bonito' : '⚡ Leve'}</button>
-          <button type="button" onClick={() => setCriando(true)} className="pointer-events-auto h-10 px-3 rounded-2xl bg-[#1d120d]/80 border border-white/10 text-xs font-bold">👕</button>
-          <div className="bg-[#1d120d]/80 border border-white/10 rounded-2xl px-3 h-10 flex items-center gap-1.5 font-black"><span className="w-4 h-4 rounded-full bg-gradient-to-b from-[#ffe066] to-[#ffa000] border border-[#7a5200]" />{hud.coins}</div>
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => setAbrirMissoes(true)}
+            className="pointer-events-auto relative h-10 px-2.5 sm:px-3 rounded-2xl bg-[#1d120d]/85 border border-[#ffcc22]/50 text-xs font-black flex items-center gap-1"
+          >
+            <span>📜</span>
+            <span className="hidden sm:inline">Missões</span>
+            {pendentesMissoes > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff6b00] border border-[#ffcc22] text-[10px] font-black flex items-center justify-center">
+                {pendentesMissoes}
+              </span>
+            )}
+          </button>
+          <button type="button" onClick={() => { const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve'; localStorage.setItem(CHAVE_QUAL, q); setQualidade(q); mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito ✨' : 'Gráficos: Leve ⚡'); }} className="pointer-events-auto h-10 px-2.5 sm:px-3 rounded-2xl bg-[#1d120d]/80 border border-white/10 text-xs font-bold">{qualidade === 'bonito' ? '✨ Bonito' : '⚡ Leve'}</button>
+          <button type="button" onClick={() => setCriando(true)} className="pointer-events-auto h-10 px-2.5 sm:px-3 rounded-2xl bg-[#1d120d]/80 border border-white/10 text-xs font-bold">👕</button>
+          <div className="bg-[#1d120d]/80 border border-white/10 rounded-2xl px-2.5 sm:px-3 h-10 flex items-center gap-1.5 font-black text-sm"><span className="w-4 h-4 rounded-full bg-gradient-to-b from-[#ffe066] to-[#ffa000] border border-[#7a5200]" />{hud.coins}</div>
           <button type="button" onClick={onSair} className="pointer-events-auto w-10 h-10 rounded-2xl bg-[#1d120d]/80 border border-white/10 text-lg" aria-label="Sair">✕</button>
         </div>
       </div>
-      {porta && naVila && (
+      {porta && naVila && !abrirMissoes && !perguntaQuiz && (
         <button type="button" onClick={() => comandos.current?.entrar(porta)} className="absolute left-1/2 -translate-x-1/2 top-16 px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg flex items-center gap-2">
           <span>{porta.icone}</span> Entrar: {porta.nome}
         </button>
       )}
-      {npc && !naVila && (
+      {npc && !abrirMissoes && !perguntaQuiz && (
         <div className="absolute left-1/2 -translate-x-1/2 top-16 flex flex-col items-center gap-2 max-w-[70%]">
           <div className="px-4 py-2 rounded-2xl bg-white text-[#1d120d] font-bold text-sm shadow-lg text-center"><b>{npc.nome}:</b> {npc.fala}</div>
-          <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">🎮 {npc.rotulo}</button>
+          <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">{npc.acao === 'quiz' ? '🎼' : '🎮'} {npc.rotulo}</button>
         </div>
       )}
       {!naVila && !npc && <div className="absolute left-1/2 -translate-x-1/2 bottom-4 px-3 py-1.5 rounded-xl bg-black/50 text-xs font-bold pointer-events-none">Fale com os personagens · saia pela porta de baixo</div>}
-      {aviso && <div className="absolute left-1/2 -translate-x-1/2 top-36 px-4 py-3 rounded-2xl bg-black/80 font-bold text-center max-w-[70%]">{aviso}</div>}
+      {toastMissao && (
+        <button
+          type="button"
+          onClick={() => setAbrirMissoes(true)}
+          className="absolute left-1/2 -translate-x-1/2 top-14 z-30 px-4 py-2 rounded-2xl bg-[#2a1b12]/95 border-2 border-[#ffcc22] text-[#ffe066] font-black text-xs sm:text-sm shadow-xl text-center max-w-[80%]"
+        >
+          {toastMissao} <span className="text-white/80 font-bold ml-1">(toque para resgatar)</span>
+        </button>
+      )}
+      {aviso && <div className="absolute left-1/2 -translate-x-1/2 top-36 z-30 px-4 py-3 rounded-2xl bg-black/80 font-bold text-center max-w-[70%] pointer-events-none">{aviso}</div>}
       {naVila && (
         <div className="absolute bottom-4" style={{ right: 'max(16px, env(safe-area-inset-right))' }}>
           <div className="relative w-[180px] h-[150px]">
@@ -513,6 +868,22 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
             </button>
           </div>
         </div>
+      )}
+      {abrirMissoes && (
+        <PainelMissoes
+          missoes={missoes}
+          onResgatar={handleResgatar}
+          onFechar={() => setAbrirMissoes(false)}
+        />
+      )}
+      {perguntaQuiz && (
+        <ModalQuiz
+          key={perguntaQuiz.id}
+          pergunta={perguntaQuiz}
+          onResponder={responderQuiz}
+          onProxima={proximaPergunta}
+          onFechar={() => setPerguntaQuiz(null)}
+        />
       )}
     </div>
   );

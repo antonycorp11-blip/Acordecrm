@@ -298,6 +298,8 @@ import { getStoredCache, setStoredCache, APP_RESUMED_EVENT, apiFetch } from '../
 import { useAppTheme } from '../utils/useAppTheme';
 import '../styles/area-app.css';
 import AccordLand from '../components/acordeland/AccordLand';
+import JogoDaVila, { type RecompensaVila } from '../components/jogos/JogoDaVila';
+import { registrarJogo } from '../lib/accordRecompensa';
 
 export default function AreaProfessor() {
   const { user, logout } = useAuth();
@@ -361,13 +363,26 @@ export default function AreaProfessor() {
 
   // Accord Land: os personagens abrem cada jogo direto; ao sair do jogo, volta para a vila
   const [voltarVila, setVoltarVila] = useState(false);
+  const [jogoDaVila, setJogoDaVila] = useState<string | null>(null);
+  const [recompensaVila, setRecompensaVila] = useState<RecompensaVila | null>(null);
+  const recompensaRegistrada = useRef(false);
+  const registrarSeVila = (jogo: string, pontos: number) => {
+    if (jogoDaVila !== jogo || recompensaRegistrada.current) return;
+    recompensaRegistrada.current = true;
+    setRecompensaVila(registrarJogo(jogo, pontos));
+  };
+  const fecharJogoDaVila = (fechar: (aberto: boolean) => void) => {
+    fechar(false);
+    setJogoDaVila(null);
+    setRecompensaVila(null);
+  };
   const abrirDaVila = (acao: string) => {
     setShowAccordLand(false);
     const jogos: Record<string, (v: boolean) => void> = {
       metrobird: setIsPlayingMetronomeBird, ritmopro: setIsPlayingRitmoPro, chordrush: setIsPlayingChordRush,
       triadeninja: setIsPlayingTriadeNinja, acordegenius: setIsPlayingAcordeGenius, cifras: setIsPlayingCifrasMusicais, voicerush: setIsPlayingVoiceRush,
     };
-    if (jogos[acao]) { setActiveProfessorTab('jogos'); jogos[acao](true); setVoltarVila(true); }
+    if (jogos[acao]) { setJogoDaVila(acao); setRecompensaVila(null); recompensaRegistrada.current = false; if (acao === 'acordegenius') startGeniusGame(); setActiveProfessorTab('jogos'); jogos[acao](true); setVoltarVila(true); }
     else { setActiveProfessorTab('jogos'); }
   };
   const algumJogoAberto = isPlayingAcordeGenius || isPlayingChordRush || isPlayingTriadeNinja || isPlayingRitmoPro || isPlayingVoiceRush || isPlayingMetronomeBird || isPlayingCifrasMusicais;
@@ -894,6 +909,8 @@ export default function AreaProfessor() {
     // Check if wrong
     if (newUserSeq[newUserSeq.length - 1] !== geniusSequence[newUserSeq.length - 1]) {
       setGeniusState('gameover');
+      registrarSeVila('acordegenius', geniusScore * 20);
+      if (jogoDaVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
       playRetroSound(100, 'sawtooth', 0.5); // erro
       return;
     }
@@ -901,6 +918,7 @@ export default function AreaProfessor() {
     // Check if sequence completed
     if (newUserSeq.length === geniusSequence.length) {
       setGeniusScore(s => s + 1);
+      if (jogoDaVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'acerto' }));
       setGeniusState('playback');
       setTimeout(() => {
         const nextSeq = [...geniusSequence, Math.floor(Math.random() * 4)];
@@ -4620,67 +4638,85 @@ export default function AreaProfessor() {
                     </div>
                   </>
                 ) : isPlayingChordRush ? (
-                  <ChordRush 
-                    onClose={() => setIsPlayingChordRush(false)}
+                <JogoDaVila ativo={jogoDaVila === 'chordrush'} jogo="chordrush" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingChordRush)}>
+                  <ChordRush daVila={jogoDaVila === 'chordrush'} 
+                    onClose={() => fecharJogoDaVila(setIsPlayingChordRush)}
                     onGameOver={(score) => {
+                      registrarSeVila('chordrush', score);
                       if (score > 0) handleAddXp(score, 'Chord Rush');
                     }}
                     playRetroSound={playRetroSound}
                   />
-                ) : isPlayingTriadeNinja ? (
-                  <TriadeNinja
-                    onClose={() => setIsPlayingTriadeNinja(false)}
+                </JogoDaVila>
+              ) : isPlayingTriadeNinja ? (
+                <JogoDaVila ativo={jogoDaVila === 'triadeninja'} jogo="triadeninja" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingTriadeNinja)}>
+                  <TriadeNinja daVila={jogoDaVila === 'triadeninja'}
+                    onClose={() => fecharJogoDaVila(setIsPlayingTriadeNinja)}
                     onGameOver={(score) => {
+                      registrarSeVila('triadeninja', score);
                       if (score > 0) handleAddXp(score, 'Tríade Ninja');
                     }}
                     playRetroSound={playRetroSound}
                   />
-                ) : isPlayingRitmoPro ? (
+                </JogoDaVila>
+              ) : isPlayingRitmoPro ? (
+                <JogoDaVila ativo={jogoDaVila === 'ritmopro'} jogo="ritmopro" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingRitmoPro)}>
                   <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                    <RitmoPro 
-                      onClose={() => setIsPlayingRitmoPro(false)} 
+                    <RitmoPro daVila={jogoDaVila === 'ritmopro'} 
+                      onClose={() => fecharJogoDaVila(setIsPlayingRitmoPro)} 
                       onGameOver={(score) => {
+                      registrarSeVila('ritmopro', score);
                         if (score > 0) handleAddXp(score, 'Ritmo Pro');
                       }} 
                     />
                   </div>
-                ) : isPlayingVoiceRush ? (
+                </JogoDaVila>
+              ) : isPlayingVoiceRush ? (
+                <JogoDaVila ativo={jogoDaVila === 'voicerush'} jogo="voicerush" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingVoiceRush)}>
                   <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                    <VoiceRush 
-                      onClose={() => setIsPlayingVoiceRush(false)} 
+                    <VoiceRush daVila={jogoDaVila === 'voicerush'} 
+                      onClose={() => fecharJogoDaVila(setIsPlayingVoiceRush)} 
                       onGameOver={(score) => {
+                      registrarSeVila('voicerush', score);
                         if (score > 0) handleAddXp(score, 'Voice Rush');
                       }} 
                     />
                   </div>
-                ) : isPlayingMetronomeBird ? (
+                </JogoDaVila>
+              ) : isPlayingMetronomeBird ? (
+                <JogoDaVila ativo={jogoDaVila === 'metrobird'} jogo="metrobird" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingMetronomeBird)}>
                   <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                    <MetronomeBird 
-                      onClose={() => setIsPlayingMetronomeBird(false)} 
+                    <MetronomeBird daVila={jogoDaVila === 'metrobird'} 
+                      onClose={() => fecharJogoDaVila(setIsPlayingMetronomeBird)} 
                       onGameOver={(score) => {
+                      registrarSeVila('metrobird', score);
                         const safeScore = Math.max(Number(score) || 0, 0);
                         const pontosGanhos = (safeScore * 50) + 100;
                         handleAddXp(pontosGanhos, 'Metrônomo Bird');
                       }} 
                     />
                   </div>
-                ) : isPlayingCifrasMusicais ? (
+                </JogoDaVila>
+              ) : isPlayingCifrasMusicais ? (
+                <JogoDaVila ativo={jogoDaVila === 'cifras'} jogo="cifras" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingCifrasMusicais)}>
                   <div className="bg-[#020208] border-4 sm:border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full max-w-[500px] mx-auto overflow-hidden">
-                    <CifrasMusicais 
-                      onClose={() => setIsPlayingCifrasMusicais(false)} 
+                    <CifrasMusicais daVila={jogoDaVila === 'cifras'} 
+                      onClose={() => fecharJogoDaVila(setIsPlayingCifrasMusicais)} 
                       onGameOverProp={(score) => {
+                      registrarSeVila('cifras', score);
                         const safeScore = Math.max(Number(score) || 0, 0);
                         const pontosGanhos = Math.max(safeScore, 100);
                         handleAddXp(pontosGanhos, 'Cifras Musicais');
                       }} 
                     />
                   </div>
-                ) : (
-                  <div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
+                </JogoDaVila>
+              ) : (
+                  <JogoDaVila ativo={jogoDaVila === 'acordegenius'} jogo="acordegenius" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingAcordeGenius)}><div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
                     <div className="flex justify-between items-center">
                       <button type="button"
                         onClick={() => {
-                          setIsPlayingAcordeGenius(false);
+                          fecharJogoDaVila(setIsPlayingAcordeGenius);
                           setGeniusState('idle');
                           setGeniusSequence([]);
                           setGeniusUserSequence([]);
@@ -4719,7 +4755,7 @@ export default function AreaProfessor() {
                     <div className="mt-4 flex justify-center gap-4">
                       <button type="button" onClick={startGeniusGame} disabled={geniusState === 'playback' || geniusState === 'playing'} className="bg-[#ff6b00] text-black border-4 border-black px-6 py-3 font-black text-[10px] uppercase shadow-[4px_4px_0_#000] active:translate-y-1 hover:bg-white transition-all disabled:opacity-50">🕹️ INICIAR</button>
                     </div>
-                  </div>
+                  </div></JogoDaVila>
                 )}
               </div>
             )}

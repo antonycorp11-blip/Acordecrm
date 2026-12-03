@@ -11,16 +11,16 @@ import { supabaseService } from './services/supabase';
 // Logo
 import logoImg from './Logo Laranja.png';
 
-export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: number) => void }> = ({ onClose, onGameOver }) => {
+export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: number) => void, daVila?: boolean }> = ({ onClose, onGameOver, daVila = false }) => {
   // --- STATES ---
-  const [gameState, setGameState] = useState<GameState>('START');
+  const [gameState, setGameState] = useState<GameState>(daVila ? 'VOICE_SELECTION' : 'START');
   const [voiceType, setVoiceType] = useState<VoiceType | null>(null);
   const [targetNote, setTargetNote] = useState<NoteInfo | null>(null);
   const [userPitch, setUserPitch] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<FeedbackData | null>(null);
   const [sessionScore, setSessionScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(5000);
-  const [playerName, setPlayerName] = useState<string | null>(localStorage.getItem('repita_playerName'));
+  const [playerName, setPlayerName] = useState<string | null>(localStorage.getItem('repita_playerName') || (daVila ? 'Jogador' : null));
   const [playerPin, setPlayerPin] = useState<string | null>(localStorage.getItem('repita_playerPin'));
   const [isPlayingPhase, setIsPlayingPhase] = useState(false);
   const [showRanking, setShowRanking] = useState(false);
@@ -43,6 +43,7 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   const voiceTypeRef = useRef<VoiceType | null>(null);
   const gameStateRef = useRef<GameState>('START');
   const targetNoteRef = useRef<NoteInfo | null>(null);
+  useEffect(() => () => { audioEngine.stopMic(); if (timerRef.current) clearInterval(timerRef.current); if (playTimerRef.current) clearTimeout(playTimerRef.current); }, []);
 
   // Sync refs
   useEffect(() => { voiceTypeRef.current = voiceType; }, [voiceType]);
@@ -89,12 +90,13 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
         setIsCheckingAuth(false);
       }
     };
-    checkAuth();
-  }, []);
+    if (daVila) { setIsLocked(false); setIsCheckingAuth(false); }
+    else checkAuth();
+  }, [daVila]);
 
   // Sync PIN & authoritative score
   useEffect(() => {
-    if (playerName) {
+    if (playerName && (!daVila || (playerPin && localStorage.getItem('repita_playerName')))) {
       supabaseService.getUser(playerName).then(user => {
         if (user) {
           if (user.pin && user.pin !== playerPin) {
@@ -325,10 +327,11 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
         setUserPitch(medianPitch);
         setFeedback(result);
         setSessionScore(prev => prev + roundXP);
+        if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: roundXP > 0 ? 'acerto' : 'erro' }));
         setScorePop(true);
         setTimeout(() => setScorePop(false), 600);
 
-        if (playerName && roundXP > 0) {
+        if (playerName && roundXP > 0 && (!daVila || (playerPin && localStorage.getItem('repita_playerName')))) {
           supabaseService.updateScore(playerName, roundXP, playerPin || undefined).then(newTotal => {
             if (newTotal !== null) {
               const raw = localStorage.getItem('repita_local_scores') || '{}';
@@ -358,6 +361,7 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   };
 
   const endSession = async () => {
+    if (daVila) onGameOver(sessionScore);
     if (playTimerRef.current) clearTimeout(playTimerRef.current);
     if (timerRef.current) clearInterval(timerRef.current);
     setGameState('RANKING');
@@ -488,6 +492,10 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
     );
   }
 
+  if (gameState === 'VOICE_SELECTION' && daVila) {
+    return <div className="h-full flex items-center justify-center bg-[#050505]"><button onPointerDown={async () => { try { await audioEngine.init(); const liberado = await audioEngine.startMic(); if (!liberado) { alert('Permita o uso do microfone para jogar.'); return; } audioEngine.stopMic(); selectVoice('MALE'); } catch { alert('Permita o uso do microfone para jogar.'); } }} className="bg-[#ff6b00] text-black font-black px-8 py-4 rounded-xl min-h-14">Toque para começar</button></div>;
+  }
+
   if (gameState === 'VOICE_SELECTION') {
     return (
       <div className="h-full bg-[#050505] flex flex-col items-center justify-center p-8 text-center" style={{ height: 'var(--app-height)' }}>
@@ -514,7 +522,7 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   }
 
   return (
-    <div className="h-full bg-[#050505] flex flex-col items-center overflow-hidden p-6 relative select-none" style={{ height: 'var(--app-height)' }}>
+    <div className={`h-full bg-[#050505] flex flex-col items-center overflow-hidden p-6 relative select-none ${daVila ? 'vila-voice' : ''}`} style={{ height: 'var(--app-height)' }}>
       {/* HUD */}
       <div className="w-full max-w-sm flex justify-between items-center mb-6 z-20">
         <div className="flex flex-col">
@@ -535,7 +543,7 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
         </div>
         <button 
           onPointerDown={() => {
-            if (sessionScore > 0) onGameOver(sessionScore);
+            if (!daVila && sessionScore > 0) onGameOver(sessionScore);
             endSession();
           }} 
           className="bg-[#121212]/50 border border-zinc-900 px-4 py-2 rounded-xl text-zinc-500 font-black text-[9px] uppercase tracking-widest"

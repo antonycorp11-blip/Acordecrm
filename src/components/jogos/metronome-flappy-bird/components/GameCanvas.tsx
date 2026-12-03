@@ -4,12 +4,15 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { desenharBoneco } from '../../../acordeland/desenho';
+import { visualDaVila } from '../../../../lib/accordRecompensa';
 import { Volume2, RefreshCw, Play, Home, Award, Music, BookOpen } from 'lucide-react';
 import { soundEngine } from '../soundEngine';
 import { Bird, Obstacle, FloatingText, Particle, AccuracyType, Lesson, UserStats } from '../types';
 
 interface GameCanvasProps {
   mode: 'ENDLESS' | 'LESSON';
+  daVila?: boolean;
   selectedLesson?: Lesson;
   onGameOver: (score: number, stats: { perfects: number; goods: number; misses: number; combo: number }) => void;
   onLessonComplete: (lessonId: number, score: number) => void;
@@ -19,6 +22,7 @@ interface GameCanvasProps {
 
 export const GameCanvas: React.FC<GameCanvasProps> = ({
   mode,
+  daVila = false,
   selectedLesson,
   onGameOver,
   onLessonComplete,
@@ -26,6 +30,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   userStats,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const visualVila = useRef(visualDaVila());
   const containerRef = useRef<HTMLDivElement | null>(null);
 
   // Dynamic Character Color styling
@@ -1287,7 +1292,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     // Drawing a custom chunky 8-bit character based on selectedCharacterId with outlines
     // Using outer scope charId
 
-    if (charId === 'eighth_note') {
+    if (daVila) {
+      desenharBoneco(ctx, visualVila.current, 0, 12, 0, b.flapTime > 0 ? 1.5 : 0, 1.35);
+    } else if (charId === 'eighth_note') {
       // EIGHTH_NOTE character wearing headphones!
       // Outline/Border
       ctx.fillStyle = '#000000';
@@ -1566,7 +1573,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         {/* Start Game overlay */}
         {!hasStarted && (
           <div className="absolute inset-0 bg-black/85 flex flex-col items-center justify-center p-6 text-center z-40">
-            {mode === 'LESSON' && selectedLesson ? (
+            {daVila ? <h3 className="text-[#ff6b00] text-xl font-black mb-4">Toque para começar</h3> : mode === 'LESSON' && selectedLesson ? (
               <div className="bg-[#FFFDF9] border-4 border-black p-4 rounded-xl shadow-[4px_4px_0px_#000] max-w-[280px] mb-5 text-black">
                 <span className="font-mono text-[9px] font-black bg-[#FF5F00] text-white px-2 py-0.5 rounded uppercase">
                   AULA {selectedLesson.id}
@@ -1597,7 +1604,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
               className="h-12 bg-[#FF5F00] hover:bg-[#ff7722] text-white border-4 border-black rounded-xl px-8 font-mono text-xs font-black uppercase shadow-[4px_4px_0px_#000] active:translate-y-1 active:shadow-none transition-all cursor-pointer"
               id="start-session-btn"
             >
-              COMEÇAR LIÇÃO
+              {daVila ? 'TOQUE PARA COMEÇAR' : 'COMEÇAR LIÇÃO'}
             </button>
 
             <button

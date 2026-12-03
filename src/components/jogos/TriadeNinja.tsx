@@ -4,6 +4,7 @@ interface TriadeNinjaProps {
   onClose: () => void;
   onGameOver: (score: number) => void;
   playRetroSound: (frequency: number, type: OscillatorType, duration: number) => void;
+  daVila?: boolean;
 }
 
 // Tríades Básicas para o jogo
@@ -27,8 +28,8 @@ const TRIADES = [
   { notes: 'C - E - G#', answer: 'Dó Aumentada', type: 'aumentada' },
 ];
 
-export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, playRetroSound }) => {
-  const [gameState, setGameState] = useState<'start' | 'playing' | 'gameover'>('start');
+export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, playRetroSound, daVila = false }) => {
+  const [gameState, setGameState] = useState<'start' | 'playing' | 'gameover'>(daVila ? 'playing' : 'start');
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(3);
   const [currentTriad, setCurrentTriad] = useState(TRIADES[0]);
@@ -47,6 +48,8 @@ export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, p
     setOptions(roundOptions);
     setFeedbackState('idle');
   }, []);
+
+  useEffect(() => { if (daVila) generateRound(); }, [daVila, generateRound]);
 
   const startGame = () => {
     setGameState('playing');
@@ -72,6 +75,7 @@ export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, p
 
     if (guess === currentTriad.answer) {
       setFeedbackState('correct');
+      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'acerto' }));
       const newCombo = combo + 1;
       setCombo(newCombo);
       const points = 10 + (Math.min(newCombo, 5) * 2); // Combo multiplier matches Chord Rush
@@ -85,6 +89,7 @@ export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, p
       }, 500);
     } else {
       setFeedbackState('wrong');
+      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
       setCombo(0);
       const newLives = lives - 1;
       setLives(newLives);
@@ -148,7 +153,7 @@ export const TriadeNinja: React.FC<TriadeNinjaProps> = ({ onClose, onGameOver, p
       )}
 
       {gameState === 'playing' && (
-        <div className="flex flex-col items-center gap-8 py-6">
+        <div className={`flex flex-col items-center gap-8 py-6 ${daVila ? 'vila-triade' : ''}`}>
           <div className="relative">
             <div className={`text-4xl md:text-5xl text-center font-black transition-all duration-300 ${
               feedbackState === 'correct' ? 'text-green-400 scale-110 drop-shadow-[0_0_15px_#4ade80]' : 

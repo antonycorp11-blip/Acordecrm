@@ -38,12 +38,13 @@ const GameTimer = memo(({ timeLeft }: { timeLeft: number }) => (
   </div>
 ));
 
-export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: number) => void }> = ({ onClose, onGameOver }) => {
-  const [state, setState] = useState<GameState>(GameState.MENU);
-  const [isLocked, setIsLocked] = useState(true); // Começa travado até verificar
+export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: number) => void, daVila?: boolean }> = ({ onClose, onGameOver, daVila = false }) => {
+  const [state, setState] = useState<GameState>(daVila ? GameState.PLAYING : GameState.MENU);
+  const [jogoIniciado, setJogoIniciado] = useState(false);
+  const [isLocked, setIsLocked] = useState(!daVila); // Começa travado até verificar
   const [loadingAuth, setLoadingAuth] = useState(true);
 
-  const [playerName, setPlayerName] = useState(() => localStorage.getItem('studio_acorde_player_name') || '');
+  const [playerName, setPlayerName] = useState(() => localStorage.getItem('studio_acorde_player_name') || (daVila ? 'Jogador' : ''));
   const [playerPin, setPlayerPin] = useState(() => localStorage.getItem('studio_acorde_player_pin') || ''); // Novo estado para PIN
 
   const [deviceId] = useState(() => {
@@ -67,6 +68,7 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'success' | 'error'>('idle');
 
   const timerIDRef = useRef<number | null>(null);
+  useEffect(() => () => { if (timerIDRef.current) window.clearTimeout(timerIDRef.current); }, []);
   const nextBeatTimeRef = useRef(0);
   const expectedHitsRef = useRef<{ time: number, processed: boolean }[]>([]);
   const currentBpmRef = useRef(80);
@@ -141,8 +143,9 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
       }
     };
 
-    performAuth();
-  }, []);
+    if (daVila) { setLoadingAuth(false); setIsLocked(false); }
+    else performAuth();
+  }, [daVila]);
 
   useEffect(() => { currentBpmRef.current = bpm; }, [bpm]);
 
@@ -191,12 +194,12 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
     console.log("Tentando encerrar partida...", { pts: currentScore.pts, bpm: currentBpmRef.current });
 
     // Notifica o jogo finalizado e pontos para o AreaAluno ganhar XP
-    if (currentScore.pts > 0 && onGameOver) {
+    if ((currentScore.pts > 0 || daVila) && onGameOver) {
       onGameOver(Math.round(currentScore.pts));
     }
 
     // Só salvamos se atingiu o BPM mínimo e tem pontos
-    if (currentBpmRef.current >= 80 && currentScore.pts > 0) {
+    if (currentBpmRef.current >= 80 && currentScore.pts > 0 && (!daVila || (playerPinRef.current && localStorage.getItem('studio_acorde_player_name')))) {
       setSaveStatus('saving');
       const pName = playerNameRef.current.trim() || 'Anon';
 
@@ -217,7 +220,7 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
         } else {
           setSaveStatus('success');
           // Redireciona se houver flag de saída pendente
-          if ((window as any).pendingExitRitmo) {
+          if (!daVila && (window as any).pendingExitRitmo) {
             onClose();
           }
         }
@@ -343,6 +346,7 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
         setFeedback('ERROU!');
       }
 
+      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: ptsValue > 0 ? 'acerto' : 'erro' }));
       const isG = ptsValue > 0;
       let nc = prev.combo;
 
@@ -476,7 +480,7 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
       )}
 
       {state === GameState.PLAYING && (
-        <div className="flex flex-col h-full p-6 justify-between items-center z-10 py-12">
+        <div className={`flex flex-col h-full p-6 justify-between items-center z-10 py-12 ${daVila ? 'vila-ritmo' : ''}`}>
           <header className="w-full flex justify-between items-start">
             <div className="flex gap-2">
               <div className="bg-orange-600/10 backdrop-blur-md border border-orange-500/20 px-4 py-2 rounded-2xl">
@@ -492,8 +496,8 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
               <GameTimer timeLeft={timeLeft} />
               <button
                 onClick={() => {
-                  if (score.pts > 0) {
-                    (window as any).pendingExitRitmo = true;
+                  if (score.pts > 0 || daVila) {
+                    if (!daVila) (window as any).pendingExitRitmo = true;
                     stopGame();
                   } else {
                     onClose();
@@ -531,7 +535,7 @@ export const RitmoPro: React.FC<{ onClose: () => void, onGameOver: (score: numbe
               <div className="absolute left-1/2 -translate-x-1/2 w-[2px] h-full bg-white/20" />
             </div>
 
-            <TouchArea onTap={handleTap} />
+            {daVila && !jogoIniciado ? <button onClick={() => { startGame(); setJogoIniciado(true); }} className="bg-orange-600 text-white text-xl font-black px-8 py-4 rounded-2xl min-h-14">Toque para começar</button> : <TouchArea onTap={handleTap} />}
 
             <button onClick={stopGame} className="bg-red-600/10 border-2 border-red-600/20 text-red-500 font-black py-4 px-10 rounded-2xl text-[12px] uppercase tracking-[0.3em] active:bg-red-600 active:text-white shadow-xl transition-all mt-6">ENCERRAR PARTIDA</button>
           </div>

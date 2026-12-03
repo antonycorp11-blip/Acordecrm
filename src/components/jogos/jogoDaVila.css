@@ -1,0 +1,73 @@
+.vila-jogo { position: fixed; inset: 0; z-index: 99999; background: #080b13; color: white; overflow: hidden; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; touch-action: manipulation; }
+.vila-jogo-conteudo { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
+.vila-jogo-conteudo > * { width: 100%; height: 100%; min-height: 0; max-width: none; margin: 0; overflow: hidden; }
+.vila-boneco { position: absolute; left: max(8px, env(safe-area-inset-left)); bottom: max(5px, env(safe-area-inset-bottom)); z-index: 30; pointer-events: none; image-rendering: pixelated; }
+.vila-jogo-aviso, .vila-jogo-resultado { position: absolute; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: #0b1020; text-align: center; padding: 20px; }
+.vila-jogo-aviso span { font-size: 56px; line-height: 1; color: #ff9b43; }
+.vila-jogo-aviso strong, .vila-jogo-resultado h2 { font-size: 28px; font-weight: 900; }
+.vila-jogo-aviso small { font-size: 14px; }
+.vila-jogo-aviso button, .vila-jogo-resultado button { background: #ff6b00; color: #111; font-weight: 900; padding: 12px 22px; border-radius: 12px; min-height: 48px; }
+.vila-jogo-resultado p { color: #ffd166; font-size: 22px; font-weight: 900; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .vila-jogo .border-8 { border-width: 2px; }
+  .vila-jogo .border-4 { border-width: 2px; }
+  .vila-jogo .p-4, .vila-jogo .p-6, .vila-jogo .p-8 { padding: 6px; }
+  .vila-jogo .gap-5, .vila-jogo .gap-4 { gap: 5px; }
+  .vila-jogo .py-12 { padding-top: 8px; padding-bottom: 8px; }
+  .vila-jogo .mb-12, .vila-jogo .my-8 { margin-bottom: 6px; margin-top: 6px; }
+  .vila-jogo .mt-6, .vila-jogo .mb-6 { margin-top: 4px; margin-bottom: 4px; }
+  .vila-jogo .h-20 { height: 54px; }
+  .vila-jogo .text-8xl, .vila-jogo .text-9xl { font-size: 48px; }
+  .vila-jogo .fixed.inset-0 { position: absolute; }
+  .vila-jogo .min-h-\[500px\] { min-height: 0; }
+  .vila-jogo .aspect-\[500\/700\] { aspect-ratio: auto; min-height: 0; }
+  .vila-jogo button { touch-action: manipulation; }
+}
+/* Perguntas com quatro respostas: enunciado ao centro e botões amplos nas laterais. */
+@media (orientation: landscape) and (max-height: 450px) {
+  .vila-jogo .vila-perguntas { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, 48%); grid-template-rows: auto 1fr; gap: 5px; height: calc(100% - 44px); min-height: 0; }
+  .vila-jogo .vila-perguntas > :first-child { grid-column: 1 / -1; max-width: none; }
+  .vila-jogo .vila-perguntas > :nth-child(2) { grid-column: 1; min-height: 0; margin: 0; display: flex; align-items: center; justify-content: center; }
+  .vila-jogo .vila-perguntas > :nth-child(3) { grid-column: 2; grid-row: 2; min-height: 0; max-width: none; gap: 5px; }
+  .vila-jogo .vila-perguntas > :nth-child(3) button { min-height: 56px; padding: 4px; }
+  .vila-jogo .vila-perguntas > :nth-child(n+4) { display: none; }
+  .vila-jogo .vila-perguntas .w-64.h-64, .vila-jogo .vila-perguntas .w-80.h-80 { width: min(34vw, 200px); height: min(40vh, 150px); }
+  .vila-jogo .vila-perguntas .text-3xl, .vila-jogo .vila-perguntas .text-4xl { font-size: 20px; }
+}
+.vila-jogo-conteudo { position: relative; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .vila-jogo .vila-triade { display: grid; grid-template-columns: 36% 64%; width: 100%; flex: 1; gap: 4px; padding: 4px; min-height: 0; }
+  .vila-jogo .vila-triade > :first-child { align-self: center; }
+  .vila-jogo .vila-triade > :nth-child(2) { height: 100%; min-height: 0; gap: 5px; }
+  .vila-jogo .vila-triade button { min-height: 52px; padding: 4px; }
+  .vila-jogo .vila-triade .text-4xl { font-size: 22px; }
+  .vila-jogo .vila-ritmo .mb-12 { margin-bottom: 4px; }
+  .vila-jogo .vila-ritmo .w-6.h-6 { width: 16px; height: 16px; }
+  .vila-jogo .vila-ritmo .max-w-\[300px\] { max-width: 340px; }
+  .vila-jogo .vila-ritmo .mt-6 { margin-top: 4px; }
+  .vila-jogo .vila-voice .max-w-sm { max-width: 650px; }
+  .vila-jogo .vila-voice .space-y-8 { gap: 2px; }
+  .vila-jogo .vila-voice .w-24.h-24 { width: 48px; height: 48px; }
+  .vila-jogo .vila-voice .text-6xl { font-size: 34px; }
+  .vila-jogo .vila-voice .mb-4 { margin-bottom: 3px; }
+  .vila-jogo .vila-voice .mb-6 { margin-bottom: 3px; }
+  .vila-jogo .vila-voice .pb-4 { padding-bottom: 2px; }
+  .vila-jogo .vila-cifras main { min-height: 0; }
+  .vila-jogo .vila-cifras section { max-width: min(76vw, 340px); min-height: 0; }
+  .vila-jogo .vila-cifras .aspect-\[500\/700\] { aspect-ratio: auto; }
+  .vila-jogo .h-24 { height: 50px; }
+  .vila-jogo .max-w-\[200px\] { max-width: 350px; }
+}
+.vila-jogo-sair { position: absolute; top: max(4px, env(safe-area-inset-top)); left: max(4px, env(safe-area-inset-left)); z-index: 60; min-width: 58px; min-height: 36px; padding: 4px 8px; border-radius: 8px; background: #ff6b00; color: #111; font-size: 12px; font-weight: 900; }
+@media (orientation: landscape) and (max-height: 450px) {
+  .vila-jogo .vila-ritmo { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto minmax(0, 1fr); height: 100%; gap: 4px; }
+  .vila-jogo .vila-ritmo > header { grid-column: 1 / -1; padding-left: 68px; }
+  .vila-jogo .vila-ritmo > :nth-child(2) { grid-column: 1; grid-row: 2; min-height: 0; }
+  .vila-jogo .vila-ritmo > :nth-child(3) { grid-column: 2; grid-row: 2; min-height: 0; max-width: none; justify-content: center; }
+  .vila-jogo .vila-ritmo .h-40 { height: min(40vh, 150px); }
+  .vila-jogo .vila-ritmo .text-2xl { font-size: 18px; }
+  .vila-jogo .vila-voice .w-72.h-72 { zoom: .68; }
+  .vila-jogo .vila-voice > :first-child { padding-left: 65px; }
+  .vila-jogo .vila-perguntas > :first-child { padding-left: 68px; }
+  .vila-jogo .vila-triade { padding-left: 68px; }
+}

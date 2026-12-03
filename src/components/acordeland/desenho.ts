@@ -26,8 +26,25 @@ export const PREDIOS: Predio[] = [
   { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
+export const POSTES: [number, number][] = [[37, 24], [52, 24], [37, 35], [52, 35], [20, 27], [70, 27], [20, 32], [70, 32]];
+export function janelasDe(p: Predio): { x: number; y: number }[] {
+  const X = p.x * T, Y = p.y * T, W = p.w * T, tel = T * 2 + (p.h > 8 ? T : 0);
+  const jy = Y + tel + 8;
+  const lista = [{ x: X + 8, y: jy }, { x: X + W - 20, y: jy }];
+  if (p.w >= 10) lista.push({ x: X + 28, y: jy }, { x: X + W - 40, y: jy });
+  return lista;
+}
 
 const npcV = (pele: string, cabelo: number, corCabelo: string, camisa: string, calca = '#3b2a22'): Visual => ({ pele, cabelo, corCabelo, camisa, calca, olhos: 0 });
+export const MAESTRO_QUIZ: Npc = {
+  nome: 'Maestro Quiz',
+  fala: 'Quer testar seus conhecimentos de música e ganhar XP?',
+  acao: 'quiz',
+  rotulo: 'Responder Quiz',
+  visual: npcV('#e8b48a', 1, '#f5f5f5', '#2c2440', '#1e1b2e'),
+  x: 41,
+  y: 33,
+};
 export const SALAS: Record<string, Sala> = {
   ritmo: { id: 'ritmo', nome: 'Casa do Ritmo', w: 16, h: 11, piso: '#c98b55', parede: '#f6dcc0', npcs: [
     { nome: 'Mestre Batuque', fala: 'Bora seguir o metrônomo?', acao: 'metrobird', rotulo: 'Jogar MetroBird', visual: npcV('#c68642', 1, '#2b2118', '#e8590c'), x: 5, y: 5 },
@@ -196,9 +213,10 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
     c.fillStyle = CONT; c.fillRect(X - 3, Y - 11, 8, 7); c.fillStyle = '#ffe082'; c.fillRect(X - 2, Y - 10, 6, 5);
     solido[y * MW + x] = 1;
   };
-  [[37, 24], [52, 24], [37, 35], [52, 35], [20, 27], [70, 27], [20, 32], [70, 32]].forEach(([x, y]) => poste(x, y));
+  POSTES.forEach(([x, y]) => poste(x, y));
   const banco = (x: number, y: number) => { const X = x * T + 1, Y = y * T + 6; c.fillStyle = CONT; c.fillRect(X - 1, Y - 1, 16, 8); c.fillStyle = '#a0683a'; c.fillRect(X, Y, 14, 3); c.fillRect(X, Y + 4, 14, 2); c.fillStyle = '#3b3b3b'; c.fillRect(X + 1, Y + 6, 2, 3); c.fillRect(X + 11, Y + 6, 2, 3); };
   [[39, 25], [49, 25], [39, 34], [49, 34]].forEach(([x, y]) => banco(x, y));
+  solido[MAESTRO_QUIZ.y * MW + MAESTRO_QUIZ.x] = 1;
   return { canvas: cv, solido };
 }
 

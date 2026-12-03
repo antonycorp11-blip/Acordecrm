@@ -9,6 +9,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ChordVisualizer } from '../components/musiclass/ChordVisualizers';
 import { MusiclassTools, type MusiclassTab } from '../components/musiclass/MusiclassTools';
 import AccordLand from '../components/acordeland/AccordLand';
+import JogoDaVila, { type RecompensaVila } from '../components/jogos/JogoDaVila';
+import { registrarJogo } from '../lib/accordRecompensa';
 import { ChordRush } from '../components/jogos/ChordRush';
 import { TriadeNinja } from '../components/jogos/TriadeNinja';
 import { DailyMissions } from '../components/alunos/DailyMissions';
@@ -257,13 +259,26 @@ export default function AreaAluno() {
 
   // Accord Land: os personagens abrem cada jogo direto; ao sair do jogo, volta para a vila
   const [voltarVila, setVoltarVila] = useState(false);
+  const [jogoDaVila, setJogoDaVila] = useState<string | null>(null);
+  const [recompensaVila, setRecompensaVila] = useState<RecompensaVila | null>(null);
+  const recompensaRegistrada = useRef(false);
+  const registrarSeVila = (jogo: string, pontos: number) => {
+    if (jogoDaVila !== jogo || recompensaRegistrada.current) return;
+    recompensaRegistrada.current = true;
+    setRecompensaVila(registrarJogo(jogo, pontos));
+  };
+  const fecharJogoDaVila = (fechar: (aberto: boolean) => void) => {
+    fechar(false);
+    setJogoDaVila(null);
+    setRecompensaVila(null);
+  };
   const abrirDaVila = (acao: string) => {
     setShowAccordLand(false);
     const jogos: Record<string, (v: boolean) => void> = {
       metrobird: setIsPlayingMetronomeBird, ritmopro: setIsPlayingRitmoPro, chordrush: setIsPlayingChordRush,
       triadeninja: setIsPlayingTriadeNinja, acordegenius: setIsPlayingAcordeGenius, cifras: setIsPlayingCifrasMusicais, voicerush: setIsPlayingVoiceRush,
     };
-    if (jogos[acao]) { setSecaoInicio(null); setActiveTab('jogos'); jogos[acao](true); setVoltarVila(true); }
+    if (jogos[acao]) { setJogoDaVila(acao); setRecompensaVila(null); recompensaRegistrada.current = false; if (acao === 'acordegenius') startGeniusGame(); setSecaoInicio(null); setActiveTab('jogos'); jogos[acao](true); setVoltarVila(true); }
     else { setSecaoInicio(null); setActiveTab('aulas'); }
   };
   const algumJogoAberto = isPlayingAcordeGenius || isPlayingChordRush || isPlayingTriadeNinja || isPlayingRitmoPro || isPlayingVoiceRush || isPlayingMetronomeBird || isPlayingCifrasMusicais;
@@ -522,6 +537,8 @@ export default function AreaAluno() {
     if (padIndex !== geniusSequence[currentIndex]) {
       // Errou! Game Over!
       setGeniusState('gameover');
+      registrarSeVila('acordegenius', geniusScore * 20);
+      if (jogoDaVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
       // Som retro triste de derrota
       playRetroSound(180, 'sawtooth', 0.55);
       return;
@@ -531,6 +548,7 @@ export default function AreaAluno() {
     if (nextUserSeq.length === geniusSequence.length) {
       // Avança para o próximo round
       setGeniusScore(prev => prev + 1);
+      if (jogoDaVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'acerto' }));
       updateDailyMissionProgress('Acorde Genius');
       handleAddXp(20, 'Acorde Genius');
       window.dispatchEvent(new CustomEvent('acorde_game_played', { detail: 'Acorde Genius' }));
@@ -1780,50 +1798,64 @@ export default function AreaAluno() {
                   </div>
                 </>
               ) : isPlayingChordRush ? (
-                <ChordRush 
-                  onClose={() => setIsPlayingChordRush(false)}
+                <JogoDaVila ativo={jogoDaVila === 'chordrush'} jogo="chordrush" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingChordRush)}>
+                <ChordRush daVila={jogoDaVila === 'chordrush'} 
+                  onClose={() => fecharJogoDaVila(setIsPlayingChordRush)}
                   onGameOver={(score) => {
+                      registrarSeVila('chordrush', score);
                     updateDailyMissionProgress('Chord Rush');
                     window.dispatchEvent(new CustomEvent('acorde_game_played', { detail: 'Chord Rush' }));
                     if (score > 0) handleAddXp(score, 'Chord Rush');
                   }}
                   playRetroSound={playRetroSound}
                 />
+                </JogoDaVila>
               ) : isPlayingTriadeNinja ? (
-                <TriadeNinja
-                  onClose={() => setIsPlayingTriadeNinja(false)}
+                <JogoDaVila ativo={jogoDaVila === 'triadeninja'} jogo="triadeninja" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingTriadeNinja)}>
+                <TriadeNinja daVila={jogoDaVila === 'triadeninja'}
+                  onClose={() => fecharJogoDaVila(setIsPlayingTriadeNinja)}
                   onGameOver={(score) => {
+                      registrarSeVila('triadeninja', score);
                     updateDailyMissionProgress('Tríade Ninja');
                     window.dispatchEvent(new CustomEvent('acorde_game_played', { detail: 'Tríade Ninja' }));
                     if (score > 0) handleAddXp(score, 'Tríade Ninja');
                   }}
                   playRetroSound={playRetroSound}
                 />
+                </JogoDaVila>
               ) : isPlayingRitmoPro ? (
+                <JogoDaVila ativo={jogoDaVila === 'ritmopro'} jogo="ritmopro" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingRitmoPro)}>
                 <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                  <RitmoPro 
-                    onClose={() => setIsPlayingRitmoPro(false)} 
+                  <RitmoPro daVila={jogoDaVila === 'ritmopro'} 
+                    onClose={() => fecharJogoDaVila(setIsPlayingRitmoPro)} 
                     onGameOver={(score) => {
+                      registrarSeVila('ritmopro', score);
                       updateDailyMissionProgress('Ritmo Pro');
                       if (score > 0) handleAddXp(score, 'Ritmo Pro');
                     }} 
                   />
                 </div>
+                </JogoDaVila>
               ) : isPlayingVoiceRush ? (
+                <JogoDaVila ativo={jogoDaVila === 'voicerush'} jogo="voicerush" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingVoiceRush)}>
                 <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                  <VoiceRush 
-                    onClose={() => setIsPlayingVoiceRush(false)} 
+                  <VoiceRush daVila={jogoDaVila === 'voicerush'} 
+                    onClose={() => fecharJogoDaVila(setIsPlayingVoiceRush)} 
                     onGameOver={(score) => {
+                      registrarSeVila('voicerush', score);
                       updateDailyMissionProgress('Voice Rush');
                       if (score > 0) handleAddXp(score, 'Voice Rush');
                     }} 
                   />
                 </div>
+                </JogoDaVila>
               ) : isPlayingMetronomeBird ? (
+                <JogoDaVila ativo={jogoDaVila === 'metrobird'} jogo="metrobird" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingMetronomeBird)}>
                 <div className="bg-black border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full min-h-[500px]">
-                  <MetronomeBird 
-                    onClose={() => setIsPlayingMetronomeBird(false)} 
+                  <MetronomeBird daVila={jogoDaVila === 'metrobird'} 
+                    onClose={() => fecharJogoDaVila(setIsPlayingMetronomeBird)} 
                     onGameOver={(score) => {
+                      registrarSeVila('metrobird', score);
                       updateDailyMissionProgress('Metrônomo Bird');
                       window.dispatchEvent(new CustomEvent('acorde_game_played', { detail: 'Metrônomo Bird' }));
                       // Recompensa garantida de jogo difícil: 100 XP/Coins base + 50 por obstáculo superado
@@ -1833,11 +1865,14 @@ export default function AreaAluno() {
                     }} 
                   />
                 </div>
+                </JogoDaVila>
               ) : isPlayingCifrasMusicais ? (
+                <JogoDaVila ativo={jogoDaVila === 'cifras'} jogo="cifras" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingCifrasMusicais)}>
                 <div className="bg-[#020208] border-4 sm:border-8 border-[#3d2d26] shadow-[8px_8px_0_#000] w-full max-w-[500px] mx-auto overflow-hidden">
-                  <CifrasMusicais 
-                    onClose={() => setIsPlayingCifrasMusicais(false)} 
+                  <CifrasMusicais daVila={jogoDaVila === 'cifras'} 
+                    onClose={() => fecharJogoDaVila(setIsPlayingCifrasMusicais)} 
                     onGameOverProp={(score) => {
+                      registrarSeVila('cifras', score);
                       updateDailyMissionProgress('Cifras Musicais');
                       window.dispatchEvent(new CustomEvent('acorde_game_played', { detail: 'Cifras Musicais' }));
                       const safeScore = Math.max(Number(score) || 0, 0);
@@ -1846,14 +1881,15 @@ export default function AreaAluno() {
                     }} 
                   />
                 </div>
+                </JogoDaVila>
               ) : (
                 /* ÁREA DO MINIJOGO: ACORDE GENIUS */
-                <div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
+                <JogoDaVila ativo={jogoDaVila === 'acordegenius'} jogo="acordegenius" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingAcordeGenius)}><div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
                   {/* Linha Decorativa Superior do Gabinete */}
                   <div className="flex justify-between items-center">
                     <button
                       onClick={() => {
-                        setIsPlayingAcordeGenius(false);
+                        fecharJogoDaVila(setIsPlayingAcordeGenius);
                         setGeniusState('idle');
                         setGeniusSequence([]);
                         setGeniusUserSequence([]);
@@ -1978,7 +2014,7 @@ export default function AreaAluno() {
                   <div className="text-[#8e7164] font-black text-[6px] uppercase text-center mt-2 leading-relaxed">
                     Memorize a sequência em que as notas acendem e tocam, depois clique nos pads na mesma ordem. Cada fase vencida dá +20 pontos de jogo!
                   </div>
-                </div>
+                </div></JogoDaVila>
               )}
             </div>
           )}

@@ -91,10 +91,11 @@ const INITIAL_STATS: UserStats = {
 export interface MetronomeFlappyBirdProps {
   onClose: () => void;
   onGameOver?: (score: number) => void;
+  daVila?: boolean;
 }
 
-export default function App({ onClose, onGameOver: onGameOverProp }: MetronomeFlappyBirdProps) {
-  const [gameState, setGameState] = useState<GameState>('MENU');
+export default function App({ onClose, onGameOver: onGameOverProp, daVila = false }: MetronomeFlappyBirdProps) {
+  const [gameState, setGameState] = useState<GameState>(daVila ? 'PLAYING' : 'MENU');
   const [isMuted, setIsMuted] = useState(false);
   const [score, setScore] = useState(0);
   const [gameMode, setGameMode] = useState<'ENDLESS' | 'LESSON'>('ENDLESS');
@@ -342,6 +343,7 @@ export default function App({ onClose, onGameOver: onGameOverProp }: MetronomeFl
       {gameState === 'PLAYING' && (
         <GameCanvas
           mode={gameMode}
+          daVila={daVila}
           selectedLesson={selectedLesson}
           onGameOver={handleGameOver}
           onLessonComplete={handleLessonComplete}

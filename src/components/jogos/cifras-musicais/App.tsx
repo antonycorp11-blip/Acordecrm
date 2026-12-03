@@ -1,3 +1,5 @@
+import { desenharBoneco } from '../../acordeland/desenho';
+import { visualDaVila } from '../../../lib/accordRecompensa';
 import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { 
@@ -39,9 +41,10 @@ const CANVAS_HEIGHT = 700;
 interface CifrasMusicaisProps {
   onClose?: () => void;
   onGameOverProp?: (score: number) => void;
+  daVila?: boolean;
 }
 
-export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {}) {
+export default function App({ onClose, onGameOverProp, daVila = false }: CifrasMusicaisProps = {}) {
   // --- STATE ---
   const [gameState, setGameState] = useState<GameState>({
     score: 0,
@@ -131,6 +134,14 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
   const gameLoopRef = useRef<number | null>(null);
 
   const keysPressed = useRef<Record<string, boolean>>({});
+  const visualVila = useRef(visualDaVila());
+  const fimInformado = useRef(false);
+  useEffect(() => {
+    if (gameState.isGameOver && !fimInformado.current) {
+      fimInformado.current = true;
+      onGameOverProp?.(gameState.score);
+    }
+  }, [gameState.isGameOver, gameState.score, onGameOverProp]);
   const playerX = useRef(250);
   const playerY = useRef(620);
   const damageFlash = useRef(0);
@@ -236,6 +247,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
   // --- GAMEPLAY CONTROL TRIGGERS ---
   
   const startNewModule = (moduleId: number) => {
+    fimInformado.current = false;
     initAudioCtx();
     const modIdx = modulesData.findIndex((m) => m.id === moduleId);
     if (modIdx === -1) return;
@@ -304,6 +316,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
   };
 
   const resetGame = () => {
+    fimInformado.current = false;
     initAudioCtx();
     bossRef.current.active = false;
     bossLasersRef.current = [];
@@ -630,6 +643,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
       
       if (nextModuleId > modulesData.length) {
         // Complete game victory
+        if (!fimInformado.current) { fimInformado.current = true; onGameOverProp?.(gameState.score); }
         audio.stopBGM();
         audio.setBossMode(false);
         setGameState((prev) => ({
@@ -748,9 +762,6 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
         triggerVibration([50, 40, 80]);
         audio.stopBGM();
         audio.setBossMode(false);
-        if (onGameOverProp) {
-          onGameOverProp(prev.score);
-        }
       }
       return {
         ...prev,
@@ -1881,6 +1892,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
         ctx.closePath();
         ctx.fill();
 
+        if (daVila) desenharBoneco(ctx, visualVila.current, 0, 2, 0, 0, 1.15);
         ctx.restore();
       }
 
@@ -1972,7 +1984,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
   };
 
   return (
-    <div className={isFullscreen ? "fixed inset-0 z-[99999] bg-[#020208] w-screen h-screen flex flex-col font-sans overflow-hidden select-none touch-none overscroll-none" : "w-full max-w-full bg-[#020208] bg-cyber-grid text-white flex flex-col font-sans relative overflow-hidden select-none touch-none overscroll-none"}>
+    <div className={daVila ? "vila-cifras fixed inset-0 bg-[#020208] flex flex-col font-sans overflow-hidden select-none touch-none" : isFullscreen ? "fixed inset-0 z-[99999] bg-[#020208] w-screen h-screen flex flex-col font-sans overflow-hidden select-none touch-none overscroll-none" : "w-full max-w-full bg-[#020208] bg-cyber-grid text-white flex flex-col font-sans relative overflow-hidden select-none touch-none overscroll-none"}>
       
       {/* Starfield Background Layer */}
       <div className="absolute inset-0 opacity-40 pointer-events-none">
@@ -1984,7 +1996,7 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
       </div>
 
       {/* HEADER / NAVIGATION - Hidden during active gameplay */}
-      {!(gameStarted && gameState.isPlaying) && (
+      {!daVila && !(gameStarted && gameState.isPlaying) && (
         <header className="border-b border-cyan-900/50 bg-black/40 backdrop-blur-sm sticky top-0 z-40 shrink-0">
           <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -2377,7 +2389,10 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
 
             {/* OVERLAY 1: GAME START PAGE */}
             <AnimatePresence>
-              {!gameStarted && (
+              {!gameStarted && daVila && (
+                <motion.div className="absolute inset-0 bg-[#020208] flex items-center justify-center z-20"><button onClick={startCampaign} className="bg-cyan-500 text-black font-black text-xl px-8 py-4 rounded-xl min-h-14">Toque para começar</button></motion.div>
+              )}
+              {!gameStarted && !daVila && (
                 <motion.div 
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -2526,7 +2541,6 @@ export default function App({ onClose, onGameOverProp }: CifrasMusicaisProps = {
 
                     <button
                       onClick={() => {
-                        if (onGameOverProp) onGameOverProp(gameState.score);
                         if (onClose) onClose();
                         else setGameStarted(false);
                       }}

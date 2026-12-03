@@ -4,6 +4,7 @@ interface ChordRushProps {
   onClose: () => void;
   onGameOver: (score: number) => void;
   playRetroSound: (frequency: number, type: OscillatorType, duration: number) => void;
+  daVila?: boolean;
 }
 
 const CHORDS = [
@@ -33,8 +34,8 @@ const CHORDS = [
   { name: 'Si com Sétima', notes: 'B7', fakeNotes: ['B', 'Bmaj7', 'Bm7', 'F#7'] },
 ];
 
-export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playRetroSound }) => {
-  const [gameState, setGameState] = useState<'start' | 'playing' | 'gameover'>('start');
+export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playRetroSound, daVila = false }) => {
+  const [gameState, setGameState] = useState<'start' | 'playing' | 'gameover'>(daVila ? 'playing' : 'start');
   const [score, setScore] = useState(0);
   const [timeLeft, setTimeLeft] = useState(100);
   const [currentChord, setCurrentChord] = useState(CHORDS[0]);
@@ -63,6 +64,8 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
       return newPool;
     });
   }, []);
+
+  useEffect(() => { if (daVila) generateLevel(); }, [daVila, generateLevel]);
 
   useEffect(() => {
     let timer: NodeJS.Timeout;
@@ -104,6 +107,7 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
     if (option === currentChord.notes) {
       // Correct!
       setIsCorrectFeedback(true);
+      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'acerto' }));
       const newCombo = combo + 1;
       setCombo(newCombo);
       const points = 10 + (Math.min(newCombo, 5) * 2); // 10 base + up to 10 combo bonus
@@ -116,6 +120,7 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
     } else {
       // Wrong!
       setIsCorrectFeedback(false);
+      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
       setCombo(0);
       handleGameOver();
     }
@@ -176,7 +181,7 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
 
       {/* Playing State */}
       {gameState === 'playing' && (
-        <div className="flex flex-col items-center gap-5 w-full">
+        <div className={`flex flex-col items-center gap-5 w-full ${daVila ? 'vila-perguntas' : ''}`}>
           
           {/* Level & Combo Header */}
           <div className="w-full max-w-md">
