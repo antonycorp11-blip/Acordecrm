@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { T, MW, MH, PREDIOS, SALAS, POSTES, MAESTRO_QUIZ, portaDe, janelasDe, desenharBoneco, montarVila, montarSala, type Visual, type Predio, type Npc } from './desenho';
 import { obterCicloDiaNoite } from './ciclo';
+import { supabase as supaOnline } from '../jogos/ritmo-pro/services/supabaseClient';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
   carregarMissoes,
@@ -73,6 +74,7 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
   const [criando, setCriando] = useState<boolean>(!lerJSON<Salvo>(CHAVE));
   const [visual, setVisual] = useState<Visual>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
+  const [online, setOnline] = useState(1);
   const [hud, setHud] = useState({ nivel: 1, xp: 0, coins: 0, hp: 100, cd1: 0, cd2: 0, cena: 'vila', horaTxt: '08:00', ehNoite: false });
   const [porta, setPorta] = useState<Predio | null>(null);
   const [npc, setNpc] = useState<Npc | null>(null);
@@ -531,6 +533,8 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
           c.strokeStyle = `rgba(255,255,255,${pr})`; c.lineWidth = 3; c.beginPath(); c.arc(p.x, p.y - 10, 13, base - 1, base + 1); c.stroke();
         }
       } });
+      desenharOutros(ents, agora, dt);
+      enviar(agora);
       ents.sort((a, b) => a.y - b.y).forEach(e => e.d());
       if (p.onda > 0) {
         const r = 58 * (1 - p.onda / .45) + 8;
@@ -641,15 +645,50 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
       if (acHud > .2) {
         acHud = 0;
         setHud({ nivel: est.nivel, xp: est.xp, coins: est.coins, hp: Math.round(p.hp), cd1: p.cd1, cd2: p.cd2, cena: cena.id, horaTxt: ciclo.horaTxt, ehNoite: ciclo.ehNoite });
-        setPorta(portaAtual); setNpc(npcAtual);
+        setPorta(portaAtual); setNpc(npcAtual); setOnline(1 + outros.size);
       }
       raf = requestAnimationFrame(loop);
+    };
+    // ===== ONLINE: vê os outros jogadores se mexendo em tempo real (Supabase Realtime, sem tabela) =====
+    const meuId = Math.random().toString(36).slice(2, 10);
+    type Outro = { nome: string; visual: Visual; cena: string; x: number; y: number; tx: number; ty: number; dir: number; mov: boolean; passo: number; visto: number };
+    const outros = new Map<string, Outro>();
+    const canal = supaOnline.channel('accordland-vila', { config: { broadcast: { self: false } } });
+    canal.on('broadcast', { event: 'pos' }, ({ payload }: { payload: any }) => {
+      if (!payload?.id || payload.id === meuId) return;
+      const o = outros.get(payload.id);
+      if (o) Object.assign(o, { nome: payload.nome, visual: payload.visual, cena: payload.cena, tx: payload.x, ty: payload.y, dir: payload.dir, mov: payload.mov, visto: performance.now() });
+      else outros.set(payload.id, { nome: payload.nome, visual: payload.visual, cena: payload.cena, x: payload.x, y: payload.y, tx: payload.x, ty: payload.y, dir: payload.dir, mov: payload.mov, passo: 0, visto: performance.now() });
+    }).on('broadcast', { event: 'sai' }, ({ payload }: { payload: any }) => { outros.delete(payload?.id); }).subscribe();
+    let ultimoEnvio = 0, ultimaPos = '';
+    const enviar = (agora: number, forcar = false) => {
+      const chave = `${cena.id}|${Math.round(p.x)}|${Math.round(p.y)}|${p.dir}`;
+      if (!forcar && (agora - ultimoEnvio < 110 || (chave === ultimaPos && agora - ultimoEnvio < 2000))) return;
+      ultimoEnvio = agora; const mudou = chave !== ultimaPos; ultimaPos = chave;
+      canal.send({ type: 'broadcast', event: 'pos', payload: { id: meuId, nome: salvo.nome || 'Músico', visual: salvo.visual, cena: cena.id, x: Math.round(p.x), y: Math.round(p.y), dir: p.dir, mov: mudou } });
+    };
+    const desenharOutros = (ents: { y: number; d: () => void }[], agora: number, dt: number) => {
+      outros.forEach((o, id) => {
+        if (agora - o.visto > 6000) { outros.delete(id); return; }
+        o.x += (o.tx - o.x) * Math.min(1, dt * 10); o.y += (o.ty - o.y) * Math.min(1, dt * 10);
+        const andando = Math.hypot(o.tx - o.x, o.ty - o.y) > .5;
+        if (andando) o.passo += dt * 12;
+        if (o.cena !== cena.id) return;
+        ents.push({ y: o.y, d: () => {
+          desenharBoneco(c, o.visual, o.x, o.y, o.dir, andando ? o.passo : 0);
+          c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
+          const tw = c.measureText(o.nome).width + 10;
+          c.fillStyle = 'rgba(21,101,192,.85)'; c.fillRect(o.x - tw / 2, o.y - 36, tw, 8);
+          c.fillStyle = '#7CFC9A'; c.fillRect(o.x - tw / 2 + 2, o.y - 33, 2, 2);
+          c.fillStyle = '#fff'; c.fillText(o.nome, o.x + 2, o.y - 30);
+        } });
+      });
     };
     raf = requestAnimationFrame(loop);
     const kd = (e: KeyboardEvent) => { teclas.current[e.key] = true; };
     const ku = (e: KeyboardEvent) => { teclas.current[e.key] = false; };
     window.addEventListener('keydown', kd); window.addEventListener('keyup', ku);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); salvar(); salvarPos(); comandos.current = null; };
+    return () => { try { canal.send({ type: 'broadcast', event: 'sai', payload: { id: meuId } }); } catch { /* */ } supaOnline.removeChannel(canal); cancelAnimationFrame(raf); window.removeEventListener('resize', ajustar); window.removeEventListener('keydown', kd); window.removeEventListener('keyup', ku); salvar(); salvarPos(); comandos.current = null; };
   }, [criando, salvo, retrato, qualidade]);
 
   const joyDown = (e: React.PointerEvent) => {
@@ -815,6 +854,7 @@ export default function AccordLand({ nomeJogador, onSair, onAbrir }: {
         </div>
         {!naVila && <div className="bg-[#1d120d]/80 border border-white/10 rounded-2xl px-3 h-10 flex items-center font-black text-sm">{SALAS[hud.cena]?.nome}</div>}
         <div className="flex items-center gap-1.5 sm:gap-2">
+          <div className="h-10 px-2.5 rounded-2xl bg-[#1d120d]/85 border border-[#7CFC9A]/40 text-xs font-black flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-[#7CFC9A]" />{online} online</div>
           <button
             type="button"
             onClick={() => setAbrirMissoes(true)}
