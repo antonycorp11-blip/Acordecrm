@@ -5643,6 +5643,59 @@ async function startServer() {
         }
     });
 
+    // ===== ACCORD LAND: pontuação própria (só o que é feito dentro do jogo) =====
+    const quemSouAccord = async (req: any): Promise<{ tipo: 'aluno' | 'professor'; id: number; nome: string } | null> => {
+        const email = req.user?.email;
+        if (!email) return null;
+        const { data: aluno } = await supabase.from('alunos').select('id, nome, status').ilike('email', escapeLike(email)).order('id', { ascending: false }).limit(1).maybeSingle();
+        if (aluno) return { tipo: 'aluno', id: aluno.id, nome: aluno.nome };
+        const { data: prof } = await supabase.from('professores').select('id, nome').ilike('email', escapeLike(email)).limit(1).maybeSingle();
+        if (prof) return { tipo: 'professor', id: prof.id, nome: prof.nome };
+        return null;
+    };
+    // Soma progresso do jogo: xp/kills/pvpWins são incrementos (com teto por envio); poder e nivel são o valor atual
+    app.post('/api/accordland/progresso', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const n = (v: any, max: number) => Math.max(0, Math.min(max, Math.floor(Number(v) || 0)));
+            const dXp = n(req.body?.xp, 3000), dKills = n(req.body?.kills, 300), dPvp = n(req.body?.pvpWins, 30);
+            const poder = n(req.body?.poder, 1_000_000), nivel = Math.max(1, n(req.body?.nivel, 999));
+            const { data: atual } = await supabase.from('accordland_stats').select('*').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            const novo = {
+                tipo: eu.tipo, ref_id: eu.id, nome: eu.nome,
+                xp: Number(atual?.xp || 0) + dXp,
+                kills: Number(atual?.kills || 0) + dKills,
+                pvp_wins: Number(atual?.pvp_wins || 0) + dPvp,
+                poder: poder || Number(atual?.poder || 0),
+                nivel: Math.max(nivel, Number(atual?.nivel || 1)),
+                updated_at: new Date().toISOString(),
+            };
+            const { error } = await supabase.from('accordland_stats').upsert(novo, { onConflict: 'tipo,ref_id' });
+            if (error) throw error;
+            res.json({ success: true, stats: novo });
+        } catch (error: any) {
+            console.error('Erro accordland progresso:', error);
+            res.status(500).json({ error: 'Erro ao salvar progresso' });
+        }
+    });
+    // Rankings da Accord Land: xp, monstros abatidos, vitórias PVP e poder (alunos arquivados e professores inativos ficam de fora)
+    app.get('/api/accordland/rankings', async (_req: any, res) => {
+        try {
+            const { data: stats } = await supabase.from('accordland_stats').select('tipo, ref_id, nome, xp, kills, pvp_wins, poder, nivel');
+            const { data: arquivados } = await supabase.from('alunos').select('id').eq('status', 'arquivado');
+            const { data: inativos } = await supabase.from('professores').select('id').eq('status', 'inativo');
+            const foraA = new Set((arquivados || []).map((a: any) => a.id)), foraP = new Set((inativos || []).map((p: any) => p.id));
+            const lista = (stats || []).filter((s: any) => (s.tipo === 'aluno' ? !foraA.has(s.ref_id) : !foraP.has(s.ref_id)))
+                .map((s: any) => ({ id: `${s.tipo === 'aluno' ? 'a' : 'p'}${s.ref_id}`, nome: s.nome, tipo: s.tipo, xp: Number(s.xp), kills: s.kills, pvp: s.pvp_wins, poder: s.poder, nivel: s.nivel }));
+            const ordenar = (campo: 'xp' | 'kills' | 'pvp' | 'poder') => [...lista].filter(x => x[campo] > 0).sort((a, b) => b[campo] - a[campo]);
+            res.json({ xp: ordenar('xp'), kills: ordenar('kills'), pvp: ordenar('pvp'), poder: ordenar('poder') });
+        } catch (error: any) {
+            console.error('Erro accordland rankings:', error);
+            res.status(500).json({ error: 'Erro ao gerar rankings' });
+        }
+    });
+
     app.get('/api/gamificacao/ranking', async (req, res) => {
         try {
             await syncProvaTrophiesAndScores(supabase);
