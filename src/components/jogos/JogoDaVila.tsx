@@ -46,7 +46,7 @@ export default function JogoDaVila({ ativo, jogo, recompensa, onSair, children }
     <div className="vila-jogo" role="region" aria-label={jogo}>
       <div className="vila-jogo-conteudo">{children}</div>
       {!recompensa && !emPe && <button className="vila-jogo-sair" onClick={onSair}>← Vila</button>}
-      {jogo !== 'metrobird' && jogo !== 'cifras' && <BonecoJogo />}
+      {jogo === 'acordegenius' && <BonecoJogo />}
       {emPe && <div className="vila-jogo-aviso"><span>↻</span><strong>Gire o celular</strong><small>Deixe a tela na horizontal para jogar.</small><button onClick={onSair}>Voltar para a vila</button></div>}
       {recompensa && <div className="vila-jogo-resultado"><h2>Partida encerrada!</h2><p>+{recompensa.xp} XP&nbsp; +{recompensa.coins} moedas</p><button onClick={onSair}>Voltar para a vila</button></div>}
     </div>

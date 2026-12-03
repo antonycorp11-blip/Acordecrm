@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
+import ArenaVila from './ArenaVila';
 
 interface ChordRushProps {
   onClose: () => void;
@@ -43,7 +44,13 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
   const [isCorrectFeedback, setIsCorrectFeedback] = useState<boolean | null>(null);
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [combo, setCombo] = useState(0);
+  const [bestCombo, setBestCombo] = useState(0);
+  const [lastPoints, setLastPoints] = useState(0);
   const [availableChords, setAvailableChords] = useState<typeof CHORDS>([]);
+
+  const scoreRef = useRef(0);
+  const gameOverCalledRef = useRef(false);
+  const nextLevelTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const generateLevel = useCallback(() => {
     setAvailableChords((prevAvailable) => {
@@ -65,43 +72,72 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
     });
   }, []);
 
-  useEffect(() => { if (daVila) generateLevel(); }, [daVila, generateLevel]);
+  useEffect(() => {
+    if (daVila) {
+      gameOverCalledRef.current = false;
+      generateLevel();
+    }
+  }, [daVila, generateLevel]);
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
-    if (gameState === 'playing') {
-      timer = setInterval(() => {
-        setTimeLeft((prev) => {
-          if (prev <= 1) {
-            handleGameOver();
-            return 0;
-          }
-          return prev - 2; // Decreases every 100ms
-        });
-      }, 100);
+    return () => {
+      if (nextLevelTimeoutRef.current) clearTimeout(nextLevelTimeoutRef.current);
+    };
+  }, []);
+
+  const handleGameOver = useCallback((dispararErro = false) => {
+    if (gameOverCalledRef.current) return;
+    gameOverCalledRef.current = true;
+    if (nextLevelTimeoutRef.current) {
+      clearTimeout(nextLevelTimeoutRef.current);
+      nextLevelTimeoutRef.current = null;
     }
+    if (dispararErro && daVila) {
+      window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
+    }
+    setGameState('gameover');
+    playRetroSound(150, 'sawtooth', 0.5);
+    setTimeout(() => playRetroSound(100, 'sawtooth', 0.8), 300);
+    onGameOver(scoreRef.current);
+  }, [daVila, onGameOver, playRetroSound]);
+
+  const handleGameOverRef = useRef(handleGameOver);
+  handleGameOverRef.current = handleGameOver;
+
+  useEffect(() => {
+    if (gameState !== 'playing') return;
+    const timer = setInterval(() => {
+      setTimeLeft((prev) => {
+        if (prev <= 1) {
+          setTimeout(() => handleGameOverRef.current(true), 0);
+          return 0;
+        }
+        return prev - 2; // Decreases every 100ms
+      });
+    }, 100);
     return () => clearInterval(timer);
   }, [gameState]);
 
   const startGame = () => {
+    if (nextLevelTimeoutRef.current) {
+      clearTimeout(nextLevelTimeoutRef.current);
+      nextLevelTimeoutRef.current = null;
+    }
+    gameOverCalledRef.current = false;
+    scoreRef.current = 0;
     setGameState('playing');
     setScore(0);
     setCombo(0);
+    setBestCombo(0);
+    setLastPoints(0);
     setTimeLeft(100);
     generateLevel();
     playRetroSound(880, 'square', 0.1);
     setTimeout(() => playRetroSound(1760, 'square', 0.25), 100);
   };
 
-  const handleGameOver = () => {
-    setGameState('gameover');
-    playRetroSound(150, 'sawtooth', 0.5);
-    setTimeout(() => playRetroSound(100, 'sawtooth', 0.8), 300);
-    onGameOver(score);
-  };
-
   const handleOptionClick = (option: string) => {
-    if (gameState !== 'playing') return;
+    if (gameState !== 'playing' || isCorrectFeedback !== null) return;
     setSelectedOption(option);
 
     if (option === currentChord.notes) {
@@ -110,21 +146,277 @@ export const ChordRush: React.FC<ChordRushProps> = ({ onClose, onGameOver, playR
       if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'acerto' }));
       const newCombo = combo + 1;
       setCombo(newCombo);
+      setBestCombo((b) => Math.max(b, newCombo));
       const points = 10 + (Math.min(newCombo, 5) * 2); // 10 base + up to 10 combo bonus
+      setLastPoints(points);
       
       playRetroSound(880, 'sine', 0.1);
       setTimeout(() => playRetroSound(1320, 'sine', 0.15), 100);
-      setScore((s) => s + points);
+      setScore((s) => {
+        const next = s + points;
+        scoreRef.current = next;
+        return next;
+      });
       setTimeLeft(100); // Reset time for next chord
-      setTimeout(generateLevel, 300);
+      nextLevelTimeoutRef.current = setTimeout(() => {
+        nextLevelTimeoutRef.current = null;
+        generateLevel();
+      }, 300);
     } else {
       // Wrong!
       setIsCorrectFeedback(false);
-      if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
       setCombo(0);
-      handleGameOver();
+      handleGameOver(true);
     }
   };
+
+  if (daVila) {
+    const badgeColors = [
+      'bg-cyan-400/20 text-cyan-200 border-cyan-300/30',
+      'bg-violet-400/20 text-violet-200 border-violet-300/30',
+      'bg-amber-400/20 text-amber-200 border-amber-300/30',
+      'bg-fuchsia-400/20 text-fuchsia-200 border-fuchsia-300/30',
+    ];
+
+    return (
+      <div
+        className="w-full h-[100dvh] overflow-hidden flex flex-col bg-gradient-to-br from-[#0b1026] via-[#191645] to-[#2e1044] text-white font-sans select-none"
+        style={{
+          paddingTop: 'max(6px, env(safe-area-inset-top))',
+          paddingBottom: 'max(8px, env(safe-area-inset-bottom))',
+          paddingLeft: 'max(10px, env(safe-area-inset-left))',
+          paddingRight: 'max(10px, env(safe-area-inset-right))',
+        }}
+      >
+        {/* Topo fino (máx. 40px) com sair, barra de tempo bem visível, combo e pontos */}
+        <header className="h-9 max-h-[40px] shrink-0 flex items-center gap-2.5 mb-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (gameState !== 'gameover' && score > 0 && !gameOverCalledRef.current) {
+                gameOverCalledRef.current = true;
+                onGameOver(score);
+              }
+              onClose();
+            }}
+            className="h-8 px-3 rounded-xl bg-white/10 hover:bg-white/20 active:scale-95 border border-white/15 text-xs font-bold text-white/95 transition cursor-pointer shrink-0 flex items-center gap-1"
+          >
+            <span>←</span>
+            <span>Sair</span>
+          </button>
+
+          <div className="hidden sm:flex items-center gap-1.5 shrink-0 px-2.5 h-8 rounded-xl bg-white/5 border border-white/10">
+            <span className="text-sm leading-none">⚡</span>
+            <span className="text-xs font-extrabold tracking-wide text-amber-300 uppercase">Chord Rush</span>
+          </div>
+
+          <div className="flex-1 min-w-[110px] h-6 rounded-full bg-slate-950/75 border border-white/15 p-0.5 relative overflow-hidden shadow-inner">
+            <div
+              className={`h-full rounded-full transition-all duration-100 bg-gradient-to-r ${
+                timeLeft > 50
+                  ? 'from-emerald-400 via-teal-400 to-cyan-400'
+                  : timeLeft > 25
+                    ? 'from-amber-400 to-orange-500'
+                    : 'from-rose-500 to-red-600'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(100, timeLeft))}%` }}
+            />
+            <div className="absolute inset-0 flex items-center justify-center gap-1 text-[11px] font-black tracking-wider text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+              <span>⏱</span>
+              <span>{Math.max(0, timeLeft)}%</span>
+            </div>
+          </div>
+
+          {combo > 0 && (
+            <div className="h-8 px-2.5 rounded-xl bg-gradient-to-r from-amber-500/25 to-orange-500/25 border border-amber-400/40 flex items-center gap-1 shrink-0">
+              <span className="text-xs leading-none">🔥</span>
+              <span className="text-xs font-black text-amber-300">x{combo}</span>
+            </div>
+          )}
+
+          <div className="h-8 px-3 rounded-xl bg-gradient-to-r from-indigo-500/30 to-fuchsia-500/30 border border-white/20 flex items-center gap-1.5 shrink-0">
+            <span className="text-xs leading-none">⭐</span>
+            <span className="text-sm font-black text-white tabular-nums">{score}</span>
+            <span className="text-[10px] font-bold text-indigo-200 uppercase">pts</span>
+          </div>
+        </header>
+
+        {/* Layout horizontal em 2 colunas */}
+        <main className="flex-1 min-h-0 flex flex-row gap-3">
+          {/* Coluna Esquerda: Arena da Vila com o personagem vs Desafinado */}
+          <section
+            className={`w-[48%] min-w-0 h-full rounded-2xl bg-slate-950/45 border p-2.5 flex flex-col justify-between gap-2 shadow-xl transition-colors duration-150 ${
+              isCorrectFeedback === true
+                ? 'border-emerald-400/80 bg-emerald-950/25'
+                : isCorrectFeedback === false || gameState === 'gameover'
+                  ? 'border-rose-500/75 bg-rose-950/25'
+                  : 'border-white/15'
+            }`}
+          >
+            <div className="flex items-center justify-between gap-2 shrink-0 px-0.5">
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-emerald-300/95 truncate">
+                ⚔️ Batalha na Vila
+              </span>
+              <span className="text-[11px] font-bold text-white/75 shrink-0">
+                {bestCombo > 0 ? `Recorde x${bestCombo}` : 'Acerte p/ atacar'}
+              </span>
+            </div>
+
+            <div className="flex-1 min-h-0 flex items-center justify-center overflow-hidden">
+              <ArenaVila
+                cenario="vila"
+                className="w-full h-auto max-h-full shadow-lg ring-1 ring-white/20"
+              />
+            </div>
+
+            <div className="shrink-0">
+              {isCorrectFeedback === true ? (
+                <div className="w-full py-1.5 px-3 rounded-xl bg-emerald-500/20 border border-emerald-400/40 text-center text-xs font-extrabold text-emerald-200 truncate">
+                  ⚔️ Golpe certeiro! +{lastPoints} pts{combo >= 3 ? ` · Combo x${combo}!` : ''}
+                </div>
+              ) : gameState === 'gameover' ? (
+                <div className="w-full py-1.5 px-3 rounded-xl bg-rose-500/20 border border-rose-400/40 text-center text-xs font-extrabold text-rose-200 truncate">
+                  💥 O Desafinado contra-atacou!
+                </div>
+              ) : (
+                <div className="w-full py-1.5 px-3 rounded-xl bg-white/5 border border-white/10 text-center text-xs font-semibold text-indigo-100/90 truncate">
+                  🎵 Escolha a cifra certa para golpear!
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Coluna Direita: Desafio / Opções 2x2 ou Game Over */}
+          {gameState === 'playing' && (
+            <section className="flex-1 min-w-0 h-full flex flex-col gap-2.5">
+              <div
+                className={`shrink-0 rounded-2xl px-4 py-2.5 border flex flex-col items-center justify-center text-center shadow-lg transition-colors duration-150 ${
+                  isCorrectFeedback === true
+                    ? 'bg-gradient-to-br from-emerald-600/40 to-teal-700/40 border-emerald-300/70'
+                    : 'bg-gradient-to-br from-indigo-600/35 via-purple-600/30 to-fuchsia-600/30 border-white/20'
+                }`}
+              >
+                <span className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-cyan-200/90">
+                  Qual é a cifra de
+                </span>
+                <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-white leading-tight mt-0.5 drop-shadow">
+                  {currentChord.name}
+                </h2>
+              </div>
+
+              <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-2 gap-2.5">
+                {options.map((opt, idx) => {
+                  const isSelected = selectedOption === opt;
+                  let btnStyle =
+                    'bg-gradient-to-b from-slate-800/90 to-slate-900/95 hover:from-indigo-600/90 hover:to-violet-700/90 text-white border-white/20 shadow-lg';
+
+                  if (isSelected && isCorrectFeedback === true) {
+                    btnStyle =
+                      'bg-gradient-to-b from-emerald-400 to-emerald-600 text-slate-950 border-emerald-200 shadow-lg shadow-emerald-500/30 scale-[1.02]';
+                  } else if (isSelected && isCorrectFeedback === false) {
+                    btnStyle =
+                      'bg-gradient-to-b from-rose-500 to-red-600 text-white border-rose-200 shadow-lg shadow-rose-500/30';
+                  }
+
+                  return (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => handleOptionClick(opt)}
+                      className={`min-h-[56px] h-full w-full rounded-2xl border-2 px-3 py-2 font-black text-2xl sm:text-3xl tracking-wide flex items-center justify-center relative active:scale-95 transition-all duration-100 cursor-pointer ${btnStyle}`}
+                    >
+                      <span
+                        className={`absolute top-2 left-2.5 w-5 h-5 rounded-lg border text-[10px] font-black flex items-center justify-center ${
+                          isSelected && isCorrectFeedback === true
+                            ? 'bg-slate-950/20 text-slate-950 border-slate-950/25'
+                            : badgeColors[idx % badgeColors.length]
+                        }`}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span className="drop-shadow-sm">{opt}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {gameState === 'gameover' && (
+            <section className="flex-1 min-w-0 h-full rounded-2xl bg-slate-950/55 border border-white/15 p-4 flex flex-col justify-between gap-2.5 shadow-xl">
+              <div className="text-center">
+                <span className="inline-block px-3 py-0.5 rounded-full bg-rose-500/20 border border-rose-400/35 text-[11px] font-extrabold uppercase tracking-wider text-rose-200">
+                  Fim de Jogo
+                </span>
+                <h2 className="text-xl sm:text-2xl font-black text-white mt-1 leading-tight">
+                  Boa batalha! 🎸
+                </h2>
+                <p className="text-xs text-indigo-200/90 mt-0.5">
+                  {currentChord.name} = <span className="font-black text-emerald-300">{currentChord.notes}</span>
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="rounded-xl bg-gradient-to-br from-amber-500/20 to-orange-500/15 border border-amber-300/30 px-3 py-2 text-center">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-200/90">
+                    Pontuação
+                  </span>
+                  <span className="block text-2xl font-black text-amber-300 tabular-nums">
+                    {score} XP
+                  </span>
+                </div>
+                <div className="rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 border border-cyan-300/30 px-3 py-2 text-center">
+                  <span className="block text-[10px] font-bold uppercase tracking-wider text-cyan-200/90">
+                    Maior Combo
+                  </span>
+                  <span className="block text-2xl font-black text-cyan-300 tabular-nums">
+                    x{bestCombo}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={startGame}
+                  className="min-h-[56px] rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 hover:from-emerald-300 hover:to-teal-400 text-slate-950 font-black text-sm px-3 active:scale-95 transition cursor-pointer shadow-lg shadow-emerald-500/20 flex items-center justify-center gap-1.5"
+                >
+                  <span>🔄</span>
+                  <span>Jogar de novo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="min-h-[56px] rounded-2xl bg-white/10 hover:bg-white/20 border border-white/20 text-white font-bold text-sm px-3 active:scale-95 transition cursor-pointer flex items-center justify-center gap-1.5"
+                >
+                  <span>🏘️</span>
+                  <span>Voltar</span>
+                </button>
+              </div>
+            </section>
+          )}
+
+          {gameState === 'start' && (
+            <section className="flex-1 min-w-0 h-full rounded-2xl bg-slate-950/55 border border-white/15 p-4 flex flex-col items-center justify-center text-center gap-4 shadow-xl">
+              <div>
+                <h2 className="text-2xl font-black text-amber-300">Chord Rush</h2>
+                <p className="text-xs text-indigo-100/85 mt-1 max-w-xs">
+                  Acerte a cifra de cada acorde para golpear o Desafinado antes que o tempo acabe!
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={startGame}
+                className="min-h-[56px] px-8 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-black text-base active:scale-95 transition cursor-pointer shadow-lg"
+              >
+                ▶ Começar
+              </button>
+            </section>
+          )}
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="bg-[#1d100a] border-8 border-black p-4 md:p-6 shadow-[8px_8px_0_#000] flex flex-col gap-5 relative text-[#f8ddd2] font-mono select-none w-full max-w-2xl mx-auto overflow-hidden">

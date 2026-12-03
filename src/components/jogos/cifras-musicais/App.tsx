@@ -33,6 +33,7 @@ import { NoteMapping, GameState, Meteor, Laser, Particle, Star, PowerUp, PowerUp
 import { modulesData } from "./data/modules";
 import { scenariosData } from "./data/scenarios";
 import { audio } from "./audio";
+import VilaMode from "./VilaMode";
 
 // Internal Canvas resolution constants
 const CANVAS_WIDTH = 500;
@@ -44,7 +45,14 @@ interface CifrasMusicaisProps {
   daVila?: boolean;
 }
 
-export default function App({ onClose, onGameOverProp, daVila = false }: CifrasMusicaisProps = {}) {
+export default function App(props: CifrasMusicaisProps = {}) {
+  if (props.daVila) {
+    return <VilaMode onClose={props.onClose} onGameOverProp={props.onGameOverProp} />;
+  }
+  return <CifrasMusicaisClassico {...props} />;
+}
+
+function CifrasMusicaisClassico({ onClose, onGameOverProp, daVila = false }: CifrasMusicaisProps = {}) {
   // --- STATE ---
   const [gameState, setGameState] = useState<GameState>({
     score: 0,

@@ -6,7 +6,7 @@
 import React, { useRef, useEffect, useState } from 'react';
 import { desenharBoneco } from '../../../acordeland/desenho';
 import { visualDaVila } from '../../../../lib/accordRecompensa';
-import { Volume2, RefreshCw, Play, Home, Award, Music, BookOpen } from 'lucide-react';
+import { Volume2, VolumeX, RefreshCw, Play, Home, Award, Music, BookOpen } from 'lucide-react';
 import { soundEngine } from '../soundEngine';
 import { Bird, Obstacle, FloatingText, Particle, AccuracyType, Lesson, UserStats } from '../types';
 
@@ -17,6 +17,9 @@ interface GameCanvasProps {
   onGameOver: (score: number, stats: { perfects: number; goods: number; misses: number; combo: number }) => void;
   onLessonComplete: (lessonId: number, score: number) => void;
   onGoHome: () => void;
+  onClose?: () => void;
+  isMuted?: boolean;
+  onMuteToggle?: () => void;
   userStats: UserStats;
 }
 
@@ -27,11 +30,27 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   onGameOver,
   onLessonComplete,
   onGoHome,
+  onClose,
+  isMuted = false,
+  onMuteToggle,
   userStats,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const visualVila = useRef(visualDaVila());
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasWrapRef = useRef<HTMLDivElement | null>(null);
+  const crashTimeoutRef = useRef<number | null>(null);
+
+  const worldHeight = daVila ? 360 : 500;
+  const floorY = daVila ? 316 : 440;
+  const jumpHeight = daVila ? 52 : 68;
+  const baseScrollFactor = daVila ? 145 : 125;
+
+  const getBirdX = (canvas?: HTMLCanvasElement | null) => {
+    if (!daVila) return 60;
+    const w = canvas ? canvas.width : 720;
+    return Math.min(180, Math.max(96, Math.round(w * 0.2)));
+  };
 
   // Dynamic Character Color styling
   const charId = userStats.selectedCharacterId || 'bird_classic';
@@ -46,7 +65,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [bpm, setBpm] = useState(mode === 'LESSON' && selectedLesson ? selectedLesson.bpm : 90);
-  const [hasStarted, setHasStarted] = useState(false);
+  const [hasStarted, setHasStarted] = useState(daVila);
   const [showStageSuccess, setShowStageSuccess] = useState(false);
 
   // Synchronization start states
@@ -91,9 +110,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
   // Game assets / positions
   const birdRef = useRef<Bird>({
-    y: 200,
+    y: daVila ? Math.round(floorY * 0.48) : 200,
     vy: 0,
-    size: 16,
+    size: daVila ? 14 : 16,
     angle: 0,
     flapTime: 0,
     pulseScale: 1,
@@ -110,16 +129,42 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     beatIntervalRef.current = 60 / bpm;
   }, [bpm]);
 
+  // Auto-start when opened from Accord Land + cleanup pending crash timeout on unmount
+  useEffect(() => {
+    if (daVila) {
+      handleReset();
+    }
+    return () => {
+      if (crashTimeoutRef.current !== null) {
+        window.clearTimeout(crashTimeoutRef.current);
+        crashTimeoutRef.current = null;
+      }
+    };
+  }, [daVila]);
+
   // Initial immediate launch of game loop
   useEffect(() => {
     if (!isPlaying) return;
-    
-    soundEngine.init();
-    startGameLoop();
+    if (!daVila) {
+      soundEngine.init();
+    }
+    const cleanup = startGameLoop();
+    return () => {
+      isPlayingRef.current = false;
+      if (cleanup) cleanup();
+    };
   }, [isPlaying]);
 
   // Reset function
   const handleReset = () => {
+    if (crashTimeoutRef.current !== null) {
+      window.clearTimeout(crashTimeoutRef.current);
+      crashTimeoutRef.current = null;
+    }
+    if (daVila) {
+      visualVila.current = visualDaVila();
+    }
+
     setScore(0);
     setCombo(0);
     setMaxCombo(0);
@@ -147,9 +192,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     missesRef.current = 0;
 
     birdRef.current = {
-      y: 220,
+      y: daVila ? Math.round(floorY * 0.48) : 220,
       vy: 0,
-      size: 16,
+      size: daVila ? 14 : 16,
       angle: 0,
       flapTime: 0,
       pulseScale: 1,
@@ -166,7 +211,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
     // Reset rhythms
     gameTimeRef.current = 0;
-    lastFrameTimeRef.current = performance.now();
+    lastFrameTimeRef.current = 0;
     
     const startBpm = mode === 'LESSON' && selectedLesson ? selectedLesson.bpm : 90;
     setBpm(startBpm);
@@ -191,8 +236,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     
     const interval = beatIntervalRef.current;
     const T = interval;
-    const H = 68; // Ideal jump height in pixels
+    const H = jumpHeight; // Ideal jump height in pixels
     const PERFECT_JUMP_VY = -Math.abs(H / (15 * T)); // Always negative = UPWARD in Canvas
+    const birdX = getBirdX(canvasRef.current);
     
     lastTapTimeRef.current = currentSecs;
     tapsCountRef.current += 1;
@@ -220,7 +266,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       birdRef.current.flapTime = 12;
       birdRef.current.pulseScale = 1.35;
       soundEngine.playPerfect();
-      spawnParticles(birdRef.current.size * 2, '#FF5F00');
+      spawnParticles(daVila ? 12 : birdRef.current.size * 2, daVila ? '#FACC15' : '#FF5F00');
     } else if (absDev <= 0.28) {
       accuracy = 'GOOD';
       goodsRef.current += 1;
@@ -229,7 +275,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       birdRef.current.flapTime = 10;
       birdRef.current.pulseScale = 1.2;
       soundEngine.playGood();
-      spawnParticles(birdRef.current.size, '#FFFDF9');
+      spawnParticles(daVila ? 8 : birdRef.current.size, daVila ? '#38BDF8' : '#FFFDF9');
     } else if (absDev <= 0.42) {
       accuracy = deviation < 0 ? 'EARLY' : 'LATE';
       birdRef.current.vy = PERFECT_JUMP_VY * 0.95;
@@ -263,14 +309,29 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       isSyncedRef.current = true;
       setIsSynced(true);
       soundEngine.playLevelUp();
-      
-      const scrollSpeed = (bpmRef.current / 100) * 2.2;
+
       const canvas = canvasRef.current;
-      const startX = canvas ? canvas.width + 100 : 460;
-      obstaclesRef.current = [
-        generateObstacle(startX, 0),
-        generateObstacle(startX + (beatIntervalRef.current * 4 * 60 * scrollSpeed), 1),
-      ];
+      if (daVila) {
+        const w = canvas ? canvas.width : 720;
+        const spacing = beatIntervalRef.current * 4 * (bpmRef.current / 100) * baseScrollFactor;
+        const firstX = Math.max(birdX + 260, Math.round(w * 0.65));
+        const initialObs: Obstacle[] = [];
+        let nextId = 0;
+        for (let x = firstX; x <= w + spacing; x += spacing) {
+          initialObs.push(generateObstacle(x, nextId++));
+        }
+        if (initialObs.length < 2) {
+          initialObs.push(generateObstacle(firstX + spacing, nextId++));
+        }
+        obstaclesRef.current = initialObs;
+      } else {
+        const scrollSpeed = (bpmRef.current / 100) * 2.2;
+        const startX = canvas ? canvas.width + 100 : 460;
+        obstaclesRef.current = [
+          generateObstacle(startX, 0),
+          generateObstacle(startX + (beatIntervalRef.current * 4 * 60 * scrollSpeed), 1),
+        ];
+      }
     }
 
     // Sync combo refs
@@ -317,8 +378,8 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     floatingTextsRef.current.push({
       id: Math.random().toString(),
       text: floatingLabel,
-      x: 70, // right above bird
-      y: birdRef.current.y - 12,
+      x: birdX + 10, // right above bird
+      y: birdRef.current.y - 16,
       color: floatingColor,
       accuracy,
       life: 1.0,
@@ -328,7 +389,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   // Keyboard binding for Spacebar
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.code === 'Space') {
+      if (e.code === 'Space' && !e.repeat) {
         e.preventDefault();
         handleJump();
       }
@@ -340,10 +401,11 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   // Spawn visual pixel-art particles
   const spawnParticles = (count: number, color: string) => {
     const b = birdRef.current;
+    const bx = getBirdX(canvasRef.current);
     for (let i = 0; i < count; i++) {
       particlesRef.current.push({
-        x: 60 + Math.random() * 8,
-        y: b.y + Math.random() * 8,
+        x: bx - (daVila ? 12 : 0) + Math.random() * 8,
+        y: b.y + (Math.random() - 0.5) * 10,
         vx: -(1.5 + Math.random() * 2), // blow to left
         vy: -1 + Math.random() * 2,
         size: 3 + Math.random() * 3,
@@ -374,25 +436,50 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
   // Core Game Loop
   const startGameLoop = () => {
     isPlayingRef.current = true;
-    let animId: number;
+    let animId = 0;
 
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Handle viewport size
-    canvas.width = 360;
-    canvas.height = 500;
+    const syncCanvasSize = () => {
+      if (!daVila) {
+        canvas.width = 360;
+        canvas.height = 500;
+        return;
+      }
+      const wrap = canvasWrapRef.current;
+      const w = wrap && wrap.clientWidth > 0 ? wrap.clientWidth : window.innerWidth;
+      const h = wrap && wrap.clientHeight > 0 ? wrap.clientHeight : Math.max(300, window.innerHeight - 36);
+      const aspect = h > 0 ? w / h : 16 / 9;
+      const targetH = worldHeight;
+      const targetW = Math.max(360, Math.min(1080, Math.round(targetH * aspect)));
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+    };
 
-    // Setup first obstacle
-    // Distance between obstacles in terms of beats: let's make it 4 beats!
-    // At BPM, we place them cleanly
-    const scrollSpeed = (bpmRef.current / 100) * 2.2;
-    obstaclesRef.current = [
-      generateObstacle(canvas.width + 100, 0),
-      generateObstacle(canvas.width + 100 + (beatIntervalRef.current * 4 * 60 * scrollSpeed), 1),
-    ];
+    syncCanvasSize();
+
+    let resizeObserver: ResizeObserver | null = null;
+    if (daVila) {
+      window.addEventListener('resize', syncCanvasSize);
+      if (typeof ResizeObserver !== 'undefined' && canvasWrapRef.current) {
+        resizeObserver = new ResizeObserver(syncCanvasSize);
+        resizeObserver.observe(canvasWrapRef.current);
+      }
+    }
+
+    // Setup initial obstacles (only in non-vila mode; vila spawns on first tap)
+    if (!daVila) {
+      const scrollSpeed = (bpmRef.current / 100) * 2.2;
+      obstaclesRef.current = [
+        generateObstacle(canvas.width + 100, 0),
+        generateObstacle(canvas.width + 100 + (beatIntervalRef.current * 4 * 60 * scrollSpeed), 1),
+      ];
+    }
 
     const loop = (timestamp: number) => {
       if (!isPlayingRef.current) return;
@@ -417,11 +504,42 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     };
 
     animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
+    return () => {
+      cancelAnimationFrame(animId);
+      if (daVila) {
+        window.removeEventListener('resize', syncCanvasSize);
+        if (resizeObserver) {
+          resizeObserver.disconnect();
+        }
+      }
+    };
   };
 
   // Obstacle Generation
   const generateObstacle = (xPosition: number, idx: number): Obstacle => {
+    if (daVila) {
+      const gap = mode === 'LESSON' && selectedLesson ? (116 - selectedLesson.id * 6) : 104;
+      const minHeight = 44;
+      const maxTop = floorY - gap - 44;
+      const topHeight = minHeight + Math.random() * Math.max(20, maxTop - minHeight);
+      const bottomHeight = worldHeight - topHeight - gap;
+      const isMoving = (mode === 'LESSON' && selectedLesson && selectedLesson.id >= 3) ||
+                       (mode === 'ENDLESS' && scoreRef.current > 6);
+
+      return {
+        id: idx,
+        x: xPosition,
+        topHeight,
+        bottomHeight,
+        passed: false,
+        width: 58,
+        isMoving,
+        direction: Math.random() > 0.5 ? 1 : -1,
+        range: 28 + Math.random() * 24,
+        initialTopHeight: topHeight,
+      };
+    }
+
     const gap = mode === 'LESSON' && selectedLesson ? (130 - selectedLesson.id * 8) : 105; // gap gets narrower
     const minHeight = 50;
     const maxHeight = 300;
@@ -448,13 +566,17 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
   // Update Game Logic
   const updateGame = (canvas: HTMLCanvasElement, dt: number) => {
+    const birdX = getBirdX(canvas);
+
     // 1. Process Metronome Clock Beep
     const currentSecs = gameTimeRef.current;
     if (currentSecs >= nextBeatTimeRef.current) {
       beatsInSessionRef.current += 1;
       const isStrong = beatsInSessionRef.current % 4 === 1;
       
-      soundEngine.playTick(isStrong);
+      if (!daVila || isSyncedRef.current) {
+        soundEngine.playTick(isStrong);
+      }
       
       // Flash glowing ring on the bird in rhythm
       birdRef.current.pulseScale = 1.25;
@@ -466,24 +588,39 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     // 2. Physics - Bird falling (Balanced snappier gravity, perfectly frame-rate and metronome-BPM corrected)
     const b = birdRef.current;
     const T = beatIntervalRef.current;
-    const H = 68; // Match the tap jump height
-    const PHYSICS_GRAVITY = H / (7.5 * T * T);
-    b.vy += PHYSICS_GRAVITY * dt;
-    
-    // Cap vertical velocities (Terminal Velocity limits) to scale dynamically with the metronome BPM
+    const H = jumpHeight; // Match the tap jump height
     const PERFECT_JUMP_VY = -H / (15 * T);
-    const TERMINAL_VELOCITY = -PERFECT_JUMP_VY * 1.5; // Scale with peak velocity
-    const MAX_UPWARD_VELOCITY = PERFECT_JUMP_VY * 1.5; // Scale with peak velocity
-    b.vy = Math.max(MAX_UPWARD_VELOCITY, Math.min(TERMINAL_VELOCITY, b.vy));
-    
-    b.y += b.vy * (60 * dt); // frame-rate independent vertical motion scaling
+
+    if (daVila && !isSyncedRef.current) {
+      // Gentle hover before the first tap in Accord Land mode
+      b.y = floorY * 0.48 + Math.sin(gameTimeRef.current * 4.5) * 9;
+      b.vy = 0;
+      b.angle = Math.sin(gameTimeRef.current * 4.5) * 0.08;
+    } else {
+      const PHYSICS_GRAVITY = H / (7.5 * T * T);
+      b.vy += PHYSICS_GRAVITY * dt;
+      
+      // Cap vertical velocities (Terminal Velocity limits) to scale dynamically with the metronome BPM
+      const TERMINAL_VELOCITY = -PERFECT_JUMP_VY * 1.5; // Scale with peak velocity
+      const MAX_UPWARD_VELOCITY = PERFECT_JUMP_VY * 1.5; // Scale with peak velocity
+      b.vy = Math.max(MAX_UPWARD_VELOCITY, Math.min(TERMINAL_VELOCITY, b.vy));
+      
+      b.y += b.vy * (60 * dt); // frame-rate independent vertical motion scaling
+
+      // Dynamic rotation angle based on vertical speed
+      b.angle = daVila
+        ? Math.max(-0.35, Math.min(0.45, b.vy * (0.11 * (0.5 / T))))
+        : Math.max(-0.4, Math.min(0.6, b.vy * (0.12 * (0.5 / T))));
+    }
 
     // If combo is high (5 or more), spawn blazing fire trail particles
     if (comboRef.current >= 5 && Math.random() < 0.5) {
-      const colors = ['#EF4444', '#F97316', '#F59E0B', '#FFD700']; // Red, orange, amber, gold
+      const colors = daVila
+        ? ['#FACC15', '#38BDF8', '#FB7185', '#34D399']
+        : ['#EF4444', '#F97316', '#F59E0B', '#FFD700'];
       const randomColor = colors[Math.floor(Math.random() * colors.length)];
       particlesRef.current.push({
-        x: 60 - b.size / 2 - Math.random() * 5,
+        x: birdX - b.size / 2 - Math.random() * 5,
         y: b.y + (Math.random() - 0.5) * 10,
         vx: -1.5 - Math.random() * 2, // shoot backwards
         vy: -0.5 + Math.random() * 1.0,
@@ -493,9 +630,6 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         maxLife: 15 + Math.random() * 10,
       });
     }
-
-    // Dynamic rotation angle based on vertical speed
-    b.angle = Math.max(-0.4, Math.min(0.6, b.vy * (0.12 * (0.5 / T))));
 
     // Decaying pulse scale
     if (b.pulseScale > 1.0) {
@@ -510,43 +644,50 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     }
 
     // Check bottom/top boundaries
-    if (b.y + b.size > 440) {
+    if (b.y + b.size > floorY) {
       if (!isSyncedRef.current) {
         // Safe bounce back up in pre-sync state so they can't die!
-        b.y = 220;
+        b.y = daVila ? floorY * 0.48 : 220;
         b.vy = PERFECT_JUMP_VY * 0.5;
         soundEngine.playGood();
       } else {
         // Hit bottom - GameOver
-        triggerCrash(canvas.height - 60);
+        triggerCrash(floorY - b.size, birdX);
         return;
       }
     }
-    if (b.y - b.size < 5) {
-      b.y = 5 + b.size;
+    const topCeiling = daVila ? 34 : 5;
+    if (b.y - b.size < topCeiling) {
+      b.y = topCeiling + b.size;
       b.vy = -PERFECT_JUMP_VY * 0.1; // Gentle downward push so the bird bounces nicely and never sticks to the top!
     }
 
     // 3. Scroll and update obstacles
     if (isSyncedRef.current) {
-      const scrollSpeed = (bpmRef.current / 100) * 125 * dt; // proportional scroll speed
+      const scrollSpeed = (bpmRef.current / 100) * baseScrollFactor * dt; // proportional scroll speed
+      const flowAhead = daVila ? birdX + 200 : 240;
+      const flowBehind = daVila ? birdX - 80 : -40;
       
       obstaclesRef.current.forEach((obs) => {
         obs.x -= scrollSpeed;
 
-        const defaultGap = mode === 'LESSON' && selectedLesson ? (130 - selectedLesson.id * 8) : 105;
+        const defaultGap = daVila
+          ? (mode === 'LESSON' && selectedLesson ? (116 - selectedLesson.id * 6) : 104)
+          : (mode === 'LESSON' && selectedLesson ? (130 - selectedLesson.id * 8) : 105);
         
         // Dynamically adjust gap based on rhythm precision! (0.70x to 1.45x)
         const dynamicGap = defaultGap * rhythmAccuracyRatingRef.current;
         const defaultTop = obs.initialTopHeight;
-        const defaultBottom = 500 - defaultTop - dynamicGap;
+        const defaultBottom = worldHeight - defaultTop - dynamicGap;
 
-        if (comboRef.current > 0 && obs.x < 240 && obs.x + obs.width > -40) {
+        if (comboRef.current > 0 && obs.x < flowAhead && obs.x + obs.width > flowBehind) {
           // RHYTHMIC FLOW STATE: Pipes open up and align with the bird's vertical position
-          // Aligning is even easier when the player has higher precision!
-          const targetGap = Math.max(90, 135 * rhythmAccuracyRatingRef.current);
-          const targetTop = Math.max(40, Math.min(460 - targetGap, b.y - targetGap / 2));
-          const targetBottom = 500 - targetTop - targetGap;
+          const targetGap = daVila
+            ? Math.max(88, Math.min(130, 114 * rhythmAccuracyRatingRef.current))
+            : Math.max(90, 135 * rhythmAccuracyRatingRef.current);
+          const maxBottomY = daVila ? floorY - 34 : 460;
+          const targetTop = Math.max(40, Math.min(maxBottomY - targetGap, b.y - targetGap / 2));
+          const targetBottom = worldHeight - targetTop - targetGap;
 
           // Smoothly morph to flow state targets
           obs.topHeight += (targetTop - obs.topHeight) * 6.5 * dt;
@@ -555,12 +696,12 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
           // Standard / Restoring state
           if (obs.isMoving) {
             // Handle standard moving obstacles
-            const speed = 35 * dt;
+            const speed = (daVila ? 28 : 35) * dt;
             obs.topHeight += obs.direction * speed;
             
             // Boundaries
-            const minTop = 60;
-            const maxTop = 260;
+            const minTop = daVila ? 42 : 60;
+            const maxTop = daVila ? Math.max(70, floorY - dynamicGap - 42) : 260;
             if (obs.topHeight < minTop) {
               obs.topHeight = minTop;
               obs.direction = 1;
@@ -568,7 +709,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
               obs.topHeight = maxTop;
               obs.direction = -1;
             }
-            obs.bottomHeight = 500 - obs.topHeight - dynamicGap;
+            obs.bottomHeight = worldHeight - obs.topHeight - dynamicGap;
           } else {
             // Smoothly restore to static position with dynamic gap adjustment
             obs.topHeight += (defaultTop - obs.topHeight) * 6.5 * dt;
@@ -577,11 +718,13 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         }
 
         // Apply strict safety limits to prevent pipe boundaries from going off-screen
-        if (obs.topHeight < 40) obs.topHeight = 40;
-        if (obs.bottomHeight < 40) obs.bottomHeight = 40;
+        const minPipeTop = daVila ? 38 : 40;
+        const minPipeBottom = daVila ? worldHeight - floorY + 34 : 40;
+        if (obs.topHeight < minPipeTop) obs.topHeight = minPipeTop;
+        if (obs.bottomHeight < minPipeBottom) obs.bottomHeight = minPipeBottom;
 
         // Check pass
-        if (!obs.passed && obs.x + obs.width < 60) {
+        if (!obs.passed && obs.x + obs.width < birdX) {
           obs.passed = true;
           scoreRef.current += 1;
           setScore(scoreRef.current);
@@ -605,9 +748,9 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
             floatingTextsRef.current.push({
               id: Math.random().toString(),
               text: `VELOCIDADE UP! ${newBpm} BPM`,
-              x: 50,
-              y: 160,
-              color: '#FF5F00',
+              x: daVila ? Math.round(canvas.width * 0.42) : 50,
+              y: daVila ? 110 : 160,
+              color: daVila ? '#FACC15' : '#FF5F00',
               accuracy: 'PERFECT',
               life: 1.2,
             });
@@ -616,7 +759,19 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
       });
 
       // Clean off-screen obstacles and keep generating
-      if (obstaclesRef.current.length > 0 && obstaclesRef.current[0].x + obstaclesRef.current[0].width < -20) {
+      if (daVila) {
+        while (obstaclesRef.current.length > 0 && obstaclesRef.current[0].x + obstaclesRef.current[0].width < -30) {
+          obstaclesRef.current.shift();
+        }
+        const spacing = beatIntervalRef.current * 4 * (bpmRef.current / 100) * baseScrollFactor;
+        let lastObstacle = obstaclesRef.current[obstaclesRef.current.length - 1];
+        while (!lastObstacle || lastObstacle.x < canvas.width + 60) {
+          const nextX = lastObstacle ? Math.max(canvas.width + 40, lastObstacle.x + spacing) : canvas.width + 80;
+          const nextId = lastObstacle ? lastObstacle.id + 1 : 0;
+          lastObstacle = generateObstacle(nextX, nextId);
+          obstaclesRef.current.push(lastObstacle);
+        }
+      } else if (obstaclesRef.current.length > 0 && obstaclesRef.current[0].x + obstaclesRef.current[0].width < -20) {
         obstaclesRef.current.shift();
         
         // Calculate where to spawn next based on clean beat spacing (spaced exactly 4 beats apart!)
@@ -651,9 +806,10 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     // 7. Collision Check
     if (isSyncedRef.current) {
       obstaclesRef.current.forEach((obs) => {
-        const bx = 60; // Fixed bird X
+        if (!isPlayingRef.current) return;
+        const bx = birdX;
         const by = b.y;
-        const r = b.size - 2;
+        const r = daVila ? b.size - 3 : b.size - 2;
 
         // Pipe borders
         const pipeLeft = obs.x;
@@ -661,22 +817,22 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
         if (bx + r > pipeLeft && bx - r < pipeRight) {
           // Horizontal intersection. Check vertical openings
-          if (by - r < obs.topHeight || by + r > 500 - obs.bottomHeight) {
-            triggerCrash(by);
+          if (by - r < obs.topHeight || by + r > worldHeight - obs.bottomHeight) {
+            triggerCrash(by, bx);
           }
         }
       });
     }
 
     // 8. Background Parallax Offset & Shooting Stars updates
-    const currentScrollSpeed = isSyncedRef.current ? ((bpmRef.current / 100) * 125) : 15;
+    const currentScrollSpeed = isSyncedRef.current ? ((bpmRef.current / 100) * baseScrollFactor) : (daVila ? 35 : 15);
     bgScrollXRef.current += currentScrollSpeed * dt;
 
     // Spawn random shooting stars occasionally
     if (Math.random() < 0.015 && shootingStarsRef.current.length < 3) {
       shootingStarsRef.current.push({
         x: Math.random() * canvas.width,
-        y: Math.random() * 160,
+        y: Math.random() * (daVila ? 120 : 160),
         speedX: -220 - Math.random() * 120,
         speedY: 120 + Math.random() * 100,
         life: 0,
@@ -693,14 +849,16 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     });
   };
 
-  const triggerCrash = (y: number) => {
+  const triggerCrash = (y: number, x = 60) => {
+    if (!isPlayingRef.current) return;
     isPlayingRef.current = false;
     soundEngine.playCrash();
     screenShakeRef.current = 10;
-    spawnExplosion(60, y);
+    spawnExplosion(x, y);
 
     // Wait a brief moment before navigating to game over screen to let the explosion finish
-    setTimeout(() => {
+    crashTimeoutRef.current = window.setTimeout(() => {
+      crashTimeoutRef.current = null;
       setIsPlaying(false);
       onGameOver(scoreRef.current, {
         perfects: perfectsRef.current,
@@ -708,7 +866,7 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
         misses: missesRef.current,
         combo: maxComboRef.current,
       });
-    }, 1000);
+    }, daVila ? 700 : 1000);
   };
 
   const triggerStageSuccess = () => {
@@ -722,8 +880,706 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
     }
   };
 
+  // Helper for rounded rectangles compatible with older Android WebViews
+  const drawRoundedRectPath = (
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    r: number
+  ) => {
+    const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  };
+
+  // Render Accord Land Landscape Edition (daVila = true)
+  const renderVilaGame = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => {
+    const W = canvas.width;
+    const H = canvas.height;
+    const birdX = getBirdX(canvas);
+    const currentBpm = bpmRef.current;
+    const bgScrollX = bgScrollXRef.current;
+    const nowSec = gameTimeRef.current;
+
+    const lastBeatTime = nextBeatTimeRef.current - beatIntervalRef.current;
+    const beatProgress = Math.max(0, Math.min(1, (nowSec - lastBeatTime) / beatIntervalRef.current));
+    const beatPulse = Math.max(0, 1 - beatProgress * 3.2);
+
+    ctx.save();
+
+    // Screen Shake effect
+    if (screenShakeRef.current > 0) {
+      const dx = (Math.random() - 0.5) * screenShakeRef.current;
+      const dy = (Math.random() - 0.5) * screenShakeRef.current;
+      ctx.translate(dx, dy);
+    }
+
+    // 1. Vibrant Sky Gradient by BPM mood
+    let skyTop = '#1d4ed8';
+    let skyMid = '#38bdf8';
+    let skyBot = '#bae6fd';
+    let farHillColor = '#60a5fa';
+    let nearHillColor = '#22c55e';
+    let nearHillDark = '#15803d';
+    let cloudColor = '#ffffff';
+    let isNight = false;
+
+    if (currentBpm >= 165) {
+      skyTop = '#1e1b4b';
+      skyMid = '#9d174d';
+      skyBot = '#f97316';
+      farHillColor = '#4c1d95';
+      nearHillColor = '#312e81';
+      nearHillDark = '#1e1b4b';
+      cloudColor = '#fed7aa';
+      isNight = true;
+    } else if (currentBpm >= 140) {
+      skyTop = '#0f172a';
+      skyMid = '#3b0764';
+      skyBot = '#7c3aed';
+      farHillColor = '#312e81';
+      nearHillColor = '#1e3a5f';
+      nearHillDark = '#0f172a';
+      cloudColor = '#e9d5ff';
+      isNight = true;
+    } else if (currentBpm >= 110) {
+      skyTop = '#312e81';
+      skyMid = '#ec4899';
+      skyBot = '#fdba74';
+      farHillColor = '#9d4edd';
+      nearHillColor = '#15803d';
+      nearHillDark = '#14532d';
+      cloudColor = '#ffedd5';
+      isNight = false;
+    }
+
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, floorY);
+    skyGrad.addColorStop(0, skyTop);
+    skyGrad.addColorStop(0.55, skyMid);
+    skyGrad.addColorStop(1, skyBot);
+    ctx.fillStyle = skyGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. Stars (in night/aurora moods) + Sun / Moon
+    if (isNight) {
+      ctx.save();
+      for (let i = 0; i < 28; i++) {
+        const sx = ((i * 97 + 31 - bgScrollX * 0.04) % (W + 40) + (W + 40)) % (W + 40) - 20;
+        const sy = 38 + ((i * 53) % Math.max(40, floorY - 120));
+        const twinkle = 0.35 + Math.sin(nowSec * 4 + i * 1.7) * 0.35 + beatPulse * 0.25;
+        ctx.fillStyle = '#ffffff';
+        ctx.globalAlpha = Math.max(0.15, Math.min(1, twinkle));
+        const sz = i % 3 === 0 ? 2.5 : 1.5;
+        ctx.fillRect(sx, sy, sz, sz);
+      }
+      ctx.restore();
+    }
+
+    // Sun or Moon pulsing gently to the beat
+    const orbX = W - 86;
+    const orbY = 74;
+    const orbR = 22 * (1 + beatPulse * 0.07);
+    ctx.save();
+    ctx.fillStyle = isNight ? 'rgba(224, 231, 255, 0.16)' : 'rgba(254, 240, 138, 0.24)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR * 2.0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isNight ? 'rgba(224, 231, 255, 0.28)' : 'rgba(254, 240, 138, 0.38)';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR * 1.4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = isNight ? '#f8fafc' : '#fef08a';
+    ctx.beginPath();
+    ctx.arc(orbX, orbY, orbR, 0, Math.PI * 2);
+    ctx.fill();
+    if (isNight) {
+      ctx.fillStyle = skyMid;
+      ctx.beginPath();
+      ctx.arc(orbX - orbR * 0.42, orbY - orbR * 0.14, orbR * 0.92, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 3. Fluffy Parallax Clouds (2 depth layers)
+    const drawCloud = (cx: number, cy: number, s: number, alpha: number) => {
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.fillStyle = cloudColor;
+      ctx.beginPath();
+      ctx.arc(cx, cy, 14 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 15 * s, cy - 5 * s, 18 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 32 * s, cy - 1 * s, 14 * s, 0, Math.PI * 2);
+      ctx.arc(cx + 16 * s, cy + 5 * s, 13 * s, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    const cloudSpan = Math.max(W + 160, 640);
+    const farCloudCount = Math.ceil(cloudSpan / 190);
+    for (let i = 0; i < farCloudCount; i++) {
+      const rawX = i * 190 - bgScrollX * 0.12;
+      const cx = ((rawX % cloudSpan) + cloudSpan) % cloudSpan - 70;
+      const cy = 62 + (i % 3) * 26;
+      drawCloud(cx, cy, 0.85 + (i % 2) * 0.15, isNight ? 0.25 : 0.6);
+    }
+    const nearCloudCount = Math.ceil(cloudSpan / 230);
+    for (let i = 0; i < nearCloudCount; i++) {
+      const rawX = i * 230 + 95 - bgScrollX * 0.24;
+      const cx = ((rawX % cloudSpan) + cloudSpan) % cloudSpan - 80;
+      const cy = 92 + (i % 2) * 34;
+      drawCloud(cx, cy, 1.05 + (i % 2) * 0.2, isNight ? 0.35 : 0.82);
+    }
+
+    // 4. Far Rolling Hills + Subtle Musical Equalizer Silhouette
+    ctx.save();
+    ctx.fillStyle = farHillColor;
+    ctx.globalAlpha = 0.55;
+    const farOffset = bgScrollX * 0.18;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    for (let x = 0; x <= W + 24; x += 24) {
+      const hillY = floorY - 58 - Math.sin((x + farOffset) * 0.011) * 22 - Math.cos((x + farOffset) * 0.023) * 10 - beatPulse * 3;
+      ctx.lineTo(x, hillY);
+    }
+    ctx.lineTo(W, floorY);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Subtle glowing beat equalizer bars behind near hills
+    ctx.save();
+    const barW = 14;
+    const barGap = 14;
+    const barCount = Math.ceil(W / (barW + barGap));
+    ctx.fillStyle = isNight ? 'rgba(244, 114, 182, 0.18)' : 'rgba(255, 255, 255, 0.22)';
+    for (let i = 0; i < barCount; i++) {
+      const hBar = 14 + Math.sin(nowSec * 3 + i * 0.9) * 8 + beatPulse * 24 * (0.4 + Math.abs(Math.sin(i * 1.4)) * 0.6);
+      const bx = i * (barW + barGap) + 6;
+      ctx.fillRect(bx, floorY - 18 - hBar, barW, hBar + 18);
+    }
+    ctx.restore();
+
+    // 5. Near Rolling Accord Land Hills + Stylized Trees
+    const nearOffset = bgScrollX * 0.36;
+    ctx.save();
+    ctx.fillStyle = nearHillColor;
+    ctx.beginPath();
+    ctx.moveTo(0, floorY);
+    for (let x = 0; x <= W + 20; x += 20) {
+      const hillY = floorY - 30 - Math.sin((x + nearOffset) * 0.017) * 14 - Math.sin((x + nearOffset) * 0.009) * 8 - beatPulse * 2;
+      ctx.lineTo(x, hillY);
+    }
+    ctx.lineTo(W, floorY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Small decorative Accord Land trees along the near hills
+    const treeSpan = Math.max(W + 140, 560);
+    const treeCount = Math.ceil(treeSpan / 130);
+    for (let i = 0; i < treeCount; i++) {
+      const tx = (((i * 130 + 40 - nearOffset) % treeSpan) + treeSpan) % treeSpan - 40;
+      const baseHillY = floorY - 26 - Math.sin((tx + nearOffset) * 0.017) * 12;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(tx - 2, baseHillY - 10, 4, 12);
+      ctx.fillStyle = nearHillDark;
+      ctx.beginPath();
+      ctx.arc(tx, baseHillY - 15, 10, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = nearHillColor;
+      ctx.beginPath();
+      ctx.arc(tx - 2, baseHillY - 17, 6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // 6. Colorful Instrument-Themed Pipes
+    const drawInstrumentColumn = (
+      x: number,
+      y: number,
+      w: number,
+      h: number,
+      isTop: boolean,
+      styleIdx: number,
+      isFlow: boolean
+    ) => {
+      if (h <= 0) return;
+      const capH = 18;
+      const capY = isTop ? y + h - capH : y;
+      const bodyY = isTop ? y : y + capH;
+      const bodyH = Math.max(0, h - capH);
+
+      ctx.save();
+
+      // Rhythmic flow glow around the opening
+      if (isFlow) {
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.28)';
+        drawRoundedRectPath(ctx, x - 9, capY - 4, w + 18, capH + 8, 9);
+        ctx.fill();
+      }
+
+      if (styleIdx === 0) {
+        // ---- INSTRUMENTO 1: TROMPETE / SAXOFONE DOURADO ----
+        const bodyGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+        bodyGrad.addColorStop(0, '#b45309');
+        bodyGrad.addColorStop(0.32, '#fde047');
+        bodyGrad.addColorStop(0.62, '#f59e0b');
+        bodyGrad.addColorStop(1, '#92400e');
+
+        if (bodyH > 0) {
+          ctx.fillStyle = bodyGrad;
+          ctx.fillRect(x + 4, bodyY, w - 8, bodyH);
+          // Metallic highlight stripe
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.35)';
+          ctx.fillRect(x + 12, bodyY, 6, bodyH);
+          // 3 shiny brass valve pistons along the shaft
+          const valveStart = bodyY + 14;
+          for (let v = 0; v < 3; v++) {
+            const vy = valveStart + v * 20;
+            if (vy + 6 < bodyY + bodyH - 8) {
+              ctx.fillStyle = '#fef9c3';
+              ctx.beginPath();
+              ctx.arc(x + w / 2, vy, 5.5, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.strokeStyle = '#78350f';
+              ctx.lineWidth = 1.5;
+              ctx.stroke();
+            }
+          }
+          ctx.strokeStyle = 'rgba(69, 26, 3, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 4, bodyY, w - 8, bodyH);
+        }
+
+        // Flared golden trumpet bell cap
+        const bellGrad = ctx.createLinearGradient(x - 6, 0, x + w + 6, 0);
+        bellGrad.addColorStop(0, '#b45309');
+        bellGrad.addColorStop(0.35, '#fef08a');
+        bellGrad.addColorStop(0.7, '#f59e0b');
+        bellGrad.addColorStop(1, '#78350f');
+        ctx.fillStyle = bellGrad;
+        drawRoundedRectPath(ctx, x - 6, capY, w + 12, capH, 7);
+        ctx.fill();
+        ctx.strokeStyle = isFlow ? '#fef08a' : 'rgba(69, 26, 3, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Bell inner rim line
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(x - 2, isTop ? capY + capH - 4 : capY + 2, w + 4, 2);
+      } else if (styleIdx === 1) {
+        // ---- INSTRUMENTO 2: TORRE DE PIANO COLORIDA ----
+        if (bodyH > 0) {
+          ctx.fillStyle = '#312e81';
+          ctx.fillRect(x, bodyY, w, bodyH);
+
+          // Alternating white & black piano keys horizontally
+          const keyH = 14;
+          const keys = Math.floor(bodyH / keyH);
+          for (let k = 0; k < keys; k++) {
+            const ky = bodyY + k * keyH;
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(x + 4, ky + 1, w - 8, keyH - 2);
+            // Black sharp/flat key on alternating rows (skip 3rd/7th like real piano!)
+            const mod = k % 7;
+            if (mod !== 2 && mod !== 6) {
+              ctx.fillStyle = '#0f172a';
+              ctx.fillRect(x + w - 26, ky - 3, 22, 8);
+              ctx.fillStyle = '#334155';
+              ctx.fillRect(x + w - 24, ky - 2, 16, 2);
+            }
+          }
+          ctx.strokeStyle = 'rgba(15, 23, 42, 0.5)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x, bodyY, w, bodyH);
+        }
+
+        // Violet-magenta piano cap
+        const capGrad = ctx.createLinearGradient(x - 4, capY, x + w + 4, capY + capH);
+        capGrad.addColorStop(0, '#7c3aed');
+        capGrad.addColorStop(0.5, '#c084fc');
+        capGrad.addColorStop(1, '#db2777');
+        ctx.fillStyle = capGrad;
+        drawRoundedRectPath(ctx, x - 4, capY, w + 8, capH, 6);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.3)';
+        ctx.fillRect(x + 2, capY + 3, w - 4, 3);
+        ctx.strokeStyle = isFlow ? '#fde047' : 'rgba(30, 27, 75, 0.6)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else if (styleIdx === 2) {
+        // ---- INSTRUMENTO 3: BRAÇO DE VIOLÃO / GUITARRA ----
+        if (bodyH > 0) {
+          const woodGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+          woodGrad.addColorStop(0, '#9a3412');
+          woodGrad.addColorStop(0.5, '#ea580c');
+          woodGrad.addColorStop(1, '#7c2d12');
+          ctx.fillStyle = woodGrad;
+          ctx.fillRect(x + 2, bodyY, w - 4, bodyH);
+
+          // Silver horizontal frets + pearl dots
+          const fretStep = 20;
+          for (let fy = bodyY + 14; fy < bodyY + bodyH - 4; fy += fretStep) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.fillRect(x + 4, fy, w - 8, 2);
+            if (((fy - bodyY) / fretStep) % 2 === 1 && fy + 10 < bodyY + bodyH) {
+              ctx.fillStyle = '#fef3c7';
+              ctx.beginPath();
+              ctx.arc(x + w / 2, fy + 10, 3, 0, Math.PI * 2);
+              ctx.fill();
+            }
+          }
+
+          // 4 shimmering guitar strings
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.6)';
+          for (let s = 0; s < 4; s++) {
+            const sx = x + 12 + s * ((w - 24) / 3);
+            ctx.fillRect(sx, bodyY, 1.4, bodyH);
+          }
+
+          ctx.strokeStyle = 'rgba(67, 20, 7, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 2, bodyY, w - 4, bodyH);
+        }
+
+        // Turquoise guitar nut/headstock cap
+        const nutGrad = ctx.createLinearGradient(x - 4, 0, x + w + 4, 0);
+        nutGrad.addColorStop(0, '#0891b2');
+        nutGrad.addColorStop(0.4, '#22d3ee');
+        nutGrad.addColorStop(1, '#0e7490');
+        ctx.fillStyle = nutGrad;
+        drawRoundedRectPath(ctx, x - 4, capY, w + 8, capH, 6);
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x + 2, capY + 3, w - 4, 3);
+        ctx.strokeStyle = isFlow ? '#fde047' : 'rgba(14, 116, 144, 0.7)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      } else {
+        // ---- INSTRUMENTO 4: FLAUTA / CLARINETE ESMERALDA ----
+        if (bodyH > 0) {
+          const fluteGrad = ctx.createLinearGradient(x, 0, x + w, 0);
+          fluteGrad.addColorStop(0, '#0f766e');
+          fluteGrad.addColorStop(0.35, '#5eead4');
+          fluteGrad.addColorStop(0.65, '#14b8a6');
+          fluteGrad.addColorStop(1, '#115e59');
+          ctx.fillStyle = fluteGrad;
+          ctx.fillRect(x + 4, bodyY, w - 8, bodyH);
+
+          // Metallic vertical highlight
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.32)';
+          ctx.fillRect(x + 11, bodyY, 5, bodyH);
+
+          // Silver flute tone-hole keys
+          for (let ky = bodyY + 14; ky < bodyY + bodyH - 10; ky += 20) {
+            ctx.fillStyle = '#e2e8f0';
+            ctx.beginPath();
+            ctx.arc(x + w / 2, ky, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(x + w / 2, ky, 3.3, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.strokeStyle = 'rgba(19, 78, 74, 0.55)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 4, bodyY, w - 8, bodyH);
+        }
+
+        // Bright coral-gold flute mouthpiece cap
+        const mouthGrad = ctx.createLinearGradient(x - 5, 0, x + w + 5, 0);
+        mouthGrad.addColorStop(0, '#e11d48');
+        mouthGrad.addColorStop(0.45, '#fb7185');
+        mouthGrad.addColorStop(1, '#be123c');
+        ctx.fillStyle = mouthGrad;
+        drawRoundedRectPath(ctx, x - 5, capY, w + 10, capH, 6);
+        ctx.fill();
+        ctx.fillStyle = '#fde047';
+        ctx.fillRect(x - 2, capY + capH / 2 - 1.5, w + 4, 3);
+        ctx.strokeStyle = isFlow ? '#fde047' : 'rgba(136, 19, 55, 0.65)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    };
+
+    const flowAhead = birdX + 200;
+    const flowBehind = birdX - 80;
+    obstaclesRef.current.forEach((obs) => {
+      const isFlowActive = comboRef.current > 0 && obs.x < flowAhead && obs.x + obs.width > flowBehind;
+      const styleIdx = Math.abs(obs.id) % 4;
+
+      // Top column (from y=0 down to obs.topHeight)
+      drawInstrumentColumn(obs.x, 0, obs.width, obs.topHeight, true, styleIdx, isFlowActive);
+
+      // Bottom column (from bY down to floorY)
+      const bY = worldHeight - obs.bottomHeight;
+      drawInstrumentColumn(obs.x, bY, obs.width, Math.max(0, floorY - bY), false, styleIdx, isFlowActive);
+    });
+
+    // 7. Accord Land Grassy Musical Ground
+    const groundH = H - floorY;
+    // Warm soil/path base
+    const soilGrad = ctx.createLinearGradient(0, floorY, 0, H);
+    soilGrad.addColorStop(0, '#b45309');
+    soilGrad.addColorStop(1, '#78350f');
+    ctx.fillStyle = soilGrad;
+    ctx.fillRect(0, floorY, W, groundH);
+
+    // Subtle scrolling musical stave / diagonal beats on path
+    ctx.save();
+    ctx.fillStyle = 'rgba(254, 243, 199, 0.16)';
+    const tileStep = 36;
+    const groundShift = bgScrollX % tileStep;
+    for (let gx = -tileStep; gx < W + tileStep; gx += tileStep) {
+      ctx.fillRect(gx - groundShift, floorY + 18, 16, 4);
+      ctx.fillRect(gx + 10 - groundShift, floorY + 28, 12, 4);
+    }
+    ctx.restore();
+
+    // Lush green grass top strip
+    ctx.fillStyle = '#16a34a';
+    ctx.fillRect(0, floorY, W, 12);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(0, floorY, W, 4);
+
+    // Scrolling grass tufts
+    const tuftStep = 24;
+    const tuftShift = bgScrollX % tuftStep;
+    ctx.fillStyle = '#22c55e';
+    for (let tx = -tuftStep; tx < W + tuftStep; tx += tuftStep) {
+      ctx.fillRect(tx - tuftShift, floorY + 8, 10, 5);
+    }
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+    ctx.fillRect(0, floorY - 1, W, 2);
+
+    // 8. Particles
+    particlesRef.current.forEach((p) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 1 - p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size * 0.55, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Subtle vertical rhythm guide line connecting beat zone to the flying hero
+    ctx.save();
+    ctx.strokeStyle = `rgba(255, 255, 255, ${0.12 + beatPulse * 0.16})`;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([4, 6]);
+    ctx.beginPath();
+    ctx.moveTo(birdX, 34);
+    ctx.lineTo(birdX, floorY - 6);
+    ctx.stroke();
+    ctx.restore();
+
+    // 9. Flying Student Hero (desenharBoneco + capinha + asinhas!)
+    const b = birdRef.current;
+    ctx.save();
+    ctx.translate(birdX, b.y);
+    ctx.rotate(b.angle);
+
+    const pulse = b.pulseScale;
+    ctx.scale(pulse, pulse);
+
+    // Beat halo ring
+    if (pulse > 1.02) {
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.55)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 0, 22 * pulse, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Combo glowing aura ring
+    if (comboRef.current >= 2) {
+      ctx.save();
+      ctx.rotate(-b.angle - nowSec * 3.5);
+      ctx.strokeStyle = comboRef.current >= 5 ? '#facc15' : '#38bdf8';
+      ctx.globalAlpha = 0.55 + Math.sin(nowSec * 14) * 0.2;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(0, 0, 24, 0, Math.PI * 2);
+      ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        const a = nowSec * 5 + (i * Math.PI * 2) / 3;
+        ctx.fillStyle = '#fef08a';
+        ctx.beginPath();
+        ctx.arc(Math.cos(a) * 24, Math.sin(a) * 24, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // Capinha esvoaçante atrás do personagem
+    const capeWave = Math.sin(nowSec * 16) * 3.5 + (b.flapTime > 0 ? -4 : 1.5);
+    ctx.save();
+    ctx.fillStyle = '#ef4444';
+    ctx.strokeStyle = '#7f1d1d';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(-4, -1);
+    ctx.quadraticCurveTo(-16, -3 + capeWave * 0.5, -26, 2 + capeWave);
+    ctx.lineTo(-22, 12 + capeWave * 0.7);
+    ctx.quadraticCurveTo(-13, 10 + capeWave * 0.3, -4, 7);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Gold trim along the cape edge
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-25, 3 + capeWave);
+    ctx.lineTo(-21, 11 + capeWave * 0.7);
+    ctx.stroke();
+    ctx.restore();
+
+    // Asinhas fofas batendo no ritmo
+    const wingAngle =
+      b.flapTime > 0
+        ? -0.85 + Math.sin(b.flapTime * 0.9) * 0.45
+        : Math.sin(nowSec * 9) * 0.25 - 0.15;
+    ctx.save();
+    ctx.translate(-7, 1);
+    // Back wing
+    ctx.save();
+    ctx.rotate(wingAngle - 0.25);
+    ctx.fillStyle = '#fef3c7';
+    ctx.strokeStyle = '#92400e';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.ellipse(-6, -3, 9, 4.5, -0.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    // Front wing
+    ctx.save();
+    ctx.rotate(wingAngle);
+    ctx.fillStyle = '#ffffff';
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.3;
+    ctx.beginPath();
+    ctx.ellipse(-7, 0, 10.5, 5, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#bae6fd';
+    ctx.beginPath();
+    ctx.ellipse(-9, 1, 5.5, 2.2, -0.1, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    ctx.restore();
+
+    // Personagem do aluno da Accord Land olhando para a direita (dir = 3)
+    const passoHeroi = b.flapTime > 0 ? nowSec * 18 : nowSec * 5;
+    desenharBoneco(ctx, visualVila.current, 0, 14, 3, passoHeroi, 1.25);
+
+    ctx.restore();
+
+    // 10. Floating Accuracy Texts
+    floatingTextsRef.current.forEach((t) => {
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, Math.min(1, t.life));
+      ctx.font = '900 13px system-ui, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.strokeText(t.text, t.x, t.y);
+      ctx.fillStyle = t.color;
+      ctx.fillText(t.text, t.x, t.y);
+      ctx.restore();
+    });
+
+    // 11. Modern Translucent Rhythmic Beat Ribbon at top of canvas
+    const ribX = 10;
+    const ribY = 6;
+    const ribW = W - 20;
+    const ribH = 26;
+    const ribCenterY = ribY + ribH / 2;
+
+    ctx.save();
+    drawRoundedRectPath(ctx, ribX, ribY, ribW, ribH, 13);
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.58)';
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    // Clip diamonds inside the rounded ribbon
+    ctx.clip();
+
+    // Target Hit Zone at birdX
+    ctx.fillStyle = `rgba(250, 204, 21, ${0.18 + beatPulse * 0.35})`;
+    ctx.beginPath();
+    ctx.arc(birdX, ribCenterY, 10 + beatPulse * 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(birdX, ribCenterY, 8.5, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Moving beat diamonds across full landscape width
+    const interval = beatIntervalRef.current;
+    const currentBeatIndex = Math.floor(nowSec / interval);
+    const beatSpeedPx = (bpmRef.current / 100) * baseScrollFactor;
+
+    for (let i = currentBeatIndex - 2; i <= currentBeatIndex + 8; i++) {
+      if (i < 0) continue;
+      const beatTime = i * interval + 0.5;
+      const timeDiff = beatTime - nowSec;
+      const pixelX = birdX + timeDiff * beatSpeedPx;
+
+      if (pixelX > ribX - 10 && pixelX < ribX + ribW + 10) {
+        const isAccent = i % 4 === 0;
+        const rSize = isAccent ? 6.5 : 5;
+        ctx.fillStyle = isAccent ? '#facc15' : '#f8fafc';
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.75)';
+        ctx.lineWidth = 1.5;
+
+        ctx.beginPath();
+        ctx.moveTo(pixelX, ribCenterY - rSize);
+        ctx.lineTo(pixelX + rSize, ribCenterY);
+        ctx.lineTo(pixelX, ribCenterY + rSize);
+        ctx.lineTo(pixelX - rSize, ribCenterY);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        if (Math.abs(timeDiff) < 0.055) {
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.arc(pixelX, ribCenterY, 11, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+
+    ctx.restore();
+  };
+
   // Render Frame
   const renderGame = (ctx: CanvasRenderingContext2D, canvas: HTMLCanvasElement) => {
+    if (daVila) {
+      renderVilaGame(ctx, canvas);
+      return;
+    }
+
     ctx.save();
 
     // Screen Shake effect
@@ -1536,6 +2392,116 @@ export const GameCanvas: React.FC<GameCanvasProps> = ({
 
     ctx.restore();
   };
+
+  if (daVila) {
+    return (
+      <div className="flex-1 min-h-0 flex flex-col relative overflow-hidden" ref={containerRef}>
+        {/* Topo fino (36px <= 40px) */}
+        <div className="h-9 bg-slate-950/85 border-b border-white/10 px-3 flex items-center justify-between gap-2 text-white shrink-0 z-30">
+          {/* Esquerda: BPM e barra compacta de ritmo */}
+          <div className="flex items-center gap-2 min-w-0">
+            <div className="flex items-center gap-1 bg-amber-500/20 border border-amber-400/30 rounded-full px-2 py-0.5 text-[11px] font-extrabold text-amber-300 shrink-0">
+              <Music size={12} />
+              <span>{bpm} BPM</span>
+            </div>
+            {isSynced && (
+              <div className="hidden sm:flex items-center gap-1.5 bg-white/5 border border-white/10 rounded-full px-2 py-0.5">
+                <span className="text-[10px] font-bold text-slate-300 uppercase">Ritmo</span>
+                <div className="w-16 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                  <div
+                    className="h-full rounded-full transition-all duration-200"
+                    style={{
+                      backgroundColor:
+                        rhythmPrecision >= 1.25 ? '#10B981' :
+                        rhythmPrecision >= 1.05 ? '#38BDF8' :
+                        rhythmPrecision >= 0.9 ? '#FACC15' : '#FB7185',
+                      width: `${Math.max(12, Math.min(100, ((rhythmPrecision - 0.7) / (1.45 - 0.7)) * 100))}%`,
+                    }}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* Centro: Pontuação, Recorde e Combo */}
+          <div className="flex items-center gap-2 sm:gap-3 text-xs font-bold">
+            <div className="flex items-center gap-1.5 bg-white/10 border border-white/15 rounded-full px-2.5 py-0.5">
+              <span className="text-[10px] uppercase tracking-wider text-sky-300">Pontos</span>
+              <span className="text-sm font-black text-white tabular-nums">{score}</span>
+            </div>
+            <div className="hidden sm:flex items-center gap-1 text-[11px] text-amber-300/90">
+              <Award size={12} />
+              <span className="tabular-nums">{Math.max(userStats.highScore, score)}</span>
+            </div>
+            {combo > 1 && (
+              <div className="bg-gradient-to-r from-amber-500 to-orange-500 text-white px-2 py-0.5 rounded-full font-black text-[10px] shadow-sm">
+                COMBO x{combo}
+              </div>
+            )}
+          </div>
+
+          {/* Direita: Som e Sair */}
+          <div className="flex items-center gap-1.5 shrink-0">
+            {onMuteToggle && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMuteToggle();
+                }}
+                className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                  isMuted
+                    ? 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                    : 'bg-sky-500/25 text-sky-200 hover:bg-sky-500/35'
+                }`}
+                title={isMuted ? 'Ativar som' : 'Silenciar'}
+              >
+                {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+              </button>
+            )}
+            {onClose && (
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  soundEngine.playGood();
+                  onClose();
+                }}
+                className="h-7 px-2.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
+                title="Voltar para a vila"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Canvas ocupando toda a tela deitada — toque em qualquer lugar para pular */}
+        <div
+          ref={canvasWrapRef}
+          className="flex-1 w-full min-h-0 relative cursor-pointer overflow-hidden touch-none select-none bg-sky-900"
+          onPointerDown={(e) => {
+            e.preventDefault();
+            handleJump();
+          }}
+        >
+          <canvas ref={canvasRef} className="block w-full h-full" />
+
+          {/* Aviso leve antes do primeiro toque, mantendo o cenário visível */}
+          {isPlaying && !isSynced && (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none p-4 z-20">
+              <div className="bg-slate-950/70 border border-white/20 rounded-2xl px-5 py-3 shadow-xl text-center translate-x-6">
+                <div className="text-sm sm:text-base font-black text-white tracking-wide">
+                  Toque em qualquer lugar para voar!
+                </div>
+                <div className="text-[11px] text-amber-300 font-semibold mt-0.5">
+                  Siga as batidas no topo da tela
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="flex-1 flex flex-col relative bg-[#121212]" ref={containerRef}>

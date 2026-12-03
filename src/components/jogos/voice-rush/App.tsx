@@ -7,6 +7,7 @@ import PitchDial from './components/PitchDial';
 import UserRegistration from './components/UserRegistration';
 import Ranking from './components/Ranking';
 import { supabaseService } from './services/supabase';
+import ArenaVila from '../ArenaVila';
 
 // Logo
 import logoImg from './Logo Laranja.png';
@@ -27,11 +28,18 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   const [realTimeAccuracy, setRealTimeAccuracy] = useState<number>(0);
   const [showModal, setShowModal] = useState(false);
   const [scorePop, setScorePop] = useState(false);
-  const [showInstructions, setShowInstructions] = useState(!localStorage.getItem('repita_tutorial_seen'));
+  const [showInstructions, setShowInstructions] = useState(!daVila && !localStorage.getItem('repita_tutorial_seen'));
+
+  // --- VILA STATES ---
+  const [streak, setStreak] = useState(0);
+  const [hitsCount, setHitsCount] = useState(0);
+  const [roundsCount, setRoundsCount] = useState(0);
+  const [micLoading, setMicLoading] = useState(false);
+  const [micError, setMicError] = useState<string | null>(null);
 
   // --- AUTH STATES ---
   const [isLocked, setIsLocked] = useState(false);
-  const [isCheckingAuth, setIsCheckingAuth] = useState(true);
+  const [isCheckingAuth, setIsCheckingAuth] = useState(!daVila);
 
   // --- REFS ---
   const lastNoteRef = useRef<string | null>(null);
@@ -40,10 +48,37 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   const timerRef = useRef<number | null>(null);
   const isListeningRef = useRef(false);
   const playTimerRef = useRef<number | null>(null);
+  const secondSampleTimerRef = useRef<number | null>(null);
+  const playProgressTimerRef = useRef<number | null>(null);
+  const feedbackTimerRef = useRef<number | null>(null);
   const voiceTypeRef = useRef<VoiceType | null>(null);
-  const gameStateRef = useRef<GameState>('START');
+  const gameStateRef = useRef<GameState>(daVila ? 'VOICE_SELECTION' : 'START');
   const targetNoteRef = useRef<NoteInfo | null>(null);
-  useEffect(() => () => { audioEngine.stopMic(); if (timerRef.current) clearInterval(timerRef.current); if (playTimerRef.current) clearTimeout(playTimerRef.current); }, []);
+
+  const clearRoundTimers = useCallback(() => {
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
+    if (playTimerRef.current) {
+      clearTimeout(playTimerRef.current);
+      playTimerRef.current = null;
+    }
+    if (secondSampleTimerRef.current) {
+      clearTimeout(secondSampleTimerRef.current);
+      secondSampleTimerRef.current = null;
+    }
+    if (playProgressTimerRef.current) {
+      clearInterval(playProgressTimerRef.current);
+      playProgressTimerRef.current = null;
+    }
+    if (feedbackTimerRef.current) {
+      clearTimeout(feedbackTimerRef.current);
+      feedbackTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => () => { audioEngine.stopMic(); clearRoundTimers(); }, [clearRoundTimers]);
 
   // Sync refs
   useEffect(() => { voiceTypeRef.current = voiceType; }, [voiceType]);
@@ -212,7 +247,82 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
     setVoiceType(type);
     voiceTypeRef.current = type;
     setSessionScore(0);
+    setStreak(0);
+    setHitsCount(0);
+    setRoundsCount(0);
     startRound(type);
+  };
+
+  const startFromVila = async (type: VoiceType) => {
+    if (micLoading) return;
+    if (!window.isSecureContext && !window.location.hostname.includes('localhost')) {
+      setMicError('O microfone precisa de conexão segura (HTTPS) para funcionar.');
+      return;
+    }
+    setMicLoading(true);
+    setMicError(null);
+    try {
+      await audioEngine.init();
+      const liberado = await audioEngine.startMic();
+      if (!liberado) {
+        setMicError('Permita o uso do microfone no navegador para cantar.');
+        setMicLoading(false);
+        return;
+      }
+      audioEngine.stopMic();
+      setMicLoading(false);
+      selectVoice(type);
+    } catch {
+      setMicError('Não foi possível ativar o microfone. Verifique a permissão.');
+      setMicLoading(false);
+    }
+  };
+
+  const playTargetNotePhase = async (note: NoteInfo) => {
+    clearRoundTimers();
+    audioEngine.stopMic();
+
+    setTargetNote(note);
+    targetNoteRef.current = note;
+    setFeedback(null);
+    setUserPitch(null);
+    setRealTimeAccuracy(0);
+    setShowModal(false);
+    pitchHistory.current = [];
+
+    setGameState('PLAYING_TARGET');
+    gameStateRef.current = 'PLAYING_TARGET';
+    setIsPlayingPhase(true);
+    setTimeLeft(5000);
+
+    const playStart = Date.now();
+    playProgressTimerRef.current = window.setInterval(() => {
+      const remaining = Math.max(0, 5000 - (Date.now() - playStart));
+      setTimeLeft(remaining);
+      if (remaining <= 0 && playProgressTimerRef.current) {
+        clearInterval(playProgressTimerRef.current);
+        playProgressTimerRef.current = null;
+      }
+    }, 100);
+
+    await audioEngine.playSample(note.fileUrl || '', 2.5);
+    if (gameStateRef.current !== 'PLAYING_TARGET') return;
+
+    secondSampleTimerRef.current = window.setTimeout(() => {
+      if (gameStateRef.current === 'PLAYING_TARGET') {
+        audioEngine.playSample(note.fileUrl || '', 2.5);
+      }
+    }, 2500);
+
+    playTimerRef.current = window.setTimeout(async () => {
+      if (gameStateRef.current !== 'PLAYING_TARGET') return;
+      if (playProgressTimerRef.current) {
+        clearInterval(playProgressTimerRef.current);
+        playProgressTimerRef.current = null;
+      }
+      setIsPlayingPhase(false);
+      await startListening();
+    }, 5000);
   };
 
   const startRound = async (type: VoiceType | null = voiceTypeRef.current) => {
@@ -228,41 +338,47 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
     const randomNote = availableNotes[Math.floor(Math.random() * availableNotes.length)];
 
     lastNoteRef.current = randomNote.name;
-    setTargetNote(randomNote);
-    setFeedback(null);
-    setUserPitch(null);
-    setRealTimeAccuracy(0);
+    await playTargetNotePhase(randomNote);
+  };
+
+  const replayCurrentNote = () => {
+    if (!targetNoteRef.current) return;
+    playTargetNotePhase(targetNoteRef.current);
+  };
+
+  const skipToListening = () => {
+    if (gameStateRef.current !== 'PLAYING_TARGET') return;
+    clearRoundTimers();
+    setIsPlayingPhase(false);
+    startListening();
+  };
+
+  const advanceNextRound = () => {
+    clearRoundTimers();
     setShowModal(false);
-    pitchHistory.current = [];
+    startRound();
+  };
 
-    setGameState('PLAYING_TARGET');
-    setIsPlayingPhase(true);
-
-    await audioEngine.playSample(randomNote.fileUrl || '', 2.5);
-    setTimeout(() => {
-      if (gameStateRef.current === 'PLAYING_TARGET') {
-        audioEngine.playSample(randomNote.fileUrl || '', 2.5);
-      }
-    }, 2500);
-
-    if (playTimerRef.current) clearTimeout(playTimerRef.current);
-    setTimeLeft(5000);
-
-    playTimerRef.current = window.setTimeout(async () => {
-      setIsPlayingPhase(false);
-      await startListening();
-    }, 5000);
+  const toggleVoiceInVila = () => {
+    const nextType: VoiceType = voiceTypeRef.current === 'MALE' ? 'FEMALE' : 'MALE';
+    setVoiceType(nextType);
+    voiceTypeRef.current = nextType;
+    clearRoundTimers();
+    audioEngine.stopMic();
+    startRound(nextType);
   };
 
   const startListening = async () => {
     if (gameStateRef.current === 'RANKING') return;
 
+    clearRoundTimers();
     setGameState('LISTENING');
+    gameStateRef.current = 'LISTENING';
     setTimeLeft(5000);
     const success = await audioEngine.startMic();
     if (!success) {
       setFeedback({ diff: 0, message: "ERRO MICROFONE", color: "text-red-500", score: 0 });
-      setTimeout(() => evaluateRound(), 2500);
+      feedbackTimerRef.current = window.setTimeout(() => evaluateRound(), 2500);
       return;
     }
 
@@ -285,11 +401,20 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   };
 
   const evaluateRound = async () => {
-    if (gameStateRef.current === 'RANKING') return;
+    if (gameStateRef.current !== 'LISTENING') return;
 
+    if (timerRef.current) {
+      clearInterval(timerRef.current);
+      timerRef.current = null;
+    }
     audioEngine.stopMic();
     setGameState('ANALYZING');
+    gameStateRef.current = 'ANALYZING';
     await new Promise(r => setTimeout(r, 800));
+
+    if (gameStateRef.current !== 'ANALYZING') return;
+
+    setRoundsCount(prev => prev + 1);
 
     if (pitchHistory.current.length > 15) {
       const sorted = [...pitchHistory.current].sort((a, b) => a - b);
@@ -327,7 +452,15 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
         setUserPitch(medianPitch);
         setFeedback(result);
         setSessionScore(prev => prev + roundXP);
-        if (daVila) window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: roundXP > 0 ? 'acerto' : 'erro' }));
+        if (daVila) {
+          if (roundXP > 0) {
+            setStreak(prev => prev + 1);
+            setHitsCount(prev => prev + 1);
+          } else {
+            setStreak(0);
+          }
+          window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: roundXP > 0 ? 'acerto' : 'erro' }));
+        }
         setScorePop(true);
         setTimeout(() => setScorePop(false), 600);
 
@@ -346,14 +479,19 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
       }
     } else {
       setFeedback({ diff: 0, message: "SILÊNCIO?", color: "text-zinc-500", score: 0 });
+      if (daVila) {
+        setStreak(0);
+        window.dispatchEvent(new CustomEvent('accordland_reacao', { detail: 'erro' }));
+      }
     }
 
     setShowModal(true);
     setGameState('FEEDBACK');
+    gameStateRef.current = 'FEEDBACK';
     setRealTimeAccuracy(0);
 
-    setTimeout(() => {
-      if (gameStateRef.current !== 'RANKING') {
+    feedbackTimerRef.current = window.setTimeout(() => {
+      if (gameStateRef.current === 'FEEDBACK') {
         setShowModal(false);
         startRound();
       }
@@ -361,12 +499,12 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
   };
 
   const endSession = async () => {
-    if (daVila) onGameOver(sessionScore);
-    if (playTimerRef.current) clearTimeout(playTimerRef.current);
-    if (timerRef.current) clearInterval(timerRef.current);
-    setGameState('RANKING');
-    setShowRanking(true);
+    clearRoundTimers();
     audioEngine.stopMic();
+    setGameState('RANKING');
+    gameStateRef.current = 'RANKING';
+    setShowRanking(true);
+    if (daVila) onGameOver(sessionScore);
   };
 
   // --- RENDER HELPERS ---
@@ -405,6 +543,435 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
             Acesse via Gallery
           </a>
         </div>
+      </div>
+    );
+  }
+
+  // --- RENDER MODO VILA (ACCORD LAND) ---
+  if (daVila) {
+    const hasPitch = userPitch !== null;
+    const absDiffLive = Math.abs(currentDiffHz);
+    const clampedDiff = Math.max(-50, Math.min(50, currentDiffHz));
+    const markerPct = 50 + (clampedDiff / 50) * 44;
+
+    const liveTuneStatus = !hasPitch
+      ? { label: 'Cante firme no microfone!', color: 'text-purple-200', dot: 'bg-purple-300' }
+      : absDiffLive <= 15
+        ? { label: 'Na mosca! Segure a nota!', color: 'text-[#39FF14]', dot: 'bg-[#39FF14]' }
+        : currentDiffHz < -15
+          ? { label: 'Suba um pouco o tom', color: 'text-amber-300', dot: 'bg-amber-400' }
+          : { label: 'Desça um pouco o tom', color: 'text-rose-300', dot: 'bg-rose-400' };
+
+    const feedbackTitle = feedback ? feedback.message.split(' (')[0] : '';
+    const feedbackPercMatch = feedback ? feedback.message.match(/\(([^)]+)\)/) : null;
+    const feedbackPerc = feedbackPercMatch ? feedbackPercMatch[1] : null;
+    const feedbackAcertou = Boolean(feedback && feedback.score > 0);
+    const podeConfirmar = hasPitch || pitchHistory.current.length > 15;
+
+    return (
+      <div
+        className="h-[100dvh] w-full overflow-hidden flex flex-col select-none text-white bg-gradient-to-br from-[#140726] via-[#240d3d] to-[#341142]"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
+        {/* Topo fino (max 40px) */}
+        <header className="h-10 max-h-[40px] shrink-0 px-3 flex items-center justify-between gap-2 bg-black/35 border-b border-white/10">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="text-xs sm:text-sm font-black tracking-tight text-amber-300 truncate">
+              Palco VoiceRush
+            </span>
+            {voiceType && gameState !== 'VOICE_SELECTION' && gameState !== 'RANKING' && (
+              <button
+                type="button"
+                onClick={toggleVoiceInVila}
+                className="px-2 py-0.5 rounded-full bg-white/10 hover:bg-white/20 text-[11px] font-bold text-purple-100 whitespace-nowrap active:scale-95 transition-transform"
+                title="Trocar registro vocal"
+              >
+                {voiceType === 'MALE' ? 'Grave ⇄' : 'Aguda ⇄'}
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            <div className={`px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/30 text-xs font-black text-amber-300 transition-transform ${scorePop ? 'scale-110' : ''}`}>
+              {sessionScore} XP
+            </div>
+            {streak >= 2 && (
+              <div className="px-2 py-0.5 rounded-full bg-orange-500/25 border border-orange-400/40 text-xs font-black text-orange-200">
+                {streak}x
+              </div>
+            )}
+            {(gameState === 'PLAYING_TARGET' || gameState === 'LISTENING') && (
+              <div className={`px-2 py-0.5 rounded-full border text-xs font-black tabular-nums ${
+                gameState === 'LISTENING' && secondsLeft <= 2
+                  ? 'bg-rose-500/30 border-rose-400/50 text-rose-200 animate-pulse'
+                  : 'bg-white/10 border-white/15 text-white'
+              }`}>
+                {secondsLeft}s
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (gameState === 'VOICE_SELECTION' || gameState === 'RANKING') {
+                clearRoundTimers();
+                audioEngine.stopMic();
+                onClose();
+              } else {
+                endSession();
+              }
+            }}
+            className="px-3 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-extrabold text-white/90 active:scale-95 transition-transform shrink-0"
+          >
+            {gameState === 'VOICE_SELECTION' || gameState === 'RANKING' ? 'Sair' : 'Finalizar'}
+          </button>
+        </header>
+
+        {/* Corpo horizontal em 2 colunas sem rolagem */}
+        <main className="flex-1 min-h-0 flex flex-row gap-2.5 p-2.5 overflow-hidden">
+          {/* Coluna Esquerda (~48%): ArenaVila no palco + status da nota */}
+          <section className="w-[48%] shrink-0 min-h-0 flex flex-col gap-2">
+            <div className="flex-1 min-h-0 relative rounded-2xl bg-[#18092b] border border-white/15 p-1.5 flex items-center justify-center overflow-hidden shadow-lg">
+              <ArenaVila cenario="palco" className="w-full max-h-full" />
+
+              {gameState === 'LISTENING' && (
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-rose-600/90 text-[10px] font-black tracking-wider uppercase flex items-center gap-1 shadow">
+                  <span className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
+                  No ar
+                </span>
+              )}
+              {gameState === 'PLAYING_TARGET' && (
+                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-sky-500/85 text-[10px] font-black tracking-wider uppercase shadow">
+                  Ouça a nota
+                </span>
+              )}
+              {gameState === 'FEEDBACK' && feedback && (
+                <span className={`absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-black tracking-wider uppercase shadow ${
+                  feedbackAcertou ? 'bg-emerald-500 text-slate-950' : 'bg-rose-500 text-white'
+                }`}>
+                  {feedbackAcertou ? 'Acertou!' : 'Desafinou'}
+                </span>
+              )}
+            </div>
+
+            <div className="shrink-0 rounded-2xl bg-white/[0.08] border border-white/10 px-3 py-2 flex items-center justify-between gap-2">
+              {gameState === 'VOICE_SELECTION' ? (
+                <p className="text-xs font-semibold text-purple-100 leading-snug">
+                  Cante afinado no palco para derrotar o Desafinado!
+                </p>
+              ) : gameState === 'RANKING' || showRanking ? (
+                <p className="text-xs font-semibold text-purple-100 leading-snug">
+                  Show concluído: {hitsCount} acertos em {roundsCount} notas.
+                </p>
+              ) : targetNote ? (
+                <>
+                  <div className="min-w-0">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-purple-200/75 leading-none mb-0.5">
+                      Nota alvo
+                    </p>
+                    <p className="text-lg font-black text-amber-300 leading-tight truncate">
+                      {targetNote.name}
+                      <span className="text-xs font-bold text-purple-200/80 ml-1.5">
+                        {Math.round(targetNote.frequency)} Hz
+                      </span>
+                    </p>
+                  </div>
+                  <div className="shrink-0 flex items-center gap-1.5">
+                    {(gameState === 'PLAYING_TARGET' || gameState === 'LISTENING') && (
+                      <div className="flex items-end gap-0.5 h-5" aria-hidden="true">
+                        <span className={`w-1 rounded-full ${gameState === 'LISTENING' ? 'bg-[#39FF14]' : 'bg-sky-400'} h-2.5 animate-pulse`} />
+                        <span className={`w-1 rounded-full ${gameState === 'LISTENING' ? 'bg-[#39FF14]' : 'bg-sky-400'} h-5 animate-pulse`} />
+                        <span className={`w-1 rounded-full ${gameState === 'LISTENING' ? 'bg-[#39FF14]' : 'bg-sky-400'} h-3.5 animate-pulse`} />
+                      </div>
+                    )}
+                    <span className={`px-2 py-1 rounded-xl text-[11px] font-black ${
+                      gameState === 'LISTENING'
+                        ? 'bg-emerald-400/20 text-emerald-300'
+                        : gameState === 'PLAYING_TARGET'
+                          ? 'bg-sky-400/20 text-sky-200'
+                          : gameState === 'FEEDBACK' && feedbackAcertou
+                            ? 'bg-amber-400/20 text-amber-300'
+                            : 'bg-white/10 text-purple-100'
+                    }`}>
+                      {gameState === 'PLAYING_TARGET' && 'Ouça'}
+                      {gameState === 'LISTENING' && 'Cante!'}
+                      {gameState === 'ANALYZING' && 'Vendo...'}
+                      {gameState === 'FEEDBACK' && feedback && (feedbackAcertou ? `+${feedback.score} XP` : 'Tente +1')}
+                    </span>
+                  </div>
+                </>
+              ) : null}
+            </div>
+          </section>
+
+          {/* Coluna Direita (~52%): Desafio + botões grandes (min 56px) */}
+          <section className="flex-1 min-w-0 min-h-0 flex flex-col gap-2">
+            {gameState === 'VOICE_SELECTION' && (
+              <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.07] border border-white/15 p-3 flex flex-col justify-between gap-2">
+                <div>
+                  <h2 className="text-base sm:text-lg font-black text-white leading-tight">
+                    Escolha sua voz para começar
+                  </h2>
+                  <p className="text-xs text-purple-200/80 mt-0.5">
+                    Toque para liberar o microfone e já subir no palco.
+                  </p>
+                </div>
+
+                {micError && (
+                  <div className="rounded-xl bg-rose-500/20 border border-rose-400/40 px-2.5 py-1.5 text-xs font-semibold text-rose-100">
+                    {micError}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-2">
+                  <button
+                    type="button"
+                    disabled={micLoading}
+                    onClick={() => startFromVila('MALE')}
+                    className="w-full min-h-[56px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 font-black flex items-center justify-between active:scale-95 transition-transform shadow-lg disabled:opacity-60"
+                  >
+                    <div className="text-left">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider opacity-75 leading-none">
+                        Registro grave
+                      </div>
+                      <div className="text-base sm:text-lg leading-tight">
+                        {micLoading ? 'Ativando microfone...' : 'Voz Grave'}
+                      </div>
+                    </div>
+                    <span className="text-lg font-black">▶</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={micLoading}
+                    onClick={() => startFromVila('FEMALE')}
+                    className="w-full min-h-[56px] px-4 py-2.5 rounded-2xl bg-gradient-to-r from-fuchsia-500 to-pink-500 text-white font-black flex items-center justify-between active:scale-95 transition-transform shadow-lg disabled:opacity-60"
+                  >
+                    <div className="text-left">
+                      <div className="text-[10px] font-extrabold uppercase tracking-wider text-white/80 leading-none">
+                        Registro agudo
+                      </div>
+                      <div className="text-base sm:text-lg leading-tight">
+                        {micLoading ? 'Ativando microfone...' : 'Voz Aguda'}
+                      </div>
+                    </div>
+                    <span className="text-lg font-black">▶</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {gameState === 'PLAYING_TARGET' && (
+              <>
+                <div className="flex-1 min-h-0 rounded-2xl bg-gradient-to-br from-indigo-500/20 via-purple-500/15 to-fuchsia-500/15 border border-white/15 p-3 flex flex-col items-center justify-center text-center gap-2">
+                  <span className="px-2.5 py-0.5 rounded-full bg-sky-400/20 text-sky-200 text-[11px] font-black uppercase tracking-wider">
+                    Ouça a nota
+                  </span>
+                  <div className="text-3xl sm:text-4xl font-black text-white tracking-tight leading-none">
+                    {targetNote?.name}
+                  </div>
+                  <p className="text-xs font-semibold text-purple-200/80">
+                    Memorize o tom ({targetNote ? Math.round(targetNote.frequency) : 0} Hz) para repetir
+                  </p>
+                  <div className="w-full max-w-[240px] h-2 bg-black/40 rounded-full overflow-hidden mt-1">
+                    <div
+                      className="h-full bg-gradient-to-r from-sky-400 to-amber-400 rounded-full transition-all duration-100 ease-linear"
+                      style={{ width: `${Math.min(100, Math.max(0, timerProgress * 100))}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="shrink-0 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={replayCurrentNote}
+                    className="min-h-[56px] px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-extrabold text-sm active:scale-95 transition-transform"
+                  >
+                    Ouvir de novo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={skipToListening}
+                    className="min-h-[56px] px-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 font-black text-sm active:scale-95 transition-transform shadow-lg"
+                  >
+                    Cantar agora →
+                  </button>
+                </div>
+              </>
+            )}
+
+            {gameState === 'LISTENING' && (
+              <>
+                <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.08] border border-white/15 p-3 flex flex-col justify-between gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-purple-200/75">
+                        Microfone ligado
+                      </p>
+                      <p className={`text-sm sm:text-base font-black leading-tight truncate ${liveTuneStatus.color}`}>
+                        {liveTuneStatus.label}
+                      </p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className="text-xl sm:text-2xl font-black tabular-nums leading-none text-white">
+                        {hasPitch && userPitch ? Math.round(userPitch) : '---'}
+                      </p>
+                      <p className="text-[10px] font-bold text-purple-200/70 uppercase">Hz</p>
+                    </div>
+                  </div>
+
+                  {/* Afinador horizontal leve */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-[10px] font-bold text-purple-200/70 px-0.5">
+                      <span>♭ Grave</span>
+                      <span className="text-[#39FF14]">Afinado</span>
+                      <span>Agudo ♯</span>
+                    </div>
+                    <div className="relative h-7 rounded-full bg-black/50 border border-white/15 overflow-hidden">
+                      <div className="absolute inset-y-0 left-[37%] right-[37%] bg-emerald-400/20 border-x border-emerald-400/40" />
+                      <div className="absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2 bg-[#39FF14]" />
+                      <div
+                        className={`absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-5 h-5 rounded-full border-2 border-white shadow transition-all duration-75 ${liveTuneStatus.dot}`}
+                        style={{ left: `${hasPitch ? markerPct : 50}%` }}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Afinação % + barra de tempo */}
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between text-[11px] font-bold">
+                      <span className="text-purple-100">Afinação: {realTimeAccuracy.toFixed(0)}%</span>
+                      <span className="text-amber-300 tabular-nums">{secondsLeft}s</span>
+                    </div>
+                    <div className="h-2 bg-black/45 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-gradient-to-r from-orange-500 to-[#39FF14] rounded-full transition-all duration-150"
+                        style={{ width: `${Math.min(100, Math.max(0, realTimeAccuracy))}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="shrink-0 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={replayCurrentNote}
+                    className="min-h-[56px] px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-extrabold text-sm active:scale-95 transition-transform"
+                  >
+                    Ouvir de novo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={evaluateRound}
+                    className={`min-h-[56px] px-3 rounded-2xl font-black text-sm active:scale-95 transition-transform ${
+                      podeConfirmar
+                        ? 'bg-gradient-to-r from-emerald-400 to-[#39FF14] text-slate-950 shadow-lg'
+                        : 'bg-white/10 border border-white/15 text-purple-200'
+                    }`}
+                  >
+                    {podeConfirmar ? 'Confirmar ✓' : 'Cante firme...'}
+                  </button>
+                </div>
+              </>
+            )}
+
+            {gameState === 'ANALYZING' && (
+              <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.08] border border-white/15 p-4 flex flex-col items-center justify-center text-center gap-3">
+                <div className="w-8 h-8 border-4 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                <p className="text-base font-black text-white">Analisando sua voz...</p>
+                <p className="text-xs text-purple-200/80">Conferindo afinação no palco</p>
+              </div>
+            )}
+
+            {gameState === 'FEEDBACK' && feedback && (
+              <>
+                <div className={`flex-1 min-h-0 rounded-2xl p-3 flex flex-col items-center justify-center text-center gap-1.5 border ${
+                  feedbackAcertou
+                    ? 'bg-gradient-to-br from-emerald-500/20 to-amber-500/15 border-emerald-400/40'
+                    : 'bg-gradient-to-br from-rose-500/20 to-orange-500/15 border-rose-400/40'
+                }`}>
+                  <p className={`text-2xl sm:text-3xl font-black italic tracking-tight leading-none ${
+                    feedbackAcertou ? 'text-[#39FF14]' : 'text-rose-300'
+                  }`}>
+                    {feedbackTitle}
+                  </p>
+                  {feedbackPerc && (
+                    <span className="px-2.5 py-0.5 rounded-full bg-black/30 text-xs font-extrabold text-white">
+                      Precisão: {feedbackPerc}
+                    </span>
+                  )}
+                  <p className="text-3xl font-black text-amber-300 leading-none mt-1">
+                    +{feedback.score} XP
+                  </p>
+                  <p className="text-xs text-purple-100/85 leading-snug max-w-[260px]">
+                    {feedbackAcertou
+                      ? 'Golpe certeiro no Desafinado!'
+                      : feedbackTitle.startsWith('SILÊNCIO')
+                        ? 'Chegue mais perto do microfone e cante firme.'
+                        : feedback.diff < 0
+                          ? 'Ficou um pouco grave — tente subir o tom.'
+                          : 'Ficou um pouco agudo — tente descer o tom.'}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={advanceNextRound}
+                  className="shrink-0 w-full min-h-[56px] px-4 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 font-black text-base active:scale-95 transition-transform shadow-lg"
+                >
+                  Próxima Nota →
+                </button>
+              </>
+            )}
+
+            {(gameState === 'RANKING' || showRanking) && (
+              <>
+                <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.08] border border-white/15 p-3 flex flex-col items-center justify-center text-center gap-1.5">
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 text-amber-300 text-[11px] font-black uppercase tracking-wider">
+                    Fim da apresentação
+                  </span>
+                  <p className="text-4xl font-black text-amber-300 leading-none">
+                    {sessionScore} XP
+                  </p>
+                  <p className="text-xs font-semibold text-purple-100/85">
+                    {hitsCount} de {roundsCount} notas afinadas no palco
+                  </p>
+                </div>
+
+                <div className="shrink-0 grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowRanking(false);
+                      if (voiceTypeRef.current) {
+                        selectVoice(voiceTypeRef.current);
+                      } else {
+                        setGameState('VOICE_SELECTION');
+                        gameStateRef.current = 'VOICE_SELECTION';
+                      }
+                    }}
+                    className="min-h-[56px] px-3 rounded-2xl bg-gradient-to-r from-orange-500 to-amber-400 text-slate-950 font-black text-sm active:scale-95 transition-transform shadow-lg"
+                  >
+                    Cantar de novo
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onClose}
+                    className="min-h-[56px] px-3 rounded-2xl bg-white/10 hover:bg-white/15 border border-white/15 text-white font-extrabold text-sm active:scale-95 transition-transform"
+                  >
+                    Voltar à Vila
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+        </main>
       </div>
     );
   }
@@ -490,10 +1057,6 @@ export const VoiceRush: React.FC<{ onClose: () => void, onGameOver: (score: numb
         </div>
       </div>
     );
-  }
-
-  if (gameState === 'VOICE_SELECTION' && daVila) {
-    return <div className="h-full flex items-center justify-center bg-[#050505]"><button onPointerDown={async () => { try { await audioEngine.init(); const liberado = await audioEngine.startMic(); if (!liberado) { alert('Permita o uso do microfone para jogar.'); return; } audioEngine.stopMic(); selectVoice('MALE'); } catch { alert('Permita o uso do microfone para jogar.'); } }} className="bg-[#ff6b00] text-black font-black px-8 py-4 rounded-xl min-h-14">Toque para começar</button></div>;
   }
 
   if (gameState === 'VOICE_SELECTION') {

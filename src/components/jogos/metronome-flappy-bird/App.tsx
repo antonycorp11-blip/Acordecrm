@@ -14,7 +14,7 @@ import { GameCanvas } from './components/GameCanvas';
 import { ShopPanel } from './components/ShopPanel';
 import { soundEngine } from './soundEngine';
 import { GameState, Lesson, UserStats } from './types';
-import { RefreshCw, Play, Home, Award, Calendar, ChevronRight } from 'lucide-react';
+import { RefreshCw, Play, Home, Award, Calendar, ChevronRight, Volume2, VolumeX } from 'lucide-react';
 
 const INITIAL_LESSONS: Lesson[] = [
   {
@@ -314,6 +314,159 @@ export default function App({ onClose, onGameOver: onGameOverProp, daVila = fals
     }
     return "Sempre espere o som do metrônomo antes de clicar para evitar adiantar.";
   };
+
+  if (daVila) {
+    return (
+      <div
+        className="w-full h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col relative select-none bg-gradient-to-br from-slate-950 via-indigo-950 to-sky-950 text-white font-sans"
+        style={{
+          paddingTop: 'env(safe-area-inset-top)',
+          paddingBottom: 'env(safe-area-inset-bottom)',
+          paddingLeft: 'env(safe-area-inset-left)',
+          paddingRight: 'env(safe-area-inset-right)',
+        }}
+      >
+        {gameState === 'GAMEOVER' ? (
+          <>
+            {/* Topo fino (máx. 40px) */}
+            <div className="h-9 bg-slate-950/80 border-b border-white/10 px-3 flex items-center justify-between shrink-0 z-30">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-extrabold tracking-wide text-amber-300 uppercase">
+                  Voo Rítmico
+                </span>
+                <span className="text-[11px] text-slate-400">• Fim da partida</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <button
+                  onClick={() => {
+                    handleMuteToggle();
+                    soundEngine.playGood();
+                  }}
+                  className={`h-7 w-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer ${
+                    isMuted
+                      ? 'bg-slate-800 text-slate-400 hover:bg-slate-700'
+                      : 'bg-sky-500/25 text-sky-200 hover:bg-sky-500/35'
+                  }`}
+                  title={isMuted ? 'Ativar som' : 'Silenciar'}
+                >
+                  {isMuted ? <VolumeX size={14} /> : <Volume2 size={14} />}
+                </button>
+                <button
+                  onClick={() => {
+                    soundEngine.playGood();
+                    onClose();
+                  }}
+                  className="h-7 px-2.5 rounded-lg bg-rose-500/25 hover:bg-rose-500/40 text-rose-200 font-bold text-xs flex items-center justify-center transition-colors cursor-pointer"
+                  title="Voltar para a vila"
+                >
+                  ✕
+                </button>
+              </div>
+            </div>
+
+            {/* Resultado horizontal sem rolagem */}
+            <div className="flex-1 min-h-0 flex items-center justify-center p-3 overflow-hidden">
+              <div className="w-full max-w-2xl bg-slate-900/80 border border-white/15 rounded-2xl p-4 shadow-2xl grid grid-cols-2 gap-4 items-center">
+                {/* Coluna esquerda: pontuação e precisão */}
+                <div className="flex flex-col gap-2.5 min-w-0">
+                  <div className="flex items-baseline justify-between bg-gradient-to-r from-indigo-900/70 to-sky-900/60 border border-white/10 rounded-xl px-3.5 py-2">
+                    <div>
+                      <span className="block text-[10px] font-bold uppercase tracking-wider text-sky-300">
+                        Pontos
+                      </span>
+                      <span className="text-3xl font-black leading-none text-white">
+                        {score}
+                      </span>
+                    </div>
+                    <div className="text-right">
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-300">
+                        <Award size={12} /> Recorde
+                      </span>
+                      <span className="block text-xl font-black leading-none text-amber-200">
+                        {userStats.highScore}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5 text-[11px]">
+                    <div className="flex justify-between items-center bg-emerald-500/15 border border-emerald-400/25 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-emerald-300 font-bold">Perfeito</span>
+                      <span className="font-black text-white">{sessionStats.perfects}</span>
+                    </div>
+                    <div className="flex justify-between items-center bg-sky-500/15 border border-sky-400/25 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-sky-300 font-bold">Bom</span>
+                      <span className="font-black text-white">{sessionStats.goods}</span>
+                    </div>
+                    <div className="flex justify-between items-center bg-rose-500/15 border border-rose-400/25 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-rose-300 font-bold">Fora</span>
+                      <span className="font-black text-white">{sessionStats.misses}</span>
+                    </div>
+                    <div className="flex justify-between items-center bg-amber-500/15 border border-amber-400/25 px-2.5 py-1.5 rounded-lg">
+                      <span className="text-amber-300 font-bold">Combo</span>
+                      <span className="font-black text-white">x{sessionStats.combo}</span>
+                    </div>
+                  </div>
+
+                  <p className="text-[11px] text-slate-300 leading-snug line-clamp-2 px-0.5">
+                    {getAdvisoryComment()}
+                  </p>
+                </div>
+
+                {/* Coluna direita: botões grandes de polegar */}
+                <div className="flex flex-col gap-3 justify-center">
+                  <div className="text-center mb-0.5">
+                    <h2 className="text-lg font-black text-white tracking-tight">
+                      Mandou bem!
+                    </h2>
+                    <p className="text-xs text-slate-300">
+                      Tente voar ainda mais longe no ritmo.
+                    </p>
+                  </div>
+
+                  <button
+                    onClick={() => {
+                      soundEngine.playPerfect();
+                      setGameState('PLAYING');
+                    }}
+                    className="w-full min-h-[56px] rounded-xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 hover:brightness-110 active:scale-[0.98] text-white font-black text-sm tracking-wide uppercase shadow-lg shadow-orange-500/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    id="try-again-btn"
+                  >
+                    <RefreshCw size={18} />
+                    Jogar de novo
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      soundEngine.playGood();
+                      onClose();
+                    }}
+                    className="w-full min-h-[56px] rounded-xl bg-white/10 hover:bg-white/15 active:scale-[0.98] border border-white/15 text-white font-bold text-sm tracking-wide uppercase flex items-center justify-center gap-2 transition-all cursor-pointer"
+                    id="exit-to-menu-btn"
+                  >
+                    <Home size={18} />
+                    Voltar pra vila
+                  </button>
+                </div>
+              </div>
+            </div>
+          </>
+        ) : (
+          <GameCanvas
+            mode={gameMode}
+            daVila={true}
+            selectedLesson={selectedLesson}
+            onGameOver={handleGameOver}
+            onLessonComplete={handleLessonComplete}
+            onGoHome={onClose}
+            onClose={onClose}
+            isMuted={isMuted}
+            onMuteToggle={handleMuteToggle}
+            userStats={userStats}
+          />
+        )}
+      </div>
+    );
+  }
 
   return (
     <DeviceFrame>
