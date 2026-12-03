@@ -299,6 +299,7 @@ import { useAppTheme } from '../utils/useAppTheme';
 import '../styles/area-app.css';
 import AccordLand from '../components/acordeland/AccordLand';
 import JogoDaVila, { type RecompensaVila } from '../components/jogos/JogoDaVila';
+import ArenaVila from '../components/jogos/ArenaVila';
 import { registrarJogo } from '../lib/accordRecompensa';
 
 export default function AreaProfessor() {
@@ -4712,7 +4713,127 @@ export default function AreaProfessor() {
                   </div>
                 </JogoDaVila>
               ) : (
-                  <JogoDaVila ativo={jogoDaVila === 'acordegenius'} jogo="acordegenius" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingAcordeGenius)}><div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
+                  <JogoDaVila ativo={jogoDaVila === 'acordegenius'} jogo="acordegenius" recompensa={recompensaVila} onSair={() => fecharJogoDaVila(setIsPlayingAcordeGenius)}>
+                    {jogoDaVila === 'acordegenius' ? (
+                      <div
+                        className="h-[100dvh] max-h-full w-full overflow-hidden flex flex-col bg-gradient-to-br from-[#0e1428] via-[#171f3f] to-[#0b1020] text-white select-none"
+                        style={{ padding: '6px 10px 8px 10px' }}
+                      >
+                        {/* Topo fino (máx. 40px) */}
+                        <div className="h-9 shrink-0 flex items-center justify-between gap-2 pl-[68px] pr-1">
+                          <div className="flex items-center gap-1.5 min-w-0">
+                            <span className="text-base leading-none" aria-hidden="true">🎹</span>
+                            <span className="font-extrabold text-xs sm:text-sm tracking-tight text-white/95 truncate">
+                              Acorde Genius
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-2.5 py-0.5 rounded-full bg-indigo-500/25 border border-indigo-300/30 text-indigo-100 font-extrabold text-xs">
+                              Nível {geniusScore + 1}
+                            </span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 font-extrabold text-xs">
+                              ⭐ {geniusScore * 20} pts
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Corpo horizontal em duas colunas */}
+                        <div className="flex-1 min-h-0 flex flex-row gap-2.5 pt-1.5 overflow-hidden">
+                          {/* Esquerda: Arena da vila com personagem + barra de turno */}
+                          <div className="w-[48%] shrink-0 min-h-0 flex flex-col gap-2">
+                            <div className="flex-1 min-h-0 rounded-2xl bg-white/[0.06] border border-white/10 p-1.5 flex items-center justify-center overflow-hidden shadow-lg">
+                              <ArenaVila cenario="vila" className="rounded-xl shadow-md" />
+                            </div>
+                            <div
+                              className={`shrink-0 rounded-xl px-3 py-1.5 border flex items-center justify-between gap-2 text-xs font-extrabold transition-colors ${
+                                geniusState === 'playback'
+                                  ? 'bg-sky-500/20 border-sky-400/35 text-sky-100'
+                                  : geniusState === 'playing'
+                                    ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-100'
+                                    : geniusState === 'gameover'
+                                      ? 'bg-rose-500/25 border-rose-400/40 text-rose-100'
+                                      : 'bg-amber-500/20 border-amber-400/35 text-amber-100'
+                              }`}
+                            >
+                              <span className="truncate">
+                                {geniusState === 'playback' && '🔊 Ouça a sequência...'}
+                                {geniusState === 'playing' && '👆 Sua vez! Repita!'}
+                                {geniusState === 'gameover' && '💥 Sequência errada!'}
+                                {geniusState === 'idle' && '🎹 Pronto para jogar'}
+                              </span>
+                              {(geniusState === 'idle' || geniusState === 'gameover') ? (
+                                <button
+                                  type="button"
+                                  onClick={startGeniusGame}
+                                  className="shrink-0 px-2.5 py-1 rounded-lg bg-emerald-400 text-slate-950 font-black text-[11px] active:scale-95 transition-transform"
+                                >
+                                  {geniusState === 'gameover' ? 'Recomeçar' : 'Iniciar'}
+                                </button>
+                              ) : (
+                                <span className="shrink-0 px-2 py-0.5 rounded-full bg-black/30 text-white/90 text-[11px] font-black">
+                                  {geniusUserSequence.length}/{geniusSequence.length}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Direita: Tabuleiro Genius com 4 teclas grandes (mín. 64px) */}
+                          <div className="flex-1 min-w-0 min-h-0 rounded-2xl bg-white/[0.05] border border-white/10 p-2 grid grid-cols-2 grid-rows-2 gap-2.5">
+                            {[
+                              {
+                                idx: 0,
+                                cifra: 'E',
+                                nota: 'Mi',
+                                base: 'bg-gradient-to-br from-emerald-500 to-green-700 border border-emerald-300/35',
+                                aceso: 'bg-gradient-to-br from-emerald-200 via-green-400 to-emerald-500 border-2 border-white ring-2 ring-white/80 scale-[1.03] shadow-[0_0_26px_rgba(52,211,153,0.95)] brightness-110 z-10',
+                              },
+                              {
+                                idx: 1,
+                                cifra: 'C',
+                                nota: 'Dó',
+                                base: 'bg-gradient-to-br from-amber-500 to-orange-700 border border-amber-300/35',
+                                aceso: 'bg-gradient-to-br from-yellow-200 via-amber-400 to-orange-400 border-2 border-white ring-2 ring-white/80 scale-[1.03] shadow-[0_0_26px_rgba(251,191,36,0.95)] brightness-110 z-10',
+                              },
+                              {
+                                idx: 2,
+                                cifra: 'A',
+                                nota: 'Lá',
+                                base: 'bg-gradient-to-br from-rose-500 to-red-700 border border-rose-300/35',
+                                aceso: 'bg-gradient-to-br from-rose-200 via-red-400 to-rose-500 border-2 border-white ring-2 ring-white/80 scale-[1.03] shadow-[0_0_26px_rgba(251,113,133,0.95)] brightness-110 z-10',
+                              },
+                              {
+                                idx: 3,
+                                cifra: 'E3',
+                                nota: 'Mi grave',
+                                base: 'bg-gradient-to-br from-sky-500 to-blue-700 border border-sky-300/35',
+                                aceso: 'bg-gradient-to-br from-cyan-200 via-sky-400 to-blue-400 border-2 border-white ring-2 ring-white/80 scale-[1.03] shadow-[0_0_26px_rgba(56,189,248,0.95)] brightness-110 z-10',
+                              },
+                            ].map((pad) => {
+                              const ativo = geniusActivePad === pad.idx;
+                              return (
+                                <button
+                                  key={pad.idx}
+                                  type="button"
+                                  onClick={() => handleGeniusPadClick(pad.idx)}
+                                  disabled={geniusState !== 'playing'}
+                                  className={`w-full h-full min-h-[64px] rounded-2xl flex flex-col items-center justify-center gap-0.5 transition-all duration-150 touch-manipulation active:scale-95 shadow-lg ${
+                                    ativo ? pad.aceso : pad.base
+                                  } ${geniusState !== 'playing' && !ativo ? 'opacity-80 cursor-default' : 'cursor-pointer'}`}
+                                >
+                                  <span className="text-2xl sm:text-3xl font-black text-white drop-shadow leading-none">
+                                    {pad.cifra}
+                                  </span>
+                                  <span className="text-[11px] font-bold text-white/85 uppercase tracking-wider">
+                                    {pad.nota}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    ) : (
+                    <div className="bg-black border-8 border-[#3d2d26] p-4 shadow-[8px_8px_0_#000] flex flex-col gap-4 relative">
                     <div className="flex justify-between items-center">
                       <button type="button"
                         onClick={() => {
@@ -4755,7 +4876,9 @@ export default function AreaProfessor() {
                     <div className="mt-4 flex justify-center gap-4">
                       <button type="button" onClick={startGeniusGame} disabled={geniusState === 'playback' || geniusState === 'playing'} className="bg-[#ff6b00] text-black border-4 border-black px-6 py-3 font-black text-[10px] uppercase shadow-[4px_4px_0_#000] active:translate-y-1 hover:bg-white transition-all disabled:opacity-50">🕹️ INICIAR</button>
                     </div>
-                  </div></JogoDaVila>
+                  </div>
+                    )}
+                  </JogoDaVila>
                 )}
               </div>
             )}
