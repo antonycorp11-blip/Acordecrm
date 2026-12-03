@@ -24,6 +24,26 @@ import {
 import { PainelAtributos } from './PainelAtributos';
 import { obterKitInstrumento, type KitInstrumento, type SkillDef } from './instrumentos';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
+import {
+  acumularXpVila,
+  buscarRanking,
+  enviarLoteXp,
+  lerXpPendente,
+  type AlunoRanking,
+} from './ranking';
+import {
+  TELAO_H,
+  TELAO_PE_Y,
+  TELAO_W,
+  TELAO_X,
+  TELAO_Y,
+  atualizarCanvasTelao,
+  criarCanvasTelao,
+  desenharBrilhoTelaoNoite,
+  desenharTelaoNoMapa,
+  estaPertoDoTelao,
+} from './telao';
+import { ModalRanking } from './ModalRanking';
 
 // ACCORD LAND (MVP) — vila 2D vista de cima. Só na horizontal.
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
@@ -213,6 +233,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   });
   const [porta, setPorta] = useState<Predio | null>(null);
   const [npc, setNpc] = useState<Npc | null>(null);
+  const [pertoTelao, setPertoTelao] = useState(false);
+  const [ranking, setRanking] = useState<AlunoRanking[]>([]);
+  const [carregandoRanking, setCarregandoRanking] = useState(true);
+  const [abrirRanking, setAbrirRanking] = useState(false);
   const [aviso, setAviso] = useState('');
   const [toastMissao, setToastMissao] = useState('');
   const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
@@ -234,7 +258,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const missoesRef = useRef<EstadoMissoes>(missoes);
   missoesRef.current = missoes;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null || abrirAtributos;
+  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking;
+  const telaoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ativoMontadoRef = useRef(true);
   const quizRecentes = useRef<number[]>([]);
   const avisoTimer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -263,6 +289,57 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   };
   const dispararMissaoRef = useRef(aplicarEventoMissao);
   dispararMissaoRef.current = aplicarEventoMissao;
+
+  const atualizarRanking = async () => {
+    if (!ativoMontadoRef.current) return;
+    setCarregandoRanking(true);
+    const lista = await buscarRanking();
+    if (!ativoMontadoRef.current) return;
+    if (lista) setRanking(lista);
+    setCarregandoRanking(false);
+  };
+
+  useEffect(() => {
+    if (!telaoCanvasRef.current) telaoCanvasRef.current = criarCanvasTelao();
+    atualizarCanvasTelao(telaoCanvasRef.current, ranking, carregandoRanking);
+  }, [ranking, carregandoRanking]);
+
+  useEffect(() => {
+    ativoMontadoRef.current = true;
+    const carregar = async () => {
+      if (!ativoMontadoRef.current) return;
+      setCarregandoRanking(true);
+      const lista = await buscarRanking();
+      if (!ativoMontadoRef.current) return;
+      if (lista) setRanking(lista);
+      setCarregandoRanking(false);
+    };
+
+    void carregar();
+    const timerRanking = window.setInterval(() => {
+      void carregar();
+    }, 60_000);
+
+    const timerXp = window.setInterval(() => {
+      if (lerXpPendente() <= 0) return;
+      void enviarLoteXp().then(enviou => {
+        if (enviou && ativoMontadoRef.current) void carregar();
+      });
+    }, 30_000);
+
+    const aoSairPagina = () => {
+      if (lerXpPendente() > 0) void enviarLoteXp({ keepalive: true });
+    };
+    window.addEventListener('pagehide', aoSairPagina);
+
+    return () => {
+      ativoMontadoRef.current = false;
+      window.clearInterval(timerRanking);
+      window.clearInterval(timerXp);
+      window.removeEventListener('pagehide', aoSairPagina);
+      if (lerXpPendente() > 0) void enviarLoteXp({ keepalive: true });
+    };
+  }, []);
 
   useEffect(() => {
     const sincronizar = () => {
@@ -455,6 +532,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const ganhar = (xp: number, coins: number, x: number, y: number) => {
       est.xp += xp; est.coins += coins;
+      acumularXpVila(xp);
       textos.push({ x, y: y - 20, txt: `+${xp} XP  +${coins}`, cor: '#ffe066', vida: 1 });
       while (est.xp >= xpParaNivel(est.nivel)) {
         est.xp -= xpParaNivel(est.nivel);
@@ -1052,7 +1130,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
-    let portaAtual: Predio | null = null, npcAtual: Npc | null = null;
+    let portaAtual: Predio | null = null, npcAtual: Npc | null = null, pertoTelaoAtual = false;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
       const ciclo = obterCicloDiaNoite();
@@ -1327,11 +1405,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       for (let i = textos.length - 1; i >= 0; i--) if (textos[i].vida <= 0) textos.splice(i, 1);
       parts.forEach(q => { q.vida -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 160 * dt; });
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida <= 0) parts.splice(i, 1);
-      // porta / NPC por perto
-      portaAtual = null; npcAtual = null;
+      // porta / NPC / telão por perto
+      portaAtual = null; npcAtual = null; pertoTelaoAtual = false;
       if (naVila) {
         PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
         if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
+        pertoTelaoAtual = estaPertoDoTelao(p.x, p.y);
       } else {
         SALAS[cena.id].npcs.forEach(n => { if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n; });
       }
@@ -1456,6 +1535,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = '#ffe066'; c.fillText(MAESTRO_QUIZ.nome, mqX, mqY + 8);
         } });
       }
+      const telaoCv = telaoCanvasRef.current;
+      const telaoVisivel =
+        naVila &&
+        telaoCv !== null &&
+        TELAO_X + TELAO_W >= camX - 16 &&
+        TELAO_X <= camX + VW + 16 &&
+        TELAO_Y + TELAO_H >= camY - 16 &&
+        TELAO_Y <= camY + VH + 16;
+      if (telaoVisivel && telaoCv) {
+        const estaPerto = pertoTelaoAtual;
+        ents.push({
+          y: TELAO_PE_Y,
+          d: () => desenharTelaoNoMapa(c, telaoCv, agora, estaPerto),
+        });
+      }
       if (!naVila) SALAS[cena.id].npcs.forEach(n => {
         const nx = n.x * T + 8, ny = n.y * T + 14;
         ents.push({ y: ny, d: () => {
@@ -1573,6 +1667,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             c.fillRect(j.x, j.y, 12, 10);
           });
         }
+        if (telaoVisivel && telaoCv) {
+          desenharBrilhoTelaoNoite(c, telaoCv, fl, bonito);
+        }
       }
       // Seta/indicador do tutorial apontando o destino
       const alvo = alvoTutorial();
@@ -1612,7 +1709,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (acHud > .15) {
         acHud = 0;
         atualizarHudAgora();
-        setPorta(portaAtual); setNpc(npcAtual); setOnline(1 + outros.size);
+        setPorta(portaAtual); setNpc(npcAtual); setPertoTelao(pertoTelaoAtual); setOnline(1 + outros.size);
       }
       raf = requestAnimationFrame(loop);
     };
@@ -1773,7 +1870,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const naVila = hud.cena === 'vila';
   const pendentesMissoes = contarResgatesPendentes(missoes);
   const passoAtivo = passoTutorialAtual(missoes);
-  const modalAberto = abrirMissoes || perguntaQuiz !== null || abrirAtributos;
+  const modalAberto = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking;
 
   return (
     <div className={raiz} style={estiloRaiz}>
@@ -1915,6 +2012,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">{npc.acao === 'quiz' ? '🎼' : '🎮'} {npc.rotulo}</button>
         </div>
       )}
+      {pertoTelao && naVila && !modalAberto && !porta && !npc && (
+        <button
+          type="button"
+          onClick={() => setAbrirRanking(true)}
+          className="absolute left-1/2 -translate-x-1/2 top-16 px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg flex items-center gap-2"
+        >
+          🏆 Ver ranking completo
+        </button>
+      )}
       {!naVila && !npc && <div className="absolute left-1/2 -translate-x-1/2 bottom-4 px-3 py-1.5 rounded-xl bg-black/50 text-xs font-bold pointer-events-none">Fale com os personagens · saia pela porta de baixo</div>}
       {toastMissao && (
         <button
@@ -2019,6 +2125,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           onResponder={responderQuiz}
           onProxima={proximaPergunta}
           onFechar={() => setPerguntaQuiz(null)}
+        />
+      )}
+      {abrirRanking && (
+        <ModalRanking
+          ranking={ranking}
+          carregando={carregandoRanking}
+          nomeJogador={nomeJogador}
+          onAtualizar={() => { void atualizarRanking(); }}
+          onFechar={() => setAbrirRanking(false)}
         />
       )}
     </div>

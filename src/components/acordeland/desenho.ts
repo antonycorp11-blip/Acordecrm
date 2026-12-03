@@ -26,7 +26,7 @@ export const PREDIOS: Predio[] = [
   { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
-export const POSTES: [number, number][] = [[37, 24], [52, 24], [37, 35], [52, 35], [20, 27], [70, 27], [20, 32], [70, 32]];
+export const POSTES: [number, number][] = [[37, 24], [52, 24], [37, 35], [53, 36], [20, 27], [70, 27], [20, 32], [70, 32]];
 export function janelasDe(p: Predio): { x: number; y: number }[] {
   const X = p.x * T, Y = p.y * T, W = p.w * T, tel = T * 2 + (p.h > 8 ? T : 0);
   const jy = Y + tel + 8;
@@ -215,7 +215,9 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   };
   POSTES.forEach(([x, y]) => poste(x, y));
   const banco = (x: number, y: number) => { const X = x * T + 1, Y = y * T + 6; c.fillStyle = CONT; c.fillRect(X - 1, Y - 1, 16, 8); c.fillStyle = '#a0683a'; c.fillRect(X, Y, 14, 3); c.fillRect(X, Y + 4, 14, 2); c.fillStyle = '#3b3b3b'; c.fillRect(X + 1, Y + 6, 2, 3); c.fillRect(X + 11, Y + 6, 2, 3); };
-  [[39, 25], [49, 25], [39, 34], [49, 34]].forEach(([x, y]) => banco(x, y));
+  [[39, 25], [49, 25], [39, 34]].forEach(([x, y]) => banco(x, y));
+  // área ocupada pelo telão do ranking na praça (quadrante sudeste, fora das ruas)
+  for (let y = 33; y <= 35; y++) for (let x = 48; x <= 52; x++) solido[y * MW + x] = 1;
   solido[MAESTRO_QUIZ.y * MW + MAESTRO_QUIZ.x] = 1;
   return { canvas: cv, solido };
 }
