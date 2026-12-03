@@ -1,0 +1,951 @@
+import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
+import { calcularStatus, type Atributos } from './atributos';
+import { formatarTempoRespawn, type BossHudEstado } from './boss';
+import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
+import { SALAS, desenharBoneco, type Npc, type Predio, type Visual } from './desenho';
+import type { KitInstrumento } from './instrumentos';
+import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
+import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
+
+export type QualidadeGrafica = 'leve' | 'bonito';
+
+export type BannerRegiao = {
+  chave: number;
+  nome: string;
+  icone: string;
+  cor: string;
+};
+
+export type SegurarAcaoFn = (k: 'atacar' | 'skill1' | 'skill2' | 'dash') => {
+  onPointerDown: (e: PointerEvent) => void;
+  onPointerUp: () => void;
+  onPointerLeave: () => void;
+  onPointerCancel: () => void;
+};
+
+export type HudAccordLandProps = {
+  nomeJogador: string;
+  visual: Visual;
+  nivel: number;
+  xp: number;
+  xpMax: number;
+  coins: number;
+  hp: number;
+  hpMax: number;
+  cd1: number;
+  cd2: number;
+  cdDash: number;
+  cena: string;
+  horaTxt: string;
+  ehNoite: boolean;
+  zonaSegura: boolean;
+  atributos: Atributos;
+  pontosLivres: number;
+  buffVel: number;
+  online: number;
+  qualidade: QualidadeGrafica;
+  kit: KitInstrumento;
+  classeInfo: ClasseInfo | null;
+  armaEquipada: ArmaDef | null;
+  skillsEquipadas: [SkillCatalogo, SkillCatalogo];
+  missoes: EstadoMissoes;
+  pendentesMissoes: number;
+  membrosGrupo: string[];
+  conviteGrupo: ConviteGrupo | null;
+  bossHud: BossHudEstado | null;
+  porta: Predio | null;
+  npc: Npc | null;
+  pertoTelao: boolean;
+  bannerRegiao: BannerRegiao | null;
+  toastMissao: string;
+  aviso: string;
+  modalAberto: boolean;
+  abrirMenu: boolean;
+  segurar: SegurarAcaoFn;
+  onToggleMenu: () => void;
+  onFecharMenu: () => void;
+  onAbrirMissoes: () => void;
+  onAbrirGrupo: () => void;
+  onAbrirAtributos: () => void;
+  onAbrirVisual: () => void;
+  onAlternarQualidade: () => void;
+  onAbrirRanking: () => void;
+  onSair: () => void;
+  onEntrarPorta: (p: Predio) => void;
+  onFalarNpc: (n: Npc) => void;
+  onAceitarConvite: () => void;
+  onRecusarConvite: () => void;
+};
+
+function AvatarMini({ visual }: { visual: Visual }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const c = cv.getContext('2d');
+    if (!c) return;
+    c.imageSmoothingEnabled = false;
+    c.clearRect(0, 0, cv.width, cv.height);
+    desenharBoneco(c, visual, 18, 46, 0, 0, 1.45);
+  }, [visual]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={36}
+      height={36}
+      className="w-full h-full block"
+      style={{ imageRendering: 'pixelated' }}
+    />
+  );
+}
+
+function BotaoSkillCircular({
+  tamanho,
+  icone,
+  nomeCurto,
+  corClaro,
+  cor,
+  corEscura,
+  textoEscuro,
+  cd,
+  cdMax,
+  arredondarSegundos,
+  posicaoStyle,
+  handlers,
+}: {
+  tamanho: number;
+  icone: string;
+  nomeCurto: string;
+  corClaro: string;
+  cor: string;
+  corEscura: string;
+  textoEscuro?: boolean;
+  cd: number;
+  cdMax: number;
+  arredondarSegundos?: boolean;
+  posicaoStyle: CSSProperties;
+  handlers: ReturnType<SegurarAcaoFn>;
+}) {
+  const emRecarga = cd > 0.04;
+  const pct = emRecarga ? Math.max(0, Math.min(1, cd / Math.max(0.1, cdMax))) : 0;
+  const ang = Math.round(pct * 360);
+  const textoCd = arredondarSegundos && cd >= 1 ? String(Math.ceil(cd)) : cd.toFixed(1);
+
+  return (
+    <div
+      className="absolute pointer-events-auto select-none"
+      style={{ ...posicaoStyle, width: tamanho, height: tamanho }}
+    >
+      <button
+        type="button"
+        {...handlers}
+        aria-label={nomeCurto}
+        style={{
+          width: tamanho,
+          height: tamanho,
+          background: `linear-gradient(180deg, ${corClaro} 0%, ${cor} 58%, ${corEscura} 100%)`,
+          boxShadow: `0 4px 0 ${corEscura}, 0 8px 16px rgba(0,0,0,0.48)`,
+          color: textoEscuro ? '#2b1a00' : '#ffffff',
+        }}
+        className="relative w-full h-full rounded-full border-2 border-white/60 active:translate-y-0.5 active:brightness-95 transition-transform flex items-center justify-center overflow-hidden"
+      >
+        <span
+          className="pointer-events-none absolute inset-x-2 top-1 h-2.5 rounded-full bg-white/30"
+          aria-hidden="true"
+        />
+        <span
+          className="leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
+          style={{ fontSize: tamanho >= 58 ? 22 : 19 }}
+        >
+          {icone}
+        </span>
+
+        {emRecarga && (
+          <span
+            className="absolute inset-0 rounded-full flex items-center justify-center"
+            style={{
+              background: `conic-gradient(rgba(10,7,5,0.78) ${ang}deg, rgba(10,7,5,0.28) ${ang}deg)`,
+            }}
+          >
+            <span className="text-white font-black text-xs tabular-nums drop-shadow-[0_1px_3px_rgba(0,0,0,0.95)]">
+              {textoCd}
+            </span>
+          </span>
+        )}
+      </button>
+
+      <span className="pointer-events-none absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-1.5 py-[1px] rounded-full bg-[#120c09]/90 border border-white/15 text-[8.5px] font-extrabold text-white/95 leading-tight whitespace-nowrap max-w-[68px] truncate shadow">
+        {nomeCurto}
+      </span>
+    </div>
+  );
+}
+
+export function HudAccordLand({
+  nomeJogador,
+  visual,
+  nivel,
+  xp,
+  xpMax,
+  coins,
+  hp,
+  hpMax,
+  cd1,
+  cd2,
+  cdDash,
+  cena,
+  horaTxt,
+  ehNoite,
+  zonaSegura,
+  atributos,
+  pontosLivres,
+  buffVel,
+  online,
+  qualidade,
+  kit,
+  classeInfo,
+  armaEquipada,
+  skillsEquipadas,
+  missoes,
+  pendentesMissoes,
+  membrosGrupo,
+  conviteGrupo,
+  bossHud,
+  porta,
+  npc,
+  pertoTelao,
+  bannerRegiao,
+  toastMissao,
+  aviso,
+  modalAberto,
+  abrirMenu,
+  segurar,
+  onToggleMenu,
+  onFecharMenu,
+  onAbrirMissoes,
+  onAbrirGrupo,
+  onAbrirAtributos,
+  onAbrirVisual,
+  onAlternarQualidade,
+  onAbrirRanking,
+  onSair,
+  onEntrarPorta,
+  onFalarNpc,
+  onAceitarConvite,
+  onRecusarConvite,
+}: HudAccordLandProps) {
+  const [mostrarAjuda, setMostrarAjuda] = useState(false);
+  const [objetivoVisivel, setObjetivoVisivel] = useState(true);
+  const objetivoTimerRef = useRef<number | null>(null);
+
+  const naVila = cena === 'vila';
+  const hpPct = Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100));
+  const xpPct = Math.max(0, Math.min(100, (xp / Math.max(1, xpMax)) * 100));
+
+  const statusAtual = calcularStatus(nivel, atributos);
+  const fatorRecarga = Math.max(
+    0.4,
+    statusAtual.fatorRecarga * (1 - (armaEquipada?.bonus.recargaPct || 0) / 100),
+  );
+  const cd1Max = Math.max(0.45, skillsEquipadas[0].recarga * fatorRecarga);
+  const cd2Max = Math.max(0.8, skillsEquipadas[1].recarga * fatorRecarga);
+  const cdDashMax = statusAtual.cdDash;
+
+  const passoAtivo = passoTutorialAtual(missoes);
+  const diariaAtiva = !passoAtivo
+    ? MISSOES_DIARIAS.find(d => missoes.diarias[d.id].prog < d.meta) || null
+    : null;
+
+  const objetivo = passoAtivo
+    ? {
+        chave: `tut:${passoAtivo.id}:${missoes.tutorial[passoAtivo.id].prog}`,
+        texto: passoAtivo.curto,
+        prog: missoes.tutorial[passoAtivo.id].prog,
+        meta: passoAtivo.meta,
+      }
+    : diariaAtiva
+      ? {
+          chave: `dia:${diariaAtiva.id}:${missoes.diarias[diariaAtiva.id].prog}`,
+          texto: diariaAtiva.curto,
+          prog: missoes.diarias[diariaAtiva.id].prog,
+          meta: diariaAtiva.meta,
+        }
+      : null;
+
+  const objetivoChave = objetivo?.chave || '';
+
+  const revelarObjetivo = () => {
+    if (!objetivoChave) return;
+    setObjetivoVisivel(true);
+    if (objetivoTimerRef.current) window.clearTimeout(objetivoTimerRef.current);
+    objetivoTimerRef.current = window.setTimeout(() => {
+      setObjetivoVisivel(false);
+    }, 5500);
+  };
+
+  useEffect(() => {
+    if (!objetivoChave) {
+      setObjetivoVisivel(false);
+      return;
+    }
+    setObjetivoVisivel(true);
+    if (objetivoTimerRef.current) window.clearTimeout(objetivoTimerRef.current);
+    objetivoTimerRef.current = window.setTimeout(() => {
+      setObjetivoVisivel(false);
+    }, 5500);
+    return () => {
+      if (objetivoTimerRef.current) window.clearTimeout(objetivoTimerRef.current);
+    };
+  }, [objetivoChave]);
+
+  useEffect(() => {
+    if (!abrirMenu) setMostrarAjuda(false);
+  }, [abrirMenu]);
+
+  const corAtaque = classeInfo?.cor || '#ff7a1a';
+  const corAtaqueEscura = classeInfo?.corEscura || '#8a3000';
+  const temAlertaMenu = pontosLivres > 0 || conviteGrupo !== null;
+  const mostrarBossBar = naVila && Boolean(bossHud?.visivel) && !modalAberto;
+
+  return (
+    <>
+      <style>{`@keyframes acordeRegiaoBanner{0%{opacity:0;transform:translate(-50%,-6px) scale(.94)}14%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-4px) scale(.98)}}`}</style>
+
+      {/* HUD Superior: esquerda compacta + direita com apenas 2 botões redondos */}
+      <div
+        className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none"
+        style={{
+          paddingTop: 'max(8px, env(safe-area-inset-top))',
+          paddingLeft: 'max(10px, env(safe-area-inset-left))',
+          paddingRight: 'max(10px, env(safe-area-inset-right))',
+        }}
+      >
+        {/* Canto superior esquerdo: bloco único + linha do objetivo abaixo */}
+        <div className="flex flex-col items-start gap-1 min-w-0">
+          <div
+            onClick={revelarObjetivo}
+            className="pointer-events-auto inline-flex items-center gap-2 bg-[#140e0b]/78 backdrop-blur-md border border-white/15 rounded-2xl py-1 pl-1 pr-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.45)]"
+          >
+            {/* Avatar + Nível num círculo dourado */}
+            <div className="relative w-10 h-10 shrink-0">
+              <div className="w-10 h-10 rounded-full p-[2px] bg-gradient-to-b from-[#fff099] via-[#f59e0b] to-[#92400e] shadow-[0_0_10px_rgba(250,204,21,0.35)]">
+                <div className="w-full h-full rounded-full overflow-hidden bg-gradient-to-b from-[#33221a] to-[#170f0b]">
+                  <AvatarMini visual={visual} />
+                </div>
+              </div>
+              <span className="absolute -bottom-1 -right-1 min-w-[18px] h-[16px] px-1 rounded-full bg-gradient-to-b from-[#ffe066] to-[#f59e0b] border border-[#2b1a00] text-[#2b1a00] font-black text-[9px] leading-none flex items-center justify-center shadow tabular-nums">
+                {nivel}
+              </span>
+            </div>
+
+            {/* Barras finas de Vida e XP + Moedas pequenas embaixo */}
+            <div className="flex flex-col justify-center gap-[3px] w-[104px] sm:w-[116px]">
+              <div className="h-[9px] rounded-full bg-black/55 border border-white/10 overflow-hidden relative">
+                <div
+                  className="h-full bg-gradient-to-r from-[#ef4444] via-[#f87171] to-[#fb7185] transition-all duration-150"
+                  style={{ width: `${hpPct}%` }}
+                />
+                <span className="absolute inset-0 flex items-center justify-center text-[7.5px] font-black text-white tabular-nums drop-shadow-[0_1px_1px_rgba(0,0,0,0.95)]">
+                  {hp}/{hpMax}
+                </span>
+              </div>
+
+              <div className="h-[5px] rounded-full bg-black/55 border border-white/10 overflow-hidden">
+                <div
+                  className="h-full bg-gradient-to-r from-[#38bdf8] to-[#7dd3fc] transition-all duration-150"
+                  style={{ width: `${xpPct}%` }}
+                />
+              </div>
+
+              <div className="flex items-center justify-between gap-1 pt-[1px] leading-none">
+                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#fde047] tabular-nums">
+                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
+                  <span>{coins}</span>
+                </span>
+                {buffVel > 0 && (
+                  <span className="text-[9px] font-black text-teal-300 tabular-nums">
+                    ⚡{buffVel.toFixed(0)}s
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Divisória sutil + Zona e Hora na mesma linha */}
+            <div className="w-px h-7 bg-white/15 shrink-0" />
+
+            <div className="flex items-center gap-1.5 shrink-0 leading-none">
+              <span
+                className={`text-xs ${zonaSegura ? 'text-emerald-300' : 'text-rose-400'}`}
+                title={zonaSegura ? 'Zona segura' : 'Zona PVP'}
+              >
+                {zonaSegura ? '🛡️' : '⚔️'}
+              </span>
+              <span className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-white/90 tabular-nums">
+                <span className="text-xs">{ehNoite ? '🌙' : '☀️'}</span>
+                <span>{horaTxt}</span>
+              </span>
+            </div>
+          </div>
+
+          {/* Objetivo atual: linha única pequena e semitransparente que some sozinha */}
+          {objetivo && !modalAberto && (
+            objetivoVisivel ? (
+              <button
+                type="button"
+                onClick={onAbrirMissoes}
+                className="pointer-events-auto max-w-[260px] flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#140e0b]/55 backdrop-blur-sm border border-[#ffcc22]/25 text-[10.5px] font-semibold text-[#ffe899]/95 shadow transition-opacity duration-300"
+              >
+                <span className="shrink-0 text-[10px]">🎯</span>
+                <span className="truncate">{objetivo.texto}</span>
+                {objetivo.meta > 1 && (
+                  <span className="shrink-0 text-white/75 tabular-nums font-bold">
+                    {objetivo.prog}/{objetivo.meta}
+                  </span>
+                )}
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={revelarObjetivo}
+                aria-label="Mostrar objetivo atual"
+                className="pointer-events-auto w-6 h-6 rounded-full bg-[#140e0b]/45 backdrop-blur-sm border border-white/15 text-[11px] flex items-center justify-center opacity-65 active:scale-95 transition"
+              >
+                🎯
+              </button>
+            )
+          )}
+        </div>
+
+        {/* Título discreto da sala quando dentro de um prédio */}
+        {!naVila && !modalAberto && (
+          <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
+            <span className="truncate">{SALAS[cena]?.nome || 'Sala'}</span>
+          </div>
+        )}
+
+        {/* Canto superior direito: só 2 botões redondos (Missões e Menu) */}
+        <div className="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onAbrirMissoes}
+            aria-label="Missões"
+            className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-[#ffcc22]/40 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg active:scale-95 transition-transform"
+          >
+            <span>📜</span>
+            {pendentesMissoes > 0 && (
+              <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff6b00] border-[1.5px] border-[#ffe066] text-white text-[10px] font-black flex items-center justify-center shadow tabular-nums">
+                {pendentesMissoes}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={onToggleMenu}
+            aria-label="Abrir menu"
+            className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-white/20 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg font-bold text-white active:scale-95 transition-transform"
+          >
+            <span>☰</span>
+            {/* Bolinha verde pequena com nº de jogadores online */}
+            <span
+              className="absolute -bottom-1 -left-1 min-w-[18px] h-[17px] px-1 rounded-full bg-emerald-400 border-[1.5px] border-[#0b1f14] text-[#052e16] text-[9.5px] font-black flex items-center justify-center shadow tabular-nums"
+              title={`${online} online`}
+            >
+              {online}
+            </span>
+            {temAlertaMenu && (
+              <span
+                className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-[#ff6b00] border border-[#ffe066] shadow"
+                aria-hidden="true"
+              />
+            )}
+          </button>
+        </div>
+      </div>
+
+      {/* Barra de vida do Boss (logo abaixo da linha do topo quando perto da arena) */}
+      {mostrarBossBar && bossHud && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 z-20 w-[min(360px,64vw)] pointer-events-none"
+          style={{ top: 'max(58px, calc(env(safe-area-inset-top) + 52px))' }}
+        >
+          {bossHud.vivo ? (
+            <div className="bg-[#180d22]/88 backdrop-blur-md border border-purple-400/60 rounded-2xl px-3 py-1.5 shadow-2xl">
+              <div className="flex items-center justify-between gap-2 text-[10.5px] font-black mb-1">
+                <div className="flex items-center gap-1.5 truncate">
+                  <span>{bossHud.icone}</span>
+                  <span className="text-amber-200 truncate">{bossHud.nome}</span>
+                  {bossHud.fase === 2 && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[8.5px] text-white font-black">
+                      FASE 2
+                    </span>
+                  )}
+                </div>
+                <span className="text-[9.5px] text-purple-200 shrink-0 tabular-nums">
+                  ⚔️ {bossHud.jogadoresPerto}
+                </span>
+              </div>
+              <div className="h-3.5 rounded-full bg-black/65 border border-white/15 overflow-hidden relative">
+                <div
+                  className="h-full transition-all duration-150"
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (bossHud.hp / Math.max(1, bossHud.hpMax)) * 100))}%`,
+                    background:
+                      bossHud.fase === 2
+                        ? 'linear-gradient(to right, #dc2626, #f97316)'
+                        : `linear-gradient(to right, ${bossHud.cor}, #ec4899)`,
+                  }}
+                />
+                <span className="absolute inset-0 flex items-center justify-center text-[9.5px] font-black text-white drop-shadow tabular-nums">
+                  {bossHud.hp} / {bossHud.hpMax} HP
+                </span>
+              </div>
+            </div>
+          ) : (
+            <div className="mx-auto w-fit px-3.5 py-1 rounded-full bg-[#180d22]/88 backdrop-blur-md border border-purple-400/45 text-[11px] font-black text-purple-200 shadow-lg text-center">
+              ⏳ {bossHud.nome} em {formatarTempoRespawn(bossHud.respawn)}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Aviso central grande de nova região (2s) */}
+      {bannerRegiao && !modalAberto && (
+        <div
+          key={bannerRegiao.chave}
+          className="absolute left-1/2 top-[26%] z-30 pointer-events-none flex flex-col items-center"
+          style={{ animation: 'acordeRegiaoBanner 2s ease-out forwards' }}
+        >
+          <div
+            className="w-52 h-[2px] mb-1.5 opacity-90"
+            style={{ background: `linear-gradient(90deg, transparent, ${bannerRegiao.cor}, transparent)` }}
+          />
+          <div className="px-8 py-2 rounded-2xl bg-[#140e0b]/75 backdrop-blur-md border border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.6)] flex items-center gap-2.5">
+            <span className="text-2xl leading-none">{bannerRegiao.icone}</span>
+            <span
+              className="text-lg sm:text-2xl font-black tracking-wide whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
+              style={{ color: bannerRegiao.cor }}
+            >
+              {bannerRegiao.nome}
+            </span>
+          </div>
+          <div
+            className="w-52 h-[2px] mt-1.5 opacity-90"
+            style={{ background: `linear-gradient(90deg, transparent, ${bannerRegiao.cor}, transparent)` }}
+          />
+        </div>
+      )}
+
+      {/* Banner rápido de convite de Grupo (no topo-centro, sem encostar nos botões de baixo) */}
+      {conviteGrupo && !modalAberto && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 z-30 px-3 py-1.5 rounded-2xl bg-[#0b2919]/92 backdrop-blur-md border border-emerald-400/70 shadow-2xl flex items-center gap-2"
+          style={{
+            top: mostrarBossBar
+              ? 'max(114px, calc(env(safe-area-inset-top) + 108px))'
+              : 'max(58px, calc(env(safe-area-inset-top) + 52px))',
+          }}
+        >
+          <span className="text-[11px] font-bold text-emerald-100 whitespace-nowrap">
+            📩 <b className="text-emerald-300">{conviteGrupo.deNome}</b> convidou
+          </span>
+          <button
+            type="button"
+            onClick={onAceitarConvite}
+            className="px-2.5 h-7 rounded-xl bg-emerald-400 text-[#052e16] font-black text-[11px] active:scale-95"
+          >
+            Aceitar
+          </button>
+          <button
+            type="button"
+            onClick={onRecusarConvite}
+            className="px-2 h-7 rounded-xl bg-white/15 text-white font-bold text-[11px] active:scale-95"
+          >
+            Recusar
+          </button>
+        </div>
+      )}
+
+      {/* Toast de missão concluída */}
+      {toastMissao && !modalAberto && (
+        <button
+          type="button"
+          onClick={onAbrirMissoes}
+          className="absolute left-1/2 -translate-x-1/2 z-30 px-3.5 py-1.5 rounded-full bg-[#24170f]/92 backdrop-blur-md border border-[#ffcc22]/80 text-[#ffe066] font-black text-[11px] sm:text-xs shadow-xl text-center max-w-[76%] truncate"
+          style={{
+            top:
+              mostrarBossBar || conviteGrupo
+                ? 'max(112px, calc(env(safe-area-inset-top) + 106px))'
+                : 'max(58px, calc(env(safe-area-inset-top) + 52px))',
+          }}
+        >
+          {toastMissao} <span className="text-white/80 font-bold ml-1">(toque)</span>
+        </button>
+      )}
+
+      {/* Aviso curto geral */}
+      {aviso && !modalAberto && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 z-30 px-4 py-1.5 rounded-full bg-[#140e0b]/85 backdrop-blur-md border border-white/15 font-bold text-xs text-white text-center max-w-[70%] pointer-events-none shadow-lg"
+          style={{
+            top:
+              mostrarBossBar || toastMissao || conviteGrupo
+                ? 'max(106px, calc(env(safe-area-inset-top) + 100px))'
+                : 'max(62px, calc(env(safe-area-inset-top) + 56px))',
+          }}
+        >
+          {aviso}
+        </div>
+      )}
+
+      {/* Botões de contexto no centro-baixo (estritamente um por vez) */}
+      {!modalAberto && (
+        <div
+          className="absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none max-w-[min(320px,46vw)]"
+          style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
+        >
+          {npc ? (
+            <>
+              <div className="px-3.5 py-1.5 rounded-2xl bg-[#140e0b]/88 backdrop-blur-md border border-white/15 text-white text-xs font-semibold shadow-lg text-center leading-snug">
+                <b className="text-[#ffe066]">{npc.nome}:</b> {npc.fala}
+              </div>
+              <button
+                type="button"
+                onClick={() => onFalarNpc(npc)}
+                className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#ea580c] border-2 border-[#ffe066]/80 text-white font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
+              >
+                <span>
+                  {npc.acao === 'quiz'
+                    ? '🎼'
+                    : npc.acao === 'magias'
+                      ? '🔮'
+                      : npc.acao === 'forja'
+                        ? '⚒️'
+                        : '🎮'}
+                </span>
+                <span>{npc.rotulo}</span>
+              </button>
+            </>
+          ) : porta && naVila ? (
+            <button
+              type="button"
+              onClick={() => onEntrarPorta(porta)}
+              className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#ea580c] border-2 border-[#ffe066]/80 text-white font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>{porta.icone}</span>
+              <span>Entrar: {porta.nome}</span>
+            </button>
+          ) : pertoTelao && naVila ? (
+            <button
+              type="button"
+              onClick={onAbrirRanking}
+              className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#f59e0b] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>🏆</span>
+              <span>Ver ranking</span>
+            </button>
+          ) : !naVila ? (
+            <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
+              Fale com os personagens · saia pela porta de baixo
+            </div>
+          ) : null}
+        </div>
+      )}
+
+      {/* Canto inferior direito: botões de ação em leque organizado (sem sobreposição) */}
+      {naVila && (
+        <div
+          className="absolute z-20 pointer-events-none"
+          style={{
+            right: 'max(14px, env(safe-area-inset-right))',
+            bottom: 'max(12px, env(safe-area-inset-bottom))',
+            width: 176,
+            height: 168,
+          }}
+        >
+          {/* Atacar (~84px) — âncora do leque, cor da classe */}
+          <button
+            type="button"
+            {...segurar('atacar')}
+            aria-label="Atacar"
+            style={{
+              right: 4,
+              bottom: 4,
+              width: 84,
+              height: 84,
+              background: `linear-gradient(180deg, ${corAtaque} 0%, ${corAtaqueEscura} 100%)`,
+              boxShadow: `0 5px 0 ${corAtaqueEscura}, 0 10px 22px rgba(0,0,0,0.55)`,
+            }}
+            className="pointer-events-auto absolute rounded-full border-[3px] border-white/70 text-white active:translate-y-0.5 active:brightness-95 transition-transform flex flex-col items-center justify-center gap-0.5 overflow-hidden"
+          >
+            <span
+              className="pointer-events-none absolute inset-x-3 top-1.5 h-3.5 rounded-full bg-white/25"
+              aria-hidden="true"
+            />
+            <span className="text-[28px] leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]">
+              {classeInfo?.icone || '⚔️'}
+            </span>
+            <span className="text-[10px] font-black uppercase tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
+              Atacar
+            </span>
+          </button>
+
+          {/* Skill 1 (~60px) — esquerda do botão Atacar */}
+          <BotaoSkillCircular
+            tamanho={60}
+            icone={skillsEquipadas[0].icone}
+            nomeCurto={skillsEquipadas[0].nomeCurto}
+            corClaro={skillsEquipadas[0].corClaro}
+            cor={skillsEquipadas[0].cor}
+            corEscura={skillsEquipadas[0].corEscura}
+            textoEscuro={skillsEquipadas[0].textoEscuro}
+            cd={cd1}
+            cdMax={cd1Max}
+            posicaoStyle={{ right: 104, bottom: 14 }}
+            handlers={segurar('skill1')}
+          />
+
+          {/* Skill 2 (~60px) — diagonal superior esquerda */}
+          <BotaoSkillCircular
+            tamanho={60}
+            icone={skillsEquipadas[1].icone}
+            nomeCurto={skillsEquipadas[1].nomeCurto}
+            corClaro={skillsEquipadas[1].corClaro}
+            cor={skillsEquipadas[1].cor}
+            corEscura={skillsEquipadas[1].corEscura}
+            textoEscuro={skillsEquipadas[1].textoEscuro}
+            cd={cd2}
+            cdMax={cd2Max}
+            arredondarSegundos
+            posicaoStyle={{ right: 84, bottom: 90 }}
+            handlers={segurar('skill2')}
+          />
+
+          {/* Dash (~52px) — acima do botão Atacar */}
+          <BotaoSkillCircular
+            tamanho={52}
+            icone="💨"
+            nomeCurto="Dash"
+            corClaro="#7dd3fc"
+            cor="#0284c7"
+            corEscura="#075985"
+            cd={cdDash}
+            cdMax={cdDashMax}
+            posicaoStyle={{ right: 12, bottom: 108 }}
+            handlers={segurar('dash')}
+          />
+        </div>
+      )}
+
+      {/* Gaveta lateral direita (Menu) */}
+      <div
+        className={`fixed inset-0 z-[35] transition-opacity duration-200 ${
+          abrirMenu ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+        }`}
+      >
+        {/* Fundo escuro: tocar fora fecha a gaveta */}
+        <div
+          onClick={onFecharMenu}
+          className="absolute inset-0 bg-black/50 backdrop-blur-[2px]"
+          aria-hidden="true"
+        />
+
+        {/* Painel deslizante da direita */}
+        <aside
+          aria-label="Menu do jogo"
+          className={`absolute top-0 right-0 bottom-0 w-[min(286px,76vw)] bg-[#16100d]/95 backdrop-blur-xl border-l border-white/15 shadow-2xl flex flex-col transition-transform duration-200 ease-out ${
+            abrirMenu ? 'translate-x-0' : 'translate-x-full'
+          }`}
+          style={{
+            paddingTop: 'max(10px, env(safe-area-inset-top))',
+            paddingBottom: 'max(10px, env(safe-area-inset-bottom))',
+            paddingRight: 'max(12px, env(safe-area-inset-right))',
+            paddingLeft: '12px',
+          }}
+        >
+          {/* Cabeçalho da gaveta com nome, classe e arma */}
+          <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10 shrink-0">
+            <div className="min-w-0">
+              <p className="font-black text-sm text-white truncate leading-tight">
+                {nomeJogador} <span className="text-[#ffe066] text-xs">Nv.{nivel}</span>
+              </p>
+              <p className="text-[11px] text-white/70 truncate mt-0.5">
+                {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
+                {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onFecharMenu}
+              aria-label="Fechar menu"
+              className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 text-white font-bold text-sm flex items-center justify-center shrink-0 active:scale-95"
+            >
+              ✕
+            </button>
+          </div>
+
+          {/* Lista de opções (rolável para caber com folga em 360px de altura) */}
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
+            {mostrarAjuda ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setMostrarAjuda(false)}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-white active:scale-[0.99]"
+                >
+                  <span>←</span>
+                  <span>Voltar ao menu</span>
+                </button>
+
+                <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2 text-[11px] text-white/85">
+                  <p className="font-black text-[#ffe066] text-xs">Controles rápidos</p>
+                  <div className="space-y-1.5 leading-snug">
+                    <p><b className="text-white">🕹️ Esquerda:</b> arraste para andar</p>
+                    <p><b className="text-white">{classeInfo?.icone || '⚔️'} Atacar:</b> golpe principal (Espaço)</p>
+                    <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
+                    <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
+                    <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
+                    <p><b className="text-white">🛡️ / ⚔️:</b> praça é segura; fora dela há monstros e PVP</p>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFecharMenu();
+                    onAbrirGrupo();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-base">👥</span>
+                    <span className="font-bold text-xs text-white truncate">Grupo</span>
+                  </span>
+                  <span className="flex items-center gap-1.5 shrink-0">
+                    {membrosGrupo.length > 1 && (
+                      <span className="px-1.5 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[10px] font-black tabular-nums">
+                        {membrosGrupo.length}/{MAX_MEMBROS_GRUPO}
+                      </span>
+                    )}
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-black tabular-nums">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      {online}
+                    </span>
+                    {conviteGrupo && (
+                      <span className="w-4 h-4 rounded-full bg-emerald-400 text-[#052e16] text-[10px] font-black flex items-center justify-center">
+                        !
+                      </span>
+                    )}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFecharMenu();
+                    onAbrirAtributos();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-base">📊</span>
+                    <span className="min-w-0">
+                      <span className="block font-bold text-xs text-white leading-tight">Atributos</span>
+                      <span className="block text-[10px] text-white/55 truncate">
+                        {classeInfo ? `${classeInfo.nome}` : kit.nome}
+                        {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
+                      </span>
+                    </span>
+                  </span>
+                  {pontosLivres > 0 && (
+                    <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#ff6b00] border border-[#ffe066] text-white text-[10px] font-black flex items-center justify-center shrink-0 tabular-nums">
+                      +{pontosLivres}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFecharMenu();
+                    onAbrirVisual();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">👕</span>
+                    <span className="font-bold text-xs text-white">Visual do personagem</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onAlternarQualidade}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">{qualidade === 'bonito' ? '✨' : '⚡'}</span>
+                    <span className="font-bold text-xs text-white">Gráficos</span>
+                  </span>
+                  <span
+                    className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                      qualidade === 'bonito'
+                        ? 'bg-amber-400/20 border-amber-300/50 text-amber-200'
+                        : 'bg-sky-400/20 border-sky-300/50 text-sky-200'
+                    }`}
+                  >
+                    {qualidade === 'bonito' ? 'Bonito' : 'Leve'}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    onFecharMenu();
+                    onAbrirRanking();
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">🏆</span>
+                    <span className="font-bold text-xs text-white">Ranking completo</span>
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMostrarAjuda(true)}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <span className="text-base">🎮</span>
+                    <span className="font-bold text-xs text-white">Ajuda rápida dos controles</span>
+                  </span>
+                  <span className="text-white/45 text-xs">›</span>
+                </button>
+
+                <div className="pt-1.5 mt-1 border-t border-white/10">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFecharMenu();
+                      onSair();
+                    }}
+                    className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold text-xs active:scale-[0.99] transition"
+                  >
+                    <span className="text-base">🚪</span>
+                    <span>Sair da Accord Land</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </aside>
+      </div>
+    </>
+  );
+}

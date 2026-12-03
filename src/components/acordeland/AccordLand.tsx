@@ -35,7 +35,6 @@ import {
   desenharNotasBoss,
   desenharPedestalRespawnBoss,
   dispararOndaNotasBoss,
-  formatarTempoRespawn,
   obterBossDef,
   renascerBoss,
   type BossAtaque,
@@ -110,6 +109,7 @@ import {
   estaPertoDoTelao,
 } from './telao';
 import { ModalRanking } from './ModalRanking';
+import { HudAccordLand, type BannerRegiao } from './HudAccordLand';
 
 // ACCORD LAND (MVP) — vila 2D vista de cima. Só na horizontal.
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
@@ -359,6 +359,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
   const [abrirMissoes, setAbrirMissoes] = useState(false);
   const [abrirAtributos, setAbrirAtributos] = useState(false);
+  const [abrirMenu, setAbrirMenu] = useState(false);
+  const [bannerRegiao, setBannerRegiao] = useState<BannerRegiao | null>(null);
   const [perguntaQuiz, setPerguntaQuiz] = useState<PerguntaQuiz | null>(null);
   const [retrato, setRetrato] = useState(() => window.innerHeight > window.innerWidth);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -385,12 +387,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   missoesRef.current = missoes;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const ativoMontadoRef = useRef(true);
   const quizRecentes = useRef<number[]>([]);
   const avisoTimer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
+  const bannerRegiaoTimer = useRef<number | null>(null);
 
   const mostrarAviso = (t: string) => {
     setAviso(t);
@@ -399,6 +402,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   };
   const mostrarAvisoRef = useRef(mostrarAviso);
   mostrarAvisoRef.current = mostrarAviso;
+
+  const mostrarBannerRegiao = (reg: { nome: string; icone: string; cor: string }) => {
+    setBannerRegiao({ chave: Date.now(), ...reg });
+    if (bannerRegiaoTimer.current) window.clearTimeout(bannerRegiaoTimer.current);
+    bannerRegiaoTimer.current = window.setTimeout(() => setBannerRegiao(null), 2000);
+  };
+  const mostrarBannerRegiaoRef = useRef(mostrarBannerRegiao);
+  mostrarBannerRegiaoRef.current = mostrarBannerRegiao;
 
   const mostrarToastMissao = (nomes: string[]) => {
     if (nomes.length === 0) return;
@@ -489,6 +500,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       document.removeEventListener('visibilitychange', aoVisivel);
       if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
+      if (bannerRegiaoTimer.current) window.clearTimeout(bannerRegiaoTimer.current);
     };
   }, []);
 
@@ -2669,12 +2681,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
       }
 
-      // Aviso suave ao mudar de região na vila
+      // Aviso central grande ao mudar de região na vila
       if (naVila) {
         const regAtual = obterRegiao(p.x, p.y);
         if (regAtual.id !== ultimaRegiaoId) {
           ultimaRegiaoId = regAtual.id;
-          mostrarAvisoRef.current(`${regAtual.icone} ${regAtual.nome}`);
+          mostrarBannerRegiaoRef.current({ nome: regAtual.nome, icone: regAtual.icone, cor: regAtual.cor });
         }
       }
 
@@ -3347,14 +3359,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   }
 
   const xpMax = xpParaNivel(hud.nivel);
-  const hpPct = Math.max(0, Math.min(100, (hud.hp / Math.max(1, hud.hpMax)) * 100));
-  const naVila = hud.cena === 'vila';
   const pendentesMissoes = contarResgatesPendentes(missoes);
-  const passoAtivo = passoTutorialAtual(missoes);
   const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
-  const modalAberto = abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
+  const alternarQualidade = () => {
+    const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
+    localStorage.setItem(CHAVE_QUAL, q);
+    setQualidade(q);
+    mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito ✨' : 'Gráficos: Leve ⚡');
+  };
 
   return (
     <div className={raiz} style={estiloRaiz}>
@@ -3366,336 +3381,67 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           <div className="absolute w-12 h-12 rounded-full bg-white/80 border-[3px] border-white shadow" style={{ left: 31 + joyVis.dx * 36, top: 31 + joyVis.dy * 36 }} />
         </div>
       ) : (
-        <div className="absolute pointer-events-none bottom-6 w-[110px] h-[110px] rounded-full bg-black/20 border-[3px] border-white/25 flex items-center justify-center" style={{ left: 'max(28px, env(safe-area-inset-left))' }}>
-          <div className="w-12 h-12 rounded-full bg-white/45" />
-        </div>
-      )}
-
-      {/* HUD superior */}
-      <div className="absolute left-0 right-0 top-0 flex items-start justify-between gap-1.5 pt-2.5 pointer-events-none" style={seguro}>
-        <div className="flex flex-col items-start gap-1">
-          <div className="flex items-center gap-1.5">
-            <div className="flex items-center gap-1.5 bg-[#1d120d]/85 rounded-2xl p-1.5 pr-2.5 border border-white/10">
-              <div className="w-9 h-9 rounded-xl bg-gradient-to-b from-[#ffe066] to-[#ffb300] text-[#3b2400] font-black flex flex-col items-center justify-center leading-none shadow-inner">
-                <span className="text-[7px]">NÍVEL</span>
-                <span className="text-sm">{hud.nivel}</span>
-              </div>
-              <div className="w-24 sm:w-28 space-y-1">
-                <div className="flex items-center gap-1">
-                  <span className="text-[9px] w-3.5">❤️</span>
-                  <div className="flex-1 h-2.5 rounded-full bg-black/45 overflow-hidden relative">
-                    <div className="h-full bg-gradient-to-r from-[#ff5252] to-[#ff8a80]" style={{ width: `${hpPct}%` }} />
-                    <span className="absolute inset-0 text-[7px] font-black flex items-center justify-center text-white drop-shadow">
-                      {hud.hp}/{hud.hpMax}
-                    </span>
-                  </div>
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="text-[9px] w-3.5">⭐</span>
-                  <div className="flex-1 h-2 rounded-full bg-black/45 overflow-hidden">
-                    <div className="h-full bg-gradient-to-r from-[#42a5f5] to-[#80d8ff]" style={{ width: `${Math.min(100, (hud.xp / xpMax) * 100)}%` }} />
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="bg-[#1d120d]/85 border border-white/10 rounded-2xl px-2 h-9 flex items-center gap-1 text-[11px] font-black">
-              <span>{hud.ehNoite ? '🌙' : '☀️'}</span>
-              <span className="tabular-nums">{hud.horaTxt}</span>
-            </div>
-            <div
-              className={`rounded-2xl px-2 h-9 flex items-center gap-1 text-[11px] font-black border ${
-                hud.zonaSegura
-                  ? 'bg-[#12261c]/85 border-emerald-400/50 text-emerald-300'
-                  : 'bg-[#361114]/90 border-rose-500/70 text-rose-300'
-              }`}
-            >
-              <span>{hud.zonaSegura ? '🛡️ Zona segura' : '⚔️ PVP'}</span>
-            </div>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-1">
-            {naVila && (
-              <div
-                className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/90 border text-[10px] font-black"
-                style={{ borderColor: `${hud.regiaoCor}70`, color: hud.regiaoCor }}
-              >
-                <span>{hud.regiaoIcone}</span>
-                <span>{hud.regiaoNome}</span>
-              </div>
-            )}
-            {classeInfo && (
-              <div
-                className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/90 border text-[10px] font-black"
-                style={{ borderColor: `${classeInfo.cor}80`, color: classeInfo.cor }}
-              >
-                <span>{classeInfo.icone}</span>
-                <span>{classeInfo.nome}</span>
-                {armaEquipadaDef && (
-                  <>
-                    <span className="text-white/35">·</span>
-                    <span className="text-white/90 font-bold">{armaEquipadaDef.nome}</span>
-                  </>
-                )}
-              </div>
-            )}
-            <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/85 border border-white/15 text-[10px] font-bold text-white/90">
-              <span>{kit.icone}</span>
-              <span>{kit.nome}</span>
-              <span className="text-white/40">·</span>
-              <span className="text-[#ffe066]">{skillsEquipadasDef[0].nomeCurto}</span>
-              <span className="text-white/40">/</span>
-              <span className="text-[#ffe066]">{skillsEquipadasDef[1].nomeCurto}</span>
-            </div>
-            {hud.buffVel > 0 && (
-              <div className="flex items-center gap-1 px-2 py-0.5 rounded-xl bg-teal-950/90 border border-teal-400/60 text-[10px] font-black text-teal-200">
-                <span>🌺</span>
-                <span>Vel+ {hud.buffVel.toFixed(1)}s</span>
-              </div>
-            )}
-            {passoAtivo && (
-              <button
-                type="button"
-                onClick={() => setAbrirMissoes(true)}
-                className="pointer-events-auto flex items-center gap-1 px-2 py-0.5 rounded-xl bg-[#1d120d]/85 border border-[#ffcc22]/60 text-[10px] font-bold text-[#ffe066] shadow"
-              >
-                <span>🎯</span>
-                <span>{passoAtivo.curto}</span>
-                {passoAtivo.meta > 1 && <span className="text-white/80">({missoes.tutorial[passoAtivo.id].prog}/{passoAtivo.meta})</span>}
-              </button>
-            )}
-          </div>
-        </div>
-
-        {!naVila && <div className="bg-[#1d120d]/85 border border-white/10 rounded-2xl px-3 h-9 flex items-center font-black text-xs sm:text-sm shrink-0">{SALAS[hud.cena]?.nome}</div>}
-
-        <div className="flex items-center gap-1 sm:gap-1.5">
-          <div className="h-9 px-2 rounded-2xl bg-[#1d120d]/85 border border-[#7CFC9A]/40 text-[11px] font-black flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-[#7CFC9A]" />
-            <span>{online}</span>
-            <span className="hidden md:inline">online</span>
-          </div>
-          <button
-            type="button"
-            onClick={() => setAbrirGrupo(true)}
-            className={`pointer-events-auto relative h-9 px-2 sm:px-2.5 rounded-2xl bg-[#1d120d]/85 border text-[11px] font-black flex items-center gap-1 ${
-              membrosGrupo.length > 1 ? 'border-emerald-400/70 text-emerald-300' : 'border-emerald-400/40 text-white'
-            }`}
-            aria-label="Grupo"
-          >
-            <span>👥</span>
-            <span className="hidden sm:inline">Grupo</span>
-            {membrosGrupo.length > 1 && (
-              <span className="text-[10px] text-emerald-300 font-black">
-                {membrosGrupo.length}/{MAX_MEMBROS_GRUPO}
-              </span>
-            )}
-            {conviteGrupo && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-500 border border-white text-[#052e16] text-[10px] font-black flex items-center justify-center">
-                !
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setAbrirAtributos(true)}
-            className="pointer-events-auto relative h-9 px-2 sm:px-2.5 rounded-2xl bg-[#1d120d]/85 border border-[#38bdf8]/50 text-[11px] font-black flex items-center gap-1"
-            aria-label="Atributos"
-          >
-            <span>📊</span>
-            <span className="hidden sm:inline">Atributos</span>
-            {hud.pontosLivres > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff6b00] border border-[#ffcc22] text-[10px] font-black flex items-center justify-center">
-                {hud.pontosLivres}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => setAbrirMissoes(true)}
-            className="pointer-events-auto relative h-9 px-2 sm:px-2.5 rounded-2xl bg-[#1d120d]/85 border border-[#ffcc22]/50 text-[11px] font-black flex items-center gap-1"
-            aria-label="Missões"
-          >
-            <span>📜</span>
-            <span className="hidden sm:inline">Missões</span>
-            {pendentesMissoes > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff6b00] border border-[#ffcc22] text-[10px] font-black flex items-center justify-center">
-                {pendentesMissoes}
-              </span>
-            )}
-          </button>
-          <button type="button" onClick={() => { const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve'; localStorage.setItem(CHAVE_QUAL, q); setQualidade(q); mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito ✨' : 'Gráficos: Leve ⚡'); }} className="pointer-events-auto h-9 px-2 rounded-2xl bg-[#1d120d]/85 border border-white/10 text-[11px] font-bold">{qualidade === 'bonito' ? '✨' : '⚡'}<span className="hidden md:inline ml-1">{qualidade === 'bonito' ? 'Bonito' : 'Leve'}</span></button>
-          <button type="button" onClick={() => setCriando(true)} className="pointer-events-auto h-9 px-2 rounded-2xl bg-[#1d120d]/85 border border-white/10 text-xs font-bold" aria-label="Visual">👕</button>
-          <div className="bg-[#1d120d]/85 border border-white/10 rounded-2xl px-2 h-9 flex items-center gap-1 font-black text-xs"><span className="w-3.5 h-3.5 rounded-full bg-gradient-to-b from-[#ffe066] to-[#ffa000] border border-[#7a5200]" />{hud.coins}</div>
-          <button type="button" onClick={onSair} className="pointer-events-auto w-9 h-9 rounded-2xl bg-[#1d120d]/85 border border-white/10 text-base" aria-label="Sair">✕</button>
-        </div>
-      </div>
-
-      {/* Barra de vida grande do Boss no topo quando perto da arena */}
-      {naVila && bossHud?.visivel && !modalAberto && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-12 sm:top-14 z-20 w-[min(420px,78vw)] pointer-events-none">
-          {bossHud.vivo ? (
-            <div className="bg-[#180d22]/92 border-2 border-purple-400/70 rounded-2xl px-3 py-1.5 shadow-2xl">
-              <div className="flex items-center justify-between gap-2 text-[11px] font-black mb-1">
-                <div className="flex items-center gap-1.5 truncate">
-                  <span>{bossHud.icone}</span>
-                  <span className="text-amber-200 truncate">{bossHud.nome}</span>
-                  {bossHud.fase === 2 && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[9px] text-white font-black">
-                      FASE 2
-                    </span>
-                  )}
-                </div>
-                <span className="text-[10px] text-purple-200 shrink-0">
-                  ⚔️ {bossHud.jogadoresPerto} na arena
-                </span>
-              </div>
-              <div className="h-4 rounded-full bg-black/65 border border-white/15 overflow-hidden relative">
-                <div
-                  className="h-full transition-all duration-150"
-                  style={{
-                    width: `${Math.max(0, Math.min(100, (bossHud.hp / Math.max(1, bossHud.hpMax)) * 100))}%`,
-                    background: bossHud.fase === 2
-                      ? 'linear-gradient(to right, #dc2626, #f97316)'
-                      : `linear-gradient(to right, ${bossHud.cor}, #ec4899)`,
-                  }}
-                />
-                <span className="absolute inset-0 flex items-center justify-center text-[10px] font-black text-white drop-shadow tabular-nums">
-                  {bossHud.hp} / {bossHud.hpMax} HP
-                </span>
-              </div>
-            </div>
-          ) : (
-            <div className="mx-auto w-fit px-3.5 py-1.5 rounded-2xl bg-[#180d22]/90 border border-purple-400/50 text-xs font-black text-purple-200 shadow-lg text-center">
-              ⏳ Próximo boss ({bossHud.nome}) em {formatarTempoRespawn(bossHud.respawn)}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Banner rápido de convite de Grupo */}
-      {conviteGrupo && !abrirGrupo && !modalAberto && (
-        <div className="absolute left-1/2 -translate-x-1/2 bottom-4 z-30 px-3.5 py-2 rounded-2xl bg-[#0b2919]/95 border-2 border-emerald-400 shadow-2xl flex items-center gap-2.5">
-          <span className="text-xs font-bold text-emerald-100">
-            📩 <b className="text-emerald-300">{conviteGrupo.deNome}</b> convidou para Grupo
-          </span>
-          <button
-            type="button"
-            onClick={() => comandos.current?.aceitarConvite()}
-            className="px-2.5 h-7 rounded-xl bg-emerald-400 text-[#052e16] font-black text-xs"
-          >
-            Aceitar
-          </button>
-          <button
-            type="button"
-            onClick={() => comandos.current?.recusarConvite()}
-            className="px-2 h-7 rounded-xl bg-white/15 text-white font-bold text-xs"
-          >
-            Recusar
-          </button>
-        </div>
-      )}
-
-      {porta && naVila && !modalAberto && (
-        <button type="button" onClick={() => comandos.current?.entrar(porta)} className="absolute left-1/2 -translate-x-1/2 top-16 px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg flex items-center gap-2">
-          <span>{porta.icone}</span> Entrar: {porta.nome}
-        </button>
-      )}
-      {npc && !modalAberto && (
-        <div className="absolute left-1/2 -translate-x-1/2 top-16 flex flex-col items-center gap-2 max-w-[70%]">
-          <div className="px-4 py-2 rounded-2xl bg-white text-[#1d120d] font-bold text-sm shadow-lg text-center"><b>{npc.nome}:</b> {npc.fala}</div>
-          <button type="button" onClick={() => falarCom(npc)} className="px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg">
-            {npc.acao === 'quiz' ? '🎼' : npc.acao === 'magias' ? '🔮' : npc.acao === 'forja' ? '⚒️' : '🎮'} {npc.rotulo}
-          </button>
-        </div>
-      )}
-      {pertoTelao && naVila && !modalAberto && !porta && !npc && (
-        <button
-          type="button"
-          onClick={() => setAbrirRanking(true)}
-          className="absolute left-1/2 -translate-x-1/2 top-16 px-5 h-11 rounded-2xl bg-[#ff6b00] border-2 border-[#ffcc22] font-black shadow-lg flex items-center gap-2"
+        <div
+          className="absolute pointer-events-none w-[108px] h-[108px] rounded-full bg-[#140e0b]/25 border-2 border-white/25 flex items-center justify-center"
+          style={{ left: 'max(24px, env(safe-area-inset-left))', bottom: 'max(18px, env(safe-area-inset-bottom))' }}
         >
-          🏆 Ver ranking completo
-        </button>
-      )}
-      {!naVila && !npc && <div className="absolute left-1/2 -translate-x-1/2 bottom-4 px-3 py-1.5 rounded-xl bg-black/50 text-xs font-bold pointer-events-none">Fale com os personagens · saia pela porta de baixo</div>}
-      {toastMissao && (
-        <button
-          type="button"
-          onClick={() => setAbrirMissoes(true)}
-          className="absolute left-1/2 -translate-x-1/2 top-14 z-30 px-4 py-2 rounded-2xl bg-[#2a1b12]/95 border-2 border-[#ffcc22] text-[#ffe066] font-black text-xs sm:text-sm shadow-xl text-center max-w-[80%]"
-        >
-          {toastMissao} <span className="text-white/80 font-bold ml-1">(toque para resgatar)</span>
-        </button>
-      )}
-      {aviso && <div className="absolute left-1/2 -translate-x-1/2 top-32 z-30 px-4 py-2.5 rounded-2xl bg-black/85 border border-white/15 font-bold text-sm text-center max-w-[75%] pointer-events-none">{aviso}</div>}
-
-      {/* Botões de ação (Atacar, Dash e 2 Skills do instrumento) */}
-      {naVila && (
-        <div className="absolute bottom-3.5" style={{ right: 'max(14px, env(safe-area-inset-right))' }}>
-          <div className="relative w-[166px] h-[154px]">
-            <button
-              type="button"
-              {...segurar('atacar')}
-              className="absolute right-0 bottom-0 w-[82px] h-[82px] rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#e65100] border-4 border-white/50 font-black text-xs shadow-[0_5px_0_#8a3000] active:translate-y-1 active:shadow-none flex flex-col items-center justify-center gap-0.5"
-            >
-              <span className="text-2xl leading-none">{classeInfo?.icone || '⚔️'}</span>
-              <span>Atacar</span>
-            </button>
-
-            <button
-              type="button"
-              {...segurar('dash')}
-              className="absolute right-1 bottom-[92px] w-[56px] h-[56px] rounded-full bg-gradient-to-b from-[#7dd3fc] to-[#0284c7] text-[#082f49] border-[3px] border-white/60 font-black text-[10px] shadow-[0_4px_0_#075985] active:translate-y-1 active:shadow-none overflow-hidden flex flex-col items-center justify-center"
-            >
-              <span className="text-base leading-none">💨</span>
-              <span className="leading-tight">Dash</span>
-              {hud.cdDash > 0 && (
-                <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-xs font-black">
-                  {hud.cdDash.toFixed(1)}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              {...segurar('skill1')}
-              style={{
-                background: `linear-gradient(to bottom, ${skillsEquipadasDef[0].corClaro}, ${skillsEquipadasDef[0].cor})`,
-                boxShadow: `0 4px 0 ${skillsEquipadasDef[0].corEscura}`,
-                color: skillsEquipadasDef[0].textoEscuro ? '#2b1a00' : '#ffffff',
-              }}
-              className="absolute right-[92px] bottom-0.5 w-[64px] h-[64px] rounded-full border-[3px] border-white/55 font-black text-[9px] active:translate-y-1 active:shadow-none overflow-hidden flex flex-col items-center justify-center px-1 text-center leading-tight"
-            >
-              <span className="text-lg leading-none">{skillsEquipadasDef[0].icone}</span>
-              <span className="truncate max-w-[54px]">{skillsEquipadasDef[0].nomeCurto}</span>
-              {hud.cd1 > 0 && (
-                <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-sm font-black">
-                  {hud.cd1.toFixed(1)}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              {...segurar('skill2')}
-              style={{
-                background: `linear-gradient(to bottom, ${skillsEquipadasDef[1].corClaro}, ${skillsEquipadasDef[1].cor})`,
-                boxShadow: `0 4px 0 ${skillsEquipadasDef[1].corEscura}`,
-                color: skillsEquipadasDef[1].textoEscuro ? '#2b1a00' : '#ffffff',
-              }}
-              className="absolute right-[74px] bottom-[76px] w-[64px] h-[64px] rounded-full border-[3px] border-white/55 font-black text-[9px] active:translate-y-1 active:shadow-none overflow-hidden flex flex-col items-center justify-center px-1 text-center leading-tight"
-            >
-              <span className="text-lg leading-none">{skillsEquipadasDef[1].icone}</span>
-              <span className="truncate max-w-[54px]">{skillsEquipadasDef[1].nomeCurto}</span>
-              {hud.cd2 > 0 && (
-                <span className="absolute inset-0 bg-black/60 text-white flex items-center justify-center text-sm font-black">
-                  {Math.ceil(hud.cd2)}
-                </span>
-              )}
-            </button>
-          </div>
+          <div className="w-11 h-11 rounded-full bg-white/40" />
         </div>
       )}
+
+      <HudAccordLand
+        nomeJogador={salvo?.nome || nomeJogador || 'Músico'}
+        visual={salvo?.visual || visual}
+        nivel={hud.nivel}
+        xp={hud.xp}
+        xpMax={xpMax}
+        coins={hud.coins}
+        hp={hud.hp}
+        hpMax={hud.hpMax}
+        cd1={hud.cd1}
+        cd2={hud.cd2}
+        cdDash={hud.cdDash}
+        cena={hud.cena}
+        horaTxt={hud.horaTxt}
+        ehNoite={hud.ehNoite}
+        zonaSegura={hud.zonaSegura}
+        atributos={hud.atributos}
+        pontosLivres={hud.pontosLivres}
+        buffVel={hud.buffVel}
+        online={online}
+        qualidade={qualidade}
+        kit={kit}
+        classeInfo={classeInfo}
+        armaEquipada={armaEquipadaDef}
+        skillsEquipadas={skillsEquipadasDef}
+        missoes={missoes}
+        pendentesMissoes={pendentesMissoes}
+        membrosGrupo={membrosGrupo}
+        conviteGrupo={conviteGrupo}
+        bossHud={bossHud}
+        porta={porta}
+        npc={npc}
+        pertoTelao={pertoTelao}
+        bannerRegiao={bannerRegiao}
+        toastMissao={toastMissao}
+        aviso={aviso}
+        modalAberto={modalAberto}
+        abrirMenu={abrirMenu}
+        segurar={segurar}
+        onToggleMenu={() => setAbrirMenu(v => !v)}
+        onFecharMenu={() => setAbrirMenu(false)}
+        onAbrirMissoes={() => setAbrirMissoes(true)}
+        onAbrirGrupo={() => setAbrirGrupo(true)}
+        onAbrirAtributos={() => setAbrirAtributos(true)}
+        onAbrirVisual={() => setCriando(true)}
+        onAlternarQualidade={alternarQualidade}
+        onAbrirRanking={() => setAbrirRanking(true)}
+        onSair={onSair}
+        onEntrarPorta={pr => comandos.current?.entrar(pr)}
+        onFalarNpc={falarCom}
+        onAceitarConvite={() => comandos.current?.aceitarConvite()}
+        onRecusarConvite={() => comandos.current?.recusarConvite()}
+      />
 
       {abrirAtributos && (
         <PainelAtributos
