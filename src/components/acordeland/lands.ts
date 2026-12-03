@@ -1,9 +1,12 @@
-// Sistema de Lands (zonas separadas com PVP ligado, estilo Albion) e Portais da cidade.
+// Sistema de Lands (zonas separadas com PVP ligado, estilo Albion),
+// estradas a pé para Lands próximas e Portais apenas para Lands distantes.
 // Cada Land é gerada UMA vez em canvas fora da tela e guardada em cache.
 
 import { T, bolha } from './desenho';
 
 export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos';
+export type TipoAcessoLand = 'estrada' | 'portal';
+export type BordaEstrada = 'oeste' | 'leste' | 'norte' | 'sul';
 
 export type PaletaMonstroLand = {
   cor: string;
@@ -16,14 +19,19 @@ export type LandDef = {
   id: LandId;
   nome: string;
   nivelTexto: string;
+  nivelMin: number;
+  nivelMax: number;
   nivelRef: number;
   icone: string;
   cor: string;
   corPortal: string;
   corPortalClaro: string;
+  acesso: TipoAcessoLand;
+  bordaSaida?: BordaEstrada;
   w: number;
   h: number;
   temBoss: boolean;
+  bossNome?: string;
   multHp: number;
   multDano: number;
   multXp: number;
@@ -49,6 +57,26 @@ export type PortalCidade = {
   voltaDir: number;
 };
 
+export type PassagemEstrada = {
+  id: string;
+  destino: LandId;
+  borda: BordaEstrada;
+  // Caixa de ativação (em blocos) na borda da cidade
+  txMin: number;
+  txMax: number;
+  tyMin: number;
+  tyMax: number;
+  // Posição da placa indicativa na cidade (em blocos)
+  placaTx: number;
+  placaTy: number;
+  placaTitulo: string;
+  placaSubtitulo: string;
+  // Posição segura onde o jogador volta ao sair da Land pela estrada
+  voltaX: number;
+  voltaY: number;
+  voltaDir: number;
+};
+
 export const CENA_BOSS: LandId = 'land_picos';
 
 export const ARENA_BOSS_LAND = {
@@ -69,26 +97,30 @@ export const LANDS: Record<LandId, LandDef> = {
     id: 'land_bosque',
     nome: 'Bosque das Cordas',
     nivelTexto: 'Nv 1–5',
+    nivelMin: 1,
+    nivelMax: 5,
     nivelRef: 3,
     icone: '🌲',
     cor: '#4ade80',
     corPortal: '#22c55e',
     corPortalClaro: '#bbf7d0',
+    acesso: 'estrada',
+    bordaSaida: 'leste',
     w: LAND_W,
     h: LAND_H,
     temBoss: false,
-    multHp: 1.35,
-    multDano: 1.15,
-    multXp: 1.55,
-    multCoins: 1.5,
-    chanceRaid: 0.2,
-    maxMonstros: 12,
+    multHp: 1.15,
+    multDano: 1.05,
+    multXp: 1.15,
+    multCoins: 1.3,
+    chanceRaid: 0.22,
+    maxMonstros: 13,
     maxBaus: 5,
-    moedasBauMin: 14,
-    moedasBauMax: 22,
-    chanceRaidBau: 0.45,
-    portalVolta: { tx: 28, ty: 38 },
-    spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
+    moedasBauMin: 16,
+    moedasBauMax: 26,
+    chanceRaidBau: 0.48,
+    portalVolta: { tx: LAND_W - 1.2, ty: 23.5 },
+    spawnEntrada: { x: (LAND_W - 4.4) * T, y: 23.5 * T, dir: 1 },
     coresMonstro: [
       { cor: '#22c55e', claro: '#86efac', escuro: '#15803d', detalhe: '#fde047' },
       { cor: '#14b8a6', claro: '#99f6e4', escuro: '#0f766e', detalhe: '#fef08a' },
@@ -99,26 +131,31 @@ export const LANDS: Record<LandId, LandDef> = {
     id: 'land_pantano',
     nome: 'Pântano Dissonante',
     nivelTexto: 'Nv 5–10',
+    nivelMin: 5,
+    nivelMax: 10,
     nivelRef: 8,
     icone: '🐸',
     cor: '#2dd4bf',
     corPortal: '#14b8a6',
     corPortalClaro: '#99f6e4',
+    acesso: 'estrada',
+    bordaSaida: 'sul',
     w: LAND_W,
     h: LAND_H,
-    temBoss: false,
-    multHp: 2.1,
-    multDano: 1.55,
-    multXp: 2.25,
-    multCoins: 2.15,
-    chanceRaid: 0.28,
+    temBoss: true,
+    bossNome: 'Rainha Desafinada',
+    multHp: 1.3,
+    multDano: 1.15,
+    multXp: 1.28,
+    multCoins: 1.55,
+    chanceRaid: 0.3,
     maxMonstros: 14,
     maxBaus: 5,
-    moedasBauMin: 22,
-    moedasBauMax: 34,
-    chanceRaidBau: 0.55,
-    portalVolta: { tx: 28, ty: 38 },
-    spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
+    moedasBauMin: 26,
+    moedasBauMax: 40,
+    chanceRaidBau: 0.58,
+    portalVolta: { tx: 28, ty: LAND_H - 1.2 },
+    spawnEntrada: { x: 28 * T, y: (LAND_H - 4.4) * T, dir: 2 },
     coresMonstro: [
       { cor: '#7e22ce', claro: '#d8b4fe', escuro: '#4c1d95', detalhe: '#a3e635' },
       { cor: '#0f766e', claro: '#5eead4', escuro: '#134e4a', detalhe: '#fde047' },
@@ -129,24 +166,28 @@ export const LANDS: Record<LandId, LandDef> = {
     id: 'land_deserto',
     nome: 'Deserto do Silêncio',
     nivelTexto: 'Nv 10–15',
+    nivelMin: 10,
+    nivelMax: 15,
     nivelRef: 13,
     icone: '🏜️',
     cor: '#fbbf24',
     corPortal: '#f59e0b',
     corPortalClaro: '#fef08a',
+    acesso: 'portal',
     w: LAND_W,
     h: LAND_H,
-    temBoss: false,
-    multHp: 3.1,
-    multDano: 2.05,
-    multXp: 3.1,
-    multCoins: 2.95,
-    chanceRaid: 0.36,
+    temBoss: true,
+    bossNome: 'Golem do Silêncio',
+    multHp: 1.45,
+    multDano: 1.25,
+    multXp: 1.42,
+    multCoins: 1.85,
+    chanceRaid: 0.38,
     maxMonstros: 15,
     maxBaus: 6,
-    moedasBauMin: 32,
-    moedasBauMax: 48,
-    chanceRaidBau: 0.65,
+    moedasBauMin: 38,
+    moedasBauMax: 56,
+    chanceRaidBau: 0.68,
     portalVolta: { tx: 28, ty: 38 },
     spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
     coresMonstro: [
@@ -159,24 +200,28 @@ export const LANDS: Record<LandId, LandDef> = {
     id: 'land_picos',
     nome: 'Picos do Eco',
     nivelTexto: 'Nv 15+',
+    nivelMin: 15,
+    nivelMax: 20,
     nivelRef: 18,
     icone: '🏔️',
     cor: '#7dd3fc',
     corPortal: '#38bdf8',
     corPortalClaro: '#e0f2fe',
+    acesso: 'portal',
     w: LAND_W,
     h: LAND_H,
     temBoss: true,
-    multHp: 4.2,
-    multDano: 2.6,
-    multXp: 4.1,
-    multCoins: 3.9,
-    chanceRaid: 0.45,
-    maxMonstros: 14,
+    bossNome: 'Dragão do Eco',
+    multHp: 1.6,
+    multDano: 1.38,
+    multXp: 1.6,
+    multCoins: 2.2,
+    chanceRaid: 0.46,
+    maxMonstros: 15,
     maxBaus: 6,
-    moedasBauMin: 45,
-    moedasBauMax: 65,
-    chanceRaidBau: 0.75,
+    moedasBauMin: 52,
+    moedasBauMax: 78,
+    chanceRaidBau: 0.78,
     portalVolta: { tx: 28, ty: 38 },
     spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
     coresMonstro: [
@@ -187,25 +232,44 @@ export const LANDS: Record<LandId, LandDef> = {
   },
 };
 
-export const PORTAIS_CIDADE: PortalCidade[] = [
+// Passagens A PÉ na borda da cidade para as Lands próximas (Bosque e Pântano)
+export const PASSAGENS_CIDADE: PassagemEstrada[] = [
   {
-    id: 'portal_bosque',
+    id: 'estrada_bosque',
     destino: 'land_bosque',
-    tx: 4.5,
-    ty: 29.5,
-    voltaX: 7.5 * T,
-    voltaY: 29.5 * T,
+    borda: 'oeste',
+    txMin: 0,
+    txMax: 1.45,
+    tyMin: 27.4,
+    tyMax: 32.6,
+    placaTx: 3.5,
+    placaTy: 27.3,
+    placaTitulo: '← Bosque das Cordas (nv 1–5)',
+    placaSubtitulo: '⚔️ PVP · A pé pela estrada',
+    voltaX: 4.5 * T,
+    voltaY: 30 * T,
     voltaDir: 3,
   },
   {
-    id: 'portal_pantano',
+    id: 'estrada_pantano',
     destino: 'land_pantano',
-    tx: 44.5,
-    ty: 4.5,
-    voltaX: 44.5 * T,
-    voltaY: 7.5 * T,
+    borda: 'norte',
+    txMin: 42.4,
+    txMax: 47.6,
+    tyMin: 0,
+    tyMax: 1.45,
+    placaTx: 45,
+    placaTy: 3.3,
+    placaTitulo: '↑ Pântano Dissonante (nv 5–10)',
+    placaSubtitulo: '⚔️ PVP · 🥀 Boss · A pé',
+    voltaX: 45 * T,
+    voltaY: 4.5 * T,
     voltaDir: 0,
   },
+];
+
+// Portais na cidade SOMENTE para as Lands distantes / nível alto
+export const PORTAIS_CIDADE: PortalCidade[] = [
   {
     id: 'portal_deserto',
     destino: 'land_deserto',
@@ -241,6 +305,39 @@ export function obterLand(id: string): LandDef | null {
 
 export function obterPortalCidadePara(destino: LandId): PortalCidade {
   return PORTAIS_CIDADE.find(p => p.destino === destino) || PORTAIS_CIDADE[0];
+}
+
+export function obterVoltaCidadePara(destino: LandId): { voltaX: number; voltaY: number; voltaDir: number } {
+  const pas = PASSAGENS_CIDADE.find(p => p.destino === destino);
+  if (pas) return { voltaX: pas.voltaX, voltaY: pas.voltaY, voltaDir: pas.voltaDir };
+  const pt = PORTAIS_CIDADE.find(p => p.destino === destino);
+  if (pt) return { voltaX: pt.voltaX, voltaY: pt.voltaY, voltaDir: pt.voltaDir };
+  return { voltaX: 44.5 * T, voltaY: 34 * T, voltaDir: 0 };
+}
+
+export function detectarPassagemCidade(xPx: number, yPx: number): PassagemEstrada | null {
+  const tx = xPx / T;
+  const ty = yPx / T;
+  for (const pas of PASSAGENS_CIDADE) {
+    if (tx >= pas.txMin && tx <= pas.txMax && ty >= pas.tyMin && ty <= pas.tyMax) {
+      return pas;
+    }
+  }
+  return null;
+}
+
+export function detectarSaidaEstradaLand(landId: LandId, xPx: number, yPx: number): boolean {
+  const land = LANDS[landId];
+  if (land.acesso !== 'estrada') return false;
+  const tx = xPx / T;
+  const ty = yPx / T;
+  if (land.bordaSaida === 'leste') {
+    return tx >= land.w - 1.45 && ty >= 21.3 && ty <= 26.7;
+  }
+  if (land.bordaSaida === 'sul') {
+    return ty >= land.h - 1.45 && tx >= 25.3 && tx <= 30.7;
+  }
+  return false;
 }
 
 export function estaNaArenaBossLand(xPx: number, yPx: number, margemPx = 0): boolean {
@@ -284,24 +381,33 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     }
   };
 
-  // Estradas/trilhas principais ligando o portal de volta ao resto do mapa
+  // Estradas/trilhas principais ligando entradas e áreas de caça
   marca(26, 22, 4, 18, 1); // eixo central sul -> centro
   marca(8, 22, 40, 3, 1);  // eixo horizontal central
   marca(12, 10, 3, 24, 1); // trilha oeste
   marca(41, 10, 3, 24, 1); // trilha leste
   marca(12, 10, 32, 3, 1); // trilha norte
 
-  // Clareira segura ao redor do portal de volta
-  marca(land.portalVolta.tx - 4, land.portalVolta.ty - 5, 9, 7, 4);
+  // Abertura de estrada na borda para Lands de acesso a pé
+  if (land.acesso === 'estrada' && land.bordaSaida === 'leste') {
+    marca(41, 22, W - 41, 4, 1); // estrada leste saindo até a borda direita -> volta à Cidade
+    marca(W - 6, 21, 6, 6, 1);   // chegada limpa
+  } else if (land.acesso === 'estrada' && land.bordaSaida === 'sul') {
+    marca(26, 22, 4, H - 22, 1); // estrada sul saindo até a borda inferior -> volta à Cidade
+    marca(25, H - 5, 6, 5, 1);   // chegada limpa
+  } else {
+    // Clareira segura ao redor do portal de volta
+    marca(Math.floor(land.portalVolta.tx) - 4, Math.floor(land.portalVolta.ty) - 5, 9, 7, 4);
+  }
 
   if (land.id === 'land_pantano') {
-    // Poças grandes de água turva no pântano
+    // Poças grandes de água turva no pântano (fora da Arena do Boss)
     const pocas: [number, number, number, number][] = [
-      [8, 15, 6, 4.5],
-      [20, 14, 5.5, 4],
-      [35, 15, 6, 4.5],
-      [18, 29, 6.5, 4],
-      [37, 29, 6, 4.5],
+      [8, 15, 5.5, 4],
+      [12, 30, 5.5, 4],
+      [44, 15, 5.5, 4],
+      [18, 30, 5.5, 3.8],
+      [39, 30, 6, 4.2],
     ];
     pocas.forEach(([cx, cy, rx, ry]) => {
       for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
@@ -315,18 +421,23 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       }
     });
   } else if (land.id === 'land_deserto') {
-    // Pequeno oásis no quadrante nordeste + clareiras de ruínas
-    const ox = 45, oy = 14;
+    // Pequeno oásis no quadrante nordeste + ruínas
+    const ox = 46, oy = 15;
     for (let y = oy - 4; y <= oy + 4; y++) {
-      for (let x = ox - 5; x <= ox + 5; x++) {
-        if (((x - ox) / 4.5) ** 2 + ((y - oy) / 3.5) ** 2 <= 1 && tipo[y * W + x] === 0) {
+      for (let x = ox - 4; x <= ox + 4; x++) {
+        if (((x - ox) / 4) ** 2 + ((y - oy) / 3.5) ** 2 <= 1 && tipo[y * W + x] === 0) {
           tipo[y * W + x] = 2;
         }
       }
     }
-    marca(21, 14, 14, 8, 4); // praça de ruínas antiga
-  } else if (land.id === 'land_picos') {
-    // Arena do Boss nos Picos do Eco!
+  } else if (land.id === 'land_bosque') {
+    // Bosque das Cordas: duas clareiras acolhedoras
+    marca(16, 14, 9, 7, 4);
+    marca(31, 14, 9, 7, 4);
+  }
+
+  // Arena do Boss em TODAS as Lands com boss (Pântano, Deserto e Picos)
+  if (land.temBoss) {
     for (let y = ARENA_BOSS_LAND.cy - 11; y <= ARENA_BOSS_LAND.cy + 11; y++) {
       for (let x = ARENA_BOSS_LAND.cx - 11; x <= ARENA_BOSS_LAND.cx + 11; x++) {
         if (x <= 1 || y <= 1 || x >= W - 2 || y >= H - 2) continue;
@@ -336,10 +447,6 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       }
     }
     marca(26, 21, 4, 6, 1); // entrada sul limpa para a Arena do Boss
-  } else {
-    // Bosque das Cordas: duas clareiras acolhedoras
-    marca(16, 14, 9, 7, 4);
-    marca(31, 14, 9, 7, 4);
   }
 
   // 1) Fundo base temático
@@ -368,7 +475,6 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
           c.fillRect(X + Math.floor(rnd() * 13), Y + Math.floor(rnd() * 13), 2, 2);
         }
         if (rnd() > 0.91) {
-          // Cogumelo luminoso do pântano
           c.fillStyle = '#a3e635';
           c.fillRect(X + 6, Y + 7, 3, 2);
           c.fillStyle = '#ecfccb';
@@ -429,7 +535,6 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
           c.fillRect(X, Y, T, 1);
           c.fillRect(X, Y, 1, T);
         } else {
-          // Pedra de montanha nevada
           c.fillStyle = (x + y) % 2 ? '#94a3b8' : '#8596ad';
           c.fillRect(X, Y, T, T);
           c.fillStyle = '#64748b';
@@ -448,10 +553,9 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
           if (rnd() > 0.5) c.fillRect(X + 3, Y + 5, 6, 2);
           if (rnd() > 0.84) {
             c.fillStyle = '#a3e635';
-            c.fillRect(X + 7, Y + 8, 2, 2); // bolha tóxica
+            c.fillRect(X + 7, Y + 8, 2, 2);
           }
         } else {
-          // Oásis no deserto
           c.fillStyle = '#0ea5e9';
           c.fillRect(X, Y, T, T);
           c.fillStyle = '#7dd3fc';
@@ -459,7 +563,6 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
         }
         solido[y * W + x] = 1;
       } else if (t === 3) {
-        // Passarela de madeira sobre o pântano
         c.fillStyle = '#7c4e2b';
         c.fillRect(X, Y, T, T);
         c.fillStyle = '#925e36';
@@ -468,38 +571,78 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
         c.fillRect(X, Y, 1, T);
         c.fillRect(X + 8, Y, 1, T);
       } else if (t === 5) {
-        // Piso da Arena do Boss nos Picos do Eco
+        // Piso temático da Arena do Boss por Land
         const dist = Math.hypot(x - ARENA_BOSS_LAND.cx, y - ARENA_BOSS_LAND.cy);
-        c.fillStyle = (x + y) % 2 ? '#334155' : '#293548';
-        c.fillRect(X, Y, T, T);
-        c.fillStyle = '#1e293b';
-        c.fillRect(X, Y, T, 1);
-        c.fillRect(X, Y, 1, T);
-        if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
-          c.fillStyle = 'rgba(56,189,248,0.34)';
-          c.fillRect(X + 2, Y + 2, T - 4, T - 4);
-        } else if (Math.abs(dist - 4.8) < 0.65) {
-          c.fillStyle = 'rgba(250,204,21,0.24)';
-          c.fillRect(X + 3, Y + 3, T - 6, T - 6);
+        if (land.id === 'land_pantano') {
+          c.fillStyle = (x + y) % 2 ? '#343d32' : '#2a3329';
+          c.fillRect(X, Y, T, T);
+          c.fillStyle = '#1f261e';
+          c.fillRect(X, Y, T, 1);
+          c.fillRect(X, Y, 1, T);
+          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
+            c.fillStyle = 'rgba(163,230,53,0.32)';
+            c.fillRect(X + 2, Y + 2, T - 4, T - 4);
+          } else if (Math.abs(dist - 4.8) < 0.65) {
+            c.fillStyle = 'rgba(168,85,247,0.28)';
+            c.fillRect(X + 3, Y + 3, T - 6, T - 6);
+          }
+        } else if (land.id === 'land_deserto') {
+          c.fillStyle = (x + y) % 2 ? '#8f6b3e' : '#805d34';
+          c.fillRect(X, Y, T, T);
+          c.fillStyle = '#5c4020';
+          c.fillRect(X, Y, T, 1);
+          c.fillRect(X, Y, 1, T);
+          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
+            c.fillStyle = 'rgba(251,191,36,0.36)';
+            c.fillRect(X + 2, Y + 2, T - 4, T - 4);
+          } else if (Math.abs(dist - 4.8) < 0.65) {
+            c.fillStyle = 'rgba(239,68,68,0.26)';
+            c.fillRect(X + 3, Y + 3, T - 6, T - 6);
+          }
+        } else {
+          c.fillStyle = (x + y) % 2 ? '#334155' : '#293548';
+          c.fillRect(X, Y, T, T);
+          c.fillStyle = '#1e293b';
+          c.fillRect(X, Y, T, 1);
+          c.fillRect(X, Y, 1, T);
+          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
+            c.fillStyle = 'rgba(56,189,248,0.34)';
+            c.fillRect(X + 2, Y + 2, T - 4, T - 4);
+          } else if (Math.abs(dist - 4.8) < 0.65) {
+            c.fillStyle = 'rgba(250,204,21,0.24)';
+            c.fillRect(X + 3, Y + 3, T - 6, T - 6);
+          }
         }
       }
     }
   }
 
-  // Símbolo central da Arena do Boss em Picos do Eco
-  if (land.id === 'land_picos') {
+  // Símbolo central da Arena do Boss nas Lands com Boss
+  if (land.temBoss) {
     const acx = ARENA_BOSS_LAND.x;
     const acy = ARENA_BOSS_LAND.y;
-    c.strokeStyle = 'rgba(125,211,252,0.45)';
+    const corAro1 =
+      land.id === 'land_pantano'
+        ? 'rgba(163,230,53,0.45)'
+        : land.id === 'land_deserto'
+          ? 'rgba(251,191,36,0.48)'
+          : 'rgba(125,211,252,0.45)';
+    const corAro2 =
+      land.id === 'land_pantano'
+        ? 'rgba(192,132,252,0.38)'
+        : land.id === 'land_deserto'
+          ? 'rgba(248,113,113,0.36)'
+          : 'rgba(250,204,21,0.35)';
+    c.strokeStyle = corAro1;
     c.lineWidth = 2;
     c.beginPath();
     c.arc(acx, acy, 38, 0, Math.PI * 2);
     c.stroke();
-    c.strokeStyle = 'rgba(250,204,21,0.35)';
+    c.strokeStyle = corAro2;
     c.beginPath();
     c.arc(acx, acy, 78, 0, Math.PI * 2);
     c.stroke();
-    c.fillStyle = 'rgba(250,204,21,0.3)';
+    c.fillStyle = corAro1;
     c.fillRect(acx - 2, acy - 16, 4, 30);
     c.fillRect(acx - 9, acy + 7, 11, 7);
     c.fillRect(acx, acy - 16, 10, 4);
@@ -596,7 +739,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       bolha(c, cx, cy, 6, '#64748b');
       bolha(c, cx - 1, cy - 2, 4, '#cbd5e1');
       c.fillStyle = '#f8fafc';
-      c.fillRect(cx - 4, cy - 5, 8, 3); // topo nevado
+      c.fillRect(cx - 4, cy - 5, 8, 3);
     }
     solido[y * W + x] = 1;
   };
@@ -614,7 +757,6 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     c.fillRect(cx - 7, base - 13, 14, 5);
     c.fillStyle = '#2d6a7f';
     c.fillRect(cx - 5, base - 19, 10, 5);
-    // Neve sobre os galhos
     c.fillStyle = '#f0f9ff';
     c.fillRect(cx - 6, base - 14, 12, 2);
     c.fillRect(cx - 4, base - 20, 8, 2);
@@ -634,14 +776,17 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     }
   };
 
-  // Moldura externa impedindo sair do mapa
+  // Moldura externa impedindo sair do mapa, MAS deixando aberta a saída de estrada nas Lands a pé
+  const ehAberturaSul = (x: number) => land.acesso === 'estrada' && land.bordaSaida === 'sul' && x >= 26 && x <= 29;
+  const ehAberturaLeste = (y: number) => land.acesso === 'estrada' && land.bordaSaida === 'leste' && y >= 22 && y <= 25;
+
   for (let x = 0; x < W; x++) {
     bordaObstaculo(x, 0);
-    bordaObstaculo(x, H - 1);
+    if (!ehAberturaSul(x)) bordaObstaculo(x, H - 1);
   }
   for (let y = 1; y < H - 1; y++) {
     bordaObstaculo(0, y);
-    bordaObstaculo(W - 1, y);
+    if (!ehAberturaLeste(y)) bordaObstaculo(W - 1, y);
   }
 
   const livreEnfeite = (x: number, y: number) => {
@@ -675,6 +820,88 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   }
 
   return { canvas: cv, solido };
+}
+
+// ===== DESENHO DE PASSAGEM DE ESTRADA (A PÉ) NA BORDA DO MAPA =====
+export function desenharPassagemEstrada(
+  c: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  borda: BordaEstrada,
+  cor: string,
+  titulo: string,
+  subtitulo: string,
+  agora: number,
+): void {
+  const px = Math.round(x);
+  const py = Math.round(y);
+  const pulso = 0.5 + Math.sin(agora / 220) * 0.35;
+  const desloc = Math.sin(agora / 220) * 2;
+
+  // Faixa suave pulsante no chão marcando a travessia
+  c.save();
+  c.globalAlpha = 0.22 + pulso * 0.2;
+  c.fillStyle = cor;
+  if (borda === 'oeste' || borda === 'leste') {
+    c.fillRect(px - 7, py - 24, 14, 48);
+  } else {
+    c.fillRect(px - 24, py - 7, 48, 14);
+  }
+  c.restore();
+
+  // Seta direcional animada no meio da estrada
+  const sx = px + (borda === 'oeste' ? -desloc : borda === 'leste' ? desloc : 0);
+  const sy = py + (borda === 'norte' ? -desloc : borda === 'sul' ? desloc : 0);
+  const ang = borda === 'oeste' ? Math.PI : borda === 'leste' ? 0 : borda === 'norte' ? -Math.PI / 2 : Math.PI / 2;
+  c.save();
+  c.translate(sx, sy);
+  c.rotate(ang);
+  c.fillStyle = CONT;
+  c.beginPath();
+  c.moveTo(9, 0);
+  c.lineTo(-4, -6.5);
+  c.lineTo(-1, 0);
+  c.lineTo(-4, 6.5);
+  c.closePath();
+  c.fill();
+  c.fillStyle = cor;
+  c.beginPath();
+  c.moveTo(7, 0);
+  c.lineTo(-3, -4.5);
+  c.lineTo(-0.5, 0);
+  c.lineTo(-3, 4.5);
+  c.closePath();
+  c.fill();
+  c.restore();
+
+  // Placa de madeira lateral + texto bem legível
+  const placaX = borda === 'oeste' ? px + 34 : borda === 'leste' ? px - 34 : px;
+  const placaY = borda === 'norte' ? py + 26 : borda === 'sul' ? py - 24 : py - 30;
+
+  c.font = 'bold 6.5px sans-serif';
+  c.textAlign = 'center';
+  const tw1 = c.measureText(titulo).width;
+  c.font = 'bold 5.5px sans-serif';
+  const tw2 = c.measureText(subtitulo).width;
+  const tw = Math.max(54, Math.max(tw1, tw2) + 12);
+
+  // Haste pequena de madeira
+  c.fillStyle = CONT;
+  c.fillRect(placaX - 2, placaY + 1, 4, 8);
+  c.fillStyle = '#8d5b34';
+  c.fillRect(placaX - 1, placaY + 1, 2, 7);
+
+  // Quadro da placa
+  c.fillStyle = 'rgba(20,14,12,0.92)';
+  c.fillRect(placaX - tw / 2, placaY - 16, tw, 17);
+  c.fillStyle = cor;
+  c.fillRect(placaX - tw / 2, placaY, tw, 1.5);
+  c.font = 'bold 6.5px sans-serif';
+  c.fillStyle = '#ffffff';
+  c.fillText(titulo, placaX, placaY - 8);
+  c.font = 'bold 5.5px sans-serif';
+  c.fillStyle = cor;
+  c.fillText(subtitulo, placaX, placaY - 2);
 }
 
 // ===== DESENHO DE PORTAL DE PEDRA COM BRILHO ANIMADO =====
@@ -716,7 +943,6 @@ export function desenharPortal(
   c.globalAlpha = pulso;
   c.fillStyle = corClaro;
   c.fillRect(px - 6, py - 20, 12, 17);
-  // Espiral/faixa animada subindo no portal
   const faixaY = py - 4 - ((Math.floor(agora / 60)) % 15);
   c.fillStyle = '#ffffff';
   c.fillRect(px - 4, faixaY, 8, 2);
@@ -729,7 +955,6 @@ export function desenharPortal(
   c.fillStyle = '#94a3b8';
   c.fillRect(px - 13, py - 25, 2, 23);
   c.fillRect(px + 10, py - 25, 2, 23);
-  // Rachaduras/blocos nos pilares
   c.fillStyle = '#334155';
   c.fillRect(px - 14, py - 17, 5, 1);
   c.fillRect(px - 14, py - 9, 5, 1);
@@ -742,7 +967,6 @@ export function desenharPortal(
   c.fillRect(px - 11, py - 30, 22, 4);
   c.fillStyle = '#cbd5e1';
   c.fillRect(px - 10, py - 29, 20, 1);
-  // Gema central no topo do arco
   c.fillStyle = CONT;
   c.fillRect(px - 3, py - 30, 6, 6);
   c.fillStyle = corClaro;

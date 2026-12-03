@@ -95,7 +95,7 @@ export const PLACAS_REGIOES: PlacaRegiao[] = [
   { x: 61, y: 70, titulo: '🌊 Lago Harmônico', subtitulo: 'Cidade Segura 🛡️', cor: '#38bdf8' },
   { x: 92, y: 26, titulo: '🏛️ Ruínas Antigas', subtitulo: 'Sem PVP 🛡️', cor: '#c084fc' },
   { x: 88, y: 33, titulo: '🏘️ Vila Central', subtitulo: 'Cidade Segura 🛡️', cor: '#fde047' },
-  { x: 103, y: 26, titulo: '🏔️ Boss nos Picos', subtitulo: 'Use o Portal Leste', cor: '#7dd3fc' },
+  { x: 103, y: 26, titulo: '👑 Bosses nas Lands', subtitulo: 'Pântano · Deserto · Picos', cor: '#facc15' },
 ];
 
 export function obterRegiaoPorBloco(tx: number, ty: number): RegiaoId {
@@ -287,9 +287,9 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
         if (x >= 0 && y >= 0 && x < MW && y < MH) tipo[y * MW + x] = t;
   };
 
-  // Ruas originais da Vila + estradas novas ligando Floresta dos Acordes, Lago Harmônico e Ruínas do Silêncio
-  marca(2, 28, 104, 4, 1);   // estrada horizontal principal (Vila -> Ruínas / Arena)
-  marca(43, 2, 4, 73, 1);    // estrada vertical principal (Vila -> Floresta / Sul)
+  // Ruas originais da Vila + estradas saindo da cidade (Oeste -> Bosque, Norte -> Pântano)
+  marca(0, 28, 106, 4, 1);   // estrada horizontal principal (Oeste/Bosque <-> Vila <-> Ruínas)
+  marca(43, 0, 4, 75, 1);    // estrada vertical principal (Norte/Pântano <-> Vila <-> Floresta)
   marca(8, 52, 60, 3, 1);    // rua horizontal sul da vila (portas dos prédios de baixo)
   marca(14, 72, 104, 3, 1);  // estrada sul (Floresta dos Acordes -> Lago Harmônico -> Leste)
   marca(114, 39, 4, 36, 1);  // estrada leste subindo do Lago Harmônico até a Arena nas Ruínas
@@ -333,11 +333,12 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   marca(101, 28, 7, 4, 1);
   marca(114, 37, 4, 6, 1);
 
-  // Áreas pavimentadas e livres para os 4 portais das Lands nas bordas da cidade
-  marca(2, 27, 6, 6, 1);     // Portal Oeste (Bosque das Cordas)
-  marca(42, 2, 6, 6, 1);     // Portal Norte (Pântano Dissonante)
+  // Áreas pavimentadas e livres para os portais das Lands distantes (Deserto e Picos)
   marca(37, 54, 6, 4, 1);    // Portal Sul (Deserto do Silêncio)
   marca(81, 23, 5, 6, 1);    // Portal Leste (Picos do Eco)
+  // Entradas amplas das estradas a pé nas bordas Oeste e Norte
+  marca(0, 27, 6, 6, 1);     // Estrada Oeste -> Bosque das Cordas (a pé)
+  marca(42, 0, 6, 6, 1);     // Estrada Norte -> Pântano Dissonante (a pé)
 
   // Reserva dos prédios (sem enfeites colados)
   PREDIOS.forEach(p => marca(p.x - 1, p.y - 1, p.w + 2, p.h + 1, 4));
@@ -511,13 +512,14 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
     solido[y * MW + x] = 1;
   };
 
-  // Moldura de árvores/pedras nas bordas externas do mapa
+  // Moldura de árvores/pedras nas bordas externas do mapa (deixando abertas as estradas Oeste e Norte)
   for (let x = 0; x < MW; x++) {
-    if (x >= 90) { pilarRuina(x, 0, x % 2 === 0); } else { arvore(x, 0, x % 2 === 0); }
+    if (x >= 90) { pilarRuina(x, 0, x % 2 === 0); }
+    else if (x < 43 || x > 46) { arvore(x, 0, x % 2 === 0); }
     arvore(x, MH - 1, x % 2 === 1, x < 58);
   }
   for (let y = 1; y < MH - 1; y++) {
-    arvore(0, y, y % 2 === 0, y >= 58);
+    if (y < 28 || y > 31) arvore(0, y, y % 2 === 0, y >= 58);
     if (y < 58) pilarRuina(MW - 1, y, y % 2 === 0); else arvore(MW - 1, y, y % 2 === 1);
   }
 

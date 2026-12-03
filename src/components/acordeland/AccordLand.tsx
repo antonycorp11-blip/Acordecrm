@@ -25,36 +25,57 @@ import {
   ARENA_BOSS_LAND,
   CENA_BOSS,
   LANDS,
+  PASSAGENS_CIDADE,
   PORTAIS_CIDADE,
+  desenharPassagemEstrada,
   desenharPortal,
+  detectarPassagemCidade,
+  detectarSaidaEstradaLand,
   ehLand,
   estaNaArenaBossLand,
   montarLandCached,
   obterLand,
-  obterPortalCidadePara,
+  obterVoltaCidadePara,
   type LandId,
-  type PaletaMonstroLand,
   type PortalCidade,
 } from './lands';
 import {
-  BOSSES_LISTA,
+  BOSSES_POR_LAND,
   BOSS_RAIO_HIT,
   BOSS_RESPAWN_SEG,
   RAIO_AREA_BOSS,
   adicionarAvisosCirculoBoss,
+  adicionarConeBoss,
+  adicionarPocaBoss,
   calcularHpMaxBoss,
+  calcularRecompensaBaseBoss,
   criarEstadoBoss,
   desenharAvisosBoss,
   desenharBoss,
+  desenharConesBoss,
   desenharNotasBoss,
   desenharPedestalRespawnBoss,
+  desenharPocasBoss,
   dispararOndaNotasBoss,
-  obterBossDef,
+  ehLandComBoss,
+  limparProjeteisBoss,
+  obterBossDefPorLand,
   renascerBoss,
+  sortearDropArmaBoss,
   type BossAtaque,
+  type BossEstado,
   type BossHudEstado,
   type PayloadBossSync,
 } from './boss';
+import {
+  TIPOS_MONSTRO,
+  criarMonstroLand,
+  criarMonstroVila,
+  desenharMonstro,
+  desenharTirosMonstro,
+  type Monstro,
+  type TiroMonstro,
+} from './monstros';
 import {
   MAX_MEMBROS_GRUPO,
   ModalGrupo,
@@ -62,7 +83,7 @@ import {
   type JogadorOnlineItem,
 } from './ModalGrupo';
 import { obterCicloDiaNoite } from './ciclo';
-import { supabase as supaOnline } from '../jogos/ritmo-pro/services/supabaseClient';
+import { criarCanalOnline } from './online';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
   carregarMissoes,
@@ -88,6 +109,7 @@ import {
   CLASSES_INFO,
   INVENTARIO_RAID_VAZIO,
   ITENS_RAID_MAPA,
+  RARIDADE_INFO,
   descontarItensRaid,
   ehClasseValida,
   normalizarProgressoCombate,
@@ -144,30 +166,6 @@ type Salvo = {
   skillsDesbloqueadas?: string[];
   skillsEquipadas?: [string, string];
   itensRaid?: InventarioRaid;
-};
-
-type Monstro = {
-  x: number;
-  y: number;
-  hp: number;
-  max: number;
-  vx: number;
-  vy: number;
-  t: number;
-  cor: number;
-  hit: number;
-  morto: number;
-  fase: number;
-  lento: number;
-  atordoado: number;
-  regiao: RegiaoId;
-  landId?: LandId;
-  paletaLand?: PaletaMonstroLand;
-  danoMult: number;
-  xpMult: number;
-  coinsMult: number;
-  chanceRaid: number;
-  invocadoBoss?: boolean;
 };
 
 type Tiro = {
@@ -234,6 +232,8 @@ type HudEstado = {
   atributos: Atributos;
   pontosLivres: number;
   buffVel: number;
+  silenciado: number;
+  lentoJogador: number;
   classe?: ClasseId;
   armaEquipada?: string;
   armasDesbloqueadas: string[];
@@ -353,6 +353,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       atributos,
       pontosLivres: s?.pontosLivres ?? 0,
       buffVel: 0,
+      silenciado: 0,
+      lentoJogador: 0,
       classe: s?.classe,
       armaEquipada: s?.armaEquipada,
       armasDesbloqueadas: s?.armasDesbloqueadas || [],
@@ -644,6 +646,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       kbVx: 0,
       kbVy: 0,
       buffVel: 0,
+      silenciado: 0,
+      lento: 0,
+      avisoSilencioCd: 0,
     };
     if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena] || ehLand(posSalva.cena))) {
       irPara(posSalva.cena);
@@ -697,33 +702,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     ): Monstro => {
       const pos = posFixa || sortearPosNaRegiao(regiaoForcada);
       const reg = obterRegiao(pos.x, pos.y);
-      const baseMax = Math.round((20 + est.nivel * 5) * Math.min(1.25, reg.multHp));
-      const max = ehNoite ? Math.round(baseMax * 1.2) : baseMax;
-      const cor = reg.id === 'ruinas'
-        ? (Math.random() > 0.4 ? 1 : 0)
-        : reg.id === 'lago'
-          ? 2
-          : Math.floor(Math.random() * MONSTROS.length);
-      return {
-        x: pos.x,
-        y: pos.y,
-        hp: max,
-        max,
-        vx: 0,
-        vy: 0,
-        t: 0,
-        cor,
-        hit: 0,
-        morto: 0,
-        fase: Math.random() * 6,
-        lento: 0,
-        atordoado: 0,
-        regiao: reg.id,
-        danoMult: Math.min(1.2, reg.multDano),
-        xpMult: 1,
-        coinsMult: 1,
-        chanceRaid: 0.1,
-      };
+      return criarMonstroVila(pos, reg.id, ehNoite);
     };
     const sortearPosNaLand = (landId: LandId, evitarJogador = true): { x: number; y: number } => {
       const land = LANDS[landId];
@@ -754,36 +733,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       posFixa?: { x: number; y: number },
       invocadoBoss = false,
     ): Monstro => {
-      const land = LANDS[landId];
       const pos = posFixa || sortearPosNaLand(landId, true);
-      const fatorInv = invocadoBoss ? 0.65 : 1;
-      const nivelBase = Math.max(est.nivel, land.nivelRef);
-      const baseMax = Math.round((22 + nivelBase * 7) * land.multHp * fatorInv);
-      const max = ehNoite ? Math.round(baseMax * 1.18) : baseMax;
-      const idxCor = Math.floor(Math.random() * land.coresMonstro.length);
-      return {
-        x: pos.x,
-        y: pos.y,
-        hp: max,
-        max,
-        vx: 0,
-        vy: 0,
-        t: 0,
-        cor: idxCor % MONSTROS.length,
-        hit: 0,
-        morto: 0,
-        fase: Math.random() * 6,
-        lento: 0,
-        atordoado: 0,
-        regiao: 'ruinas',
-        landId,
-        paletaLand: land.coresMonstro[idxCor],
-        danoMult: land.multDano * (invocadoBoss ? 0.8 : 1),
-        xpMult: land.multXp * (invocadoBoss ? 0.55 : 1),
-        coinsMult: land.multCoins * (invocadoBoss ? 0.5 : 1),
-        chanceRaid: invocadoBoss ? 0.08 : land.chanceRaid,
-        invocadoBoss,
-      };
+      return criarMonstroLand(landId, pos, ehNoite, invocadoBoss);
     };
     const novaPosNota = (): { x: number; y: number } => {
       let x = PRACA.x, y = PRACA.y + 80, tent = 0;
@@ -843,8 +794,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       cena.id === 'vila' ? bausVila : ehLand(cena.id) ? obterEstadoLand(cena.id).baus : [];
     const obterNotasAtuais = (): NotaColetavel[] =>
       cena.id === 'vila' ? notasVila : ehLand(cena.id) ? obterEstadoLand(cena.id).notas : [];
-    const boss = criarEstadoBoss(0);
+    const bossesPorLand: Record<LandId, BossEstado> = {
+      land_bosque: criarEstadoBoss(0, 'land_bosque'),
+      land_pantano: criarEstadoBoss(0, 'land_pantano'),
+      land_deserto: criarEstadoBoss(0, 'land_deserto'),
+      land_picos: criarEstadoBoss(0, 'land_picos'),
+    };
+    const obterBossDaCena = (id: string): BossEstado | null =>
+      ehLandComBoss(id) ? bossesPorLand[id] : null;
     const tiros: Tiro[] = [];
+    const tirosMonstro: TiroMonstro[] = [];
     const zonas: ZonaDano[] = [];
     const rajadas: Rajada[] = [];
     const efeitos: EfeitoVisual[] = [];
@@ -906,6 +865,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         atributos: { ...est.atributos },
         pontosLivres: est.pontosLivres,
         buffVel: p.buffVel,
+        silenciado: p.silenciado,
+        lentoJogador: p.lento,
         classe: est.classe,
         armaEquipada: est.armaEquipada,
         armasDesbloqueadas: [...est.armasDesbloqueadas],
@@ -985,7 +946,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       sincronizarGrupoUI();
     };
 
-    const canal = supaOnline.channel('accordland-vila', { config: { broadcast: { self: false } } });
+    const canal = criarCanalOnline();
 
     // Envio econômico: máx ~4.5x/s (220ms) quando muda; parado 1x a cada 3s (3000ms)
     let ultimoEnvio = 0, ultimaPos = '';
@@ -1091,14 +1052,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       textos.push({ x: o.x, y: o.y - 24, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#ff8a80', vida: 0.65 });
     };
 
-    // ===== Helpers de Boss em Picos do Eco (eleição de dono + recompensas + sync) =====
-    const obterJogadoresNaAreaBoss = (): { id: string; x: number; y: number }[] => {
+    // ===== Helpers de Boss por Land (Pântano, Deserto e Picos: eleição de dono + recompensas + sync) =====
+    const obterJogadoresNaAreaBoss = (landId: LandId): { id: string; x: number; y: number }[] => {
       const lista: { id: string; x: number; y: number }[] = [];
-      if (cena.id === CENA_BOSS && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) <= RAIO_AREA_BOSS) {
+      if (cena.id === landId && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) <= RAIO_AREA_BOSS) {
         lista.push({ id: meuId, x: p.x, y: p.y });
       }
       outros.forEach((o, id) => {
-        if (o.cena !== CENA_BOSS) return;
+        if (o.cena !== landId) return;
         if (Math.hypot(o.x - ARENA_BOSS_LAND.x, o.y - ARENA_BOSS_LAND.y) <= RAIO_AREA_BOSS) {
           lista.push({ id, x: o.x, y: o.y });
         }
@@ -1107,110 +1068,139 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       return lista;
     };
 
-    const limparInvocadosBoss = () => {
-      const listaBoss = estadosLand[CENA_BOSS]?.monstros;
+    const limparInvocadosBoss = (landId: LandId) => {
+      const listaBoss = estadosLand[landId]?.monstros;
       if (!listaBoss) return;
       for (let i = listaBoss.length - 1; i >= 0; i--) {
         if (listaBoss[i].invocadoBoss) listaBoss.splice(i, 1);
       }
     };
 
-    const invocarDesafinadosBoss = (qtd: number) => {
-      const listaBoss = obterEstadoLand(CENA_BOSS).monstros;
+    const invocarDesafinadosBoss = (landId: LandId, qtd: number) => {
+      const b = bossesPorLand[landId];
+      const listaBoss = obterEstadoLand(landId).monstros;
       const atuais = listaBoss.filter(m => m.invocadoBoss && !m.morto).length;
       const espaco = Math.max(0, 5 - atuais);
       const criar = Math.min(qtd, espaco);
       for (let i = 0; i < criar; i++) {
         const ang = Math.random() * Math.PI * 2;
         const dist = 34 + Math.random() * 34;
-        const mx = boss.x + Math.cos(ang) * dist;
-        const my = boss.y + Math.sin(ang) * dist;
-        if (okLand(CENA_BOSS, mx, my)) {
-          listaBoss.push(novoMonstroLand(CENA_BOSS, noiteAtual, { x: mx, y: my }, true));
+        const mx = b.x + Math.cos(ang) * dist;
+        const my = b.y + Math.sin(ang) * dist;
+        if (okLand(landId, mx, my)) {
+          listaBoss.push(novoMonstroLand(landId, noiteAtual, { x: mx, y: my }, true));
           estourar(mx, my - 8, '#c084fc', 8);
         }
       }
     };
 
-    const enviarEstadoBoss = (agora: number, forcar = false, alvos?: [number, number][]) => {
-      const intervalo = boss.morto ? 1500 : 240;
-      if (!forcar && agora - boss.ultimoSync < intervalo) return;
-      boss.ultimoSync = agora;
+    const enviarEstadoBoss = (
+      b: BossEstado,
+      agora: number,
+      forcar = false,
+      alvos?: [number, number][],
+      angCone?: number,
+    ) => {
+      const intervalo = b.morto ? 1500 : 240;
+      if (!forcar && agora - b.ultimoSync < intervalo) return;
+      b.ultimoSync = agora;
       const payload: PayloadBossSync = {
-        hp: Math.max(0, Math.round(boss.hp)),
-        hpMax: Math.round(boss.hpMax),
-        x: Math.round(boss.x),
-        y: Math.round(boss.y),
-        ataque: boss.ataque,
-        fase: boss.fase,
-        bossIdx: boss.bossIdx,
-        morto: boss.morto,
-        respawn: Math.max(0, Math.round(boss.respawn)),
-        escalaJogadores: boss.escalaJogadores,
-        ataqueSeq: boss.ataqueSeq,
+        landId: b.landId,
+        hp: Math.max(0, Math.round(b.hp)),
+        hpMax: Math.round(b.hpMax),
+        x: Math.round(b.x),
+        y: Math.round(b.y),
+        ataque: b.ataque,
+        fase: b.fase,
+        bossIdx: b.bossIdx,
+        morto: b.morto,
+        respawn: Math.max(0, Math.round(b.respawn)),
+        escalaJogadores: b.escalaJogadores,
+        ataqueSeq: b.ataqueSeq,
         alvos,
+        angCone,
         dono: meuId,
       };
       canal.send({ type: 'broadcast', event: 'boss', payload });
     };
 
-    const concederRecompensaBoss = (bossNome: string) => {
-      const xpBoss = 120 + est.nivel * 18;
-      const coinsBoss = 65 + est.nivel * 8;
-      const qtdItens = Math.random() < 0.45 ? 3 : 2;
+    const concederArmaDropada = (arma: ArmaDef, x: number, y: number): string => {
+      const rarInfo = RARIDADE_INFO[arma.raridade];
+      if (!est.armasDesbloqueadas.includes(arma.id)) {
+        est.armasDesbloqueadas = [...est.armasDesbloqueadas, arma.id];
+        textos.push({ x, y: y - 48, txt: `⚔️ ${arma.nome}!`, cor: rarInfo.cor, vida: 2.3 });
+        estourar(x, y - 14, rarInfo.cor, 18);
+        return `🎁 ARMA ${rarInfo.nome.toUpperCase()}: ${arma.nome} (equipe na Forja!)`;
+      }
+      const bonusCoins =
+        arma.raridade === 'lendaria' ? 320 : arma.raridade === 'epica' ? 180 : arma.raridade === 'rara' ? 95 : 50;
+      est.coins += bonusCoins;
+      const itemExtra = sortearItemRaid();
+      est.itensRaid[itemExtra] = (est.itensRaid[itemExtra] || 0) + 1;
+      const infoItem = ITENS_RAID_MAPA[itemExtra];
+      textos.push({ x, y: y - 48, txt: `+${bonusCoins} 🪙 +1 ${infoItem.icone}`, cor: '#fde047', vida: 2.0 });
+      return `💎 ${arma.nome} repetida → +${bonusCoins} 🪙 e +1 ${infoItem.nomeCurto}`;
+    };
+
+    const concederRecompensaBoss = (landId: LandId, bossNome: string) => {
+      const b = bossesPorLand[landId];
+      const rec = calcularRecompensaBaseBoss(landId, est.nivel);
       const ganhos: string[] = [];
-      for (let i = 0; i < qtdItens; i++) {
+      for (let i = 0; i < rec.qtdItensRaid; i++) {
         const itemId = sortearItemRaid();
         est.itensRaid[itemId] = (est.itensRaid[itemId] || 0) + 1;
         const info = ITENS_RAID_MAPA[itemId];
         ganhos.push(`${info.icone} ${info.nomeCurto}`);
-        textos.push({ x: p.x + (i - 1) * 18, y: p.y - 36 - i * 10, txt: `+1 ${info.icone} ${info.nomeCurto}`, cor: info.cor, vida: 1.9 });
+        textos.push({ x: p.x + (i - 1.5) * 14, y: p.y - 36 - i * 9, txt: `+1 ${info.icone} ${info.nomeCurto}`, cor: info.cor, vida: 1.9 });
       }
-      ganhar(xpBoss, coinsBoss, p.x, p.y);
-      enviarXpGrupo(Math.round(xpBoss * 0.25), Math.round(coinsBoss * 0.15), ARENA_BOSS_LAND.x, ARENA_BOSS_LAND.y);
-      estourar(boss.x, boss.y - 16, '#facc15', 22);
+      const armaDrop = sortearDropArmaBoss(landId, est.classe);
+      const txtArma = armaDrop ? ` · ${concederArmaDropada(armaDrop, p.x, p.y)}` : '';
+      ganhar(rec.xp, rec.coins, p.x, p.y);
+      enviarXpGrupo(Math.round(rec.xp * 0.3), Math.round(rec.coins * 0.2), ARENA_BOSS_LAND.x, ARENA_BOSS_LAND.y);
+      estourar(b.x, b.y - 16, '#facc15', 22);
       dispararMissaoRef.current({ tipo: 'matou_monstro' });
-      mostrarAvisoRef.current(`👑 ${bossNome} derrotado! +${xpBoss} XP, +${coinsBoss} 🪙 e ${ganhos.join(', ')}`);
+      mostrarAvisoRef.current(`👑 ${bossNome} derrotado! +${rec.xp} XP, +${rec.coins} 🪙, ${ganhos.join(', ')}${txtArma}`);
       salvar();
       atualizarHudAgora();
     };
 
-    const aplicarDanoNoBossComoDono = (deId: string, dano: number) => {
-      if (boss.morto) return;
-      if (deId) boss.participantes.add(deId);
-      boss.hp = Math.max(0, boss.hp - dano);
-      boss.hit = 0.14;
-      if (boss.fase === 1 && boss.hp > 0 && boss.hp <= boss.hpMax * 0.5) {
-        boss.fase = 2;
-        textos.push({ x: boss.x, y: boss.y - 46, txt: '🔥 FASE 2!', cor: '#f87171', vida: 1.5 });
-        estourar(boss.x, boss.y - 16, '#ef4444', 16);
-        enviarEstadoBoss(performance.now(), true);
+    const aplicarDanoNoBossComoDono = (b: BossEstado, deId: string, dano: number) => {
+      if (b.morto) return;
+      if (deId) b.participantes.add(deId);
+      b.hp = Math.max(0, b.hp - dano);
+      b.hit = 0.14;
+      if (b.fase === 1 && b.hp > 0 && b.hp <= b.hpMax * 0.5) {
+        b.fase = 2;
+        textos.push({ x: b.x, y: b.y - 46, txt: '🔥 FASE 2!', cor: '#f87171', vida: 1.5 });
+        estourar(b.x, b.y - 16, '#ef4444', 16);
+        enviarEstadoBoss(b, performance.now(), true);
       }
-      if (boss.hp <= 0) {
-        const defMorto = obterBossDef(boss.bossIdx);
-        const proximoIdx = (boss.bossIdx + 1) % BOSSES_LISTA.length;
-        const listaPart = Array.from(boss.participantes);
-        boss.morto = true;
-        boss.respawn = BOSS_RESPAWN_SEG;
-        boss.ataque = 'idle';
-        boss.avisos.length = 0;
-        boss.notas.length = 0;
-        boss.bossIdx = proximoIdx;
-        limparInvocadosBoss();
-        estourar(boss.x, boss.y - 16, defMorto.corClaro, 24);
+      if (b.hp <= 0) {
+        const defMorto = obterBossDefPorLand(b.landId, b.bossIdx);
+        const listaLand = BOSSES_POR_LAND[b.landId];
+        const proximoIdx = listaLand.length > 0 ? (b.bossIdx + 1) % listaLand.length : 0;
+        const listaPart = Array.from(b.participantes);
+        b.morto = true;
+        b.respawn = BOSS_RESPAWN_SEG;
+        b.ataque = 'idle';
+        limparProjeteisBoss(b);
+        b.bossIdx = proximoIdx;
+        limparInvocadosBoss(b.landId);
+        estourar(b.x, b.y - 16, defMorto.corClaro, 24);
         canal.send({
           type: 'broadcast',
           event: 'bossMorto',
           payload: {
+            landId: b.landId,
             participantes: listaPart,
             bossId: defMorto.id,
             bossNome: defMorto.nome,
             proximoIdx,
           },
         });
-        enviarEstadoBoss(performance.now(), true);
+        enviarEstadoBoss(b, performance.now(), true);
         if (listaPart.includes(meuId)) {
-          concederRecompensaBoss(defMorto.nome);
+          concederRecompensaBoss(b.landId, defMorto.nome);
         } else {
           mostrarAvisoRef.current(`👑 ${defMorto.nome} foi derrotado!`);
         }
@@ -1218,20 +1208,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const acertarBossLocal = (dano: number, crit: boolean) => {
-      if (cena.id !== CENA_BOSS || boss.morto) return;
-      const def = obterBossDef(boss.bossIdx);
-      boss.hit = 0.14;
-      estourar(boss.x, boss.y - 16, crit ? '#ffe066' : def.corClaro, crit ? 9 : 5);
-      textos.push({ x: boss.x, y: boss.y - 36, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#f5d0fe', vida: crit ? 0.85 : 0.65 });
-      const jogadoresArena = obterJogadoresNaAreaBoss();
+      const b = obterBossDaCena(cena.id);
+      if (!b || b.morto) return;
+      const def = obterBossDefPorLand(b.landId, b.bossIdx);
+      b.hit = 0.14;
+      estourar(b.x, b.y - 16, crit ? '#ffe066' : def.corClaro, crit ? 9 : 5);
+      textos.push({ x: b.x, y: b.y - 36, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#f5d0fe', vida: crit ? 0.85 : 0.65 });
+      const jogadoresArena = obterJogadoresNaAreaBoss(b.landId);
       const donoId = jogadoresArena[0]?.id;
       if (!donoId || donoId === meuId) {
-        aplicarDanoNoBossComoDono(meuId, dano);
+        aplicarDanoNoBossComoDono(b, meuId, dano);
       } else {
         canal.send({
           type: 'broadcast',
           event: 'bossHit',
-          payload: { de: meuId, deNome: meuNome, dano },
+          payload: { landId: b.landId, de: meuId, deNome: meuNome, dano },
         });
       }
     };
@@ -1414,64 +1405,81 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       })
       .on('broadcast', { event: 'boss' }, ({ payload }: { payload: PayloadBossSync }) => {
         if (!payload || payload.dono === meuId) return;
-        const arena = obterJogadoresNaAreaBoss();
+        const landAlvo: LandId = payload.landId && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        const b = bossesPorLand[landAlvo];
+        const listaLand = BOSSES_POR_LAND[landAlvo];
+        const arena = obterJogadoresNaAreaBoss(landAlvo);
         // Se eu sou o dono oficial (menor ID na área) e chegou pacote de um ID maior, ignora
         if (arena.length > 0 && arena[0].id === meuId && payload.dono && payload.dono.localeCompare(meuId) > 0) return;
-        if (typeof payload.bossIdx === 'number') boss.bossIdx = payload.bossIdx % BOSSES_LISTA.length;
+        if (typeof payload.bossIdx === 'number' && listaLand.length > 0) {
+          b.bossIdx = ((payload.bossIdx % listaLand.length) + listaLand.length) % listaLand.length;
+        }
         if (typeof payload.x === 'number' && typeof payload.y === 'number') {
-          boss.tx = payload.x;
-          boss.ty = payload.y;
-          if (Math.hypot(boss.x - payload.x, boss.y - payload.y) > 120) {
-            boss.x = payload.x;
-            boss.y = payload.y;
+          b.tx = payload.x;
+          b.ty = payload.y;
+          if (Math.hypot(b.x - payload.x, b.y - payload.y) > 120) {
+            b.x = payload.x;
+            b.y = payload.y;
           }
         }
-        if (typeof payload.hpMax === 'number' && payload.hpMax > 0) boss.hpMax = payload.hpMax;
-        if (typeof payload.hp === 'number') boss.hp = Math.max(0, payload.hp);
-        if (payload.fase === 1 || payload.fase === 2) boss.fase = payload.fase;
-        if (payload.ataque) boss.ataque = payload.ataque as BossAtaque;
-        if (typeof payload.escalaJogadores === 'number') boss.escalaJogadores = Math.max(1, payload.escalaJogadores);
-        boss.morto = Boolean(payload.morto);
-        boss.respawn = typeof payload.respawn === 'number' ? Math.max(0, payload.respawn) : boss.respawn;
-        if (boss.morto) {
-          boss.avisos.length = 0;
-          boss.notas.length = 0;
-          limparInvocadosBoss();
-        } else if (typeof payload.ataqueSeq === 'number' && payload.ataqueSeq > boss.ultimoSeqExecutado) {
-          boss.ultimoSeqExecutado = payload.ataqueSeq;
-          boss.ataqueSeq = payload.ataqueSeq;
+        if (typeof payload.hpMax === 'number' && payload.hpMax > 0) b.hpMax = payload.hpMax;
+        if (typeof payload.hp === 'number') b.hp = Math.max(0, payload.hp);
+        if (payload.fase === 1 || payload.fase === 2) b.fase = payload.fase;
+        if (payload.ataque) b.ataque = payload.ataque as BossAtaque;
+        if (typeof payload.escalaJogadores === 'number') b.escalaJogadores = Math.max(1, payload.escalaJogadores);
+        b.morto = Boolean(payload.morto);
+        b.respawn = typeof payload.respawn === 'number' ? Math.max(0, payload.respawn) : b.respawn;
+        if (b.morto) {
+          limparProjeteisBoss(b);
+          limparInvocadosBoss(landAlvo);
+        } else if (typeof payload.ataqueSeq === 'number' && payload.ataqueSeq > b.ultimoSeqExecutado) {
+          b.ultimoSeqExecutado = payload.ataqueSeq;
+          b.ataqueSeq = payload.ataqueSeq;
           if (payload.ataque === 'circulo' && Array.isArray(payload.alvos)) {
-            adicionarAvisosCirculoBoss(boss, payload.alvos);
+            adicionarAvisosCirculoBoss(b, payload.alvos, 'dano', false);
+          } else if (payload.ataque === 'pocas' && Array.isArray(payload.alvos)) {
+            adicionarAvisosCirculoBoss(b, payload.alvos, 'poca', false);
+          } else if (payload.ataque === 'silencio' && Array.isArray(payload.alvos)) {
+            adicionarAvisosCirculoBoss(b, payload.alvos, 'silencio', false);
+          } else if (payload.ataque === 'cone') {
+            adicionarConeBoss(b, b.x, b.y - 8, typeof payload.angCone === 'number' ? payload.angCone : 0, false);
           } else if (payload.ataque === 'ondas') {
-            dispararOndaNotasBoss(boss, (payload.ataqueSeq % 4) * 0.2);
+            dispararOndaNotasBoss(b, (payload.ataqueSeq % 4) * 0.2, false);
           } else if (payload.ataque === 'invocar') {
-            invocarDesafinadosBoss(boss.fase === 2 ? 3 : 2);
+            invocarDesafinadosBoss(landAlvo, b.fase === 2 ? 3 : 2);
           }
         }
       })
       .on('broadcast', { event: 'bossHit' }, ({ payload }: { payload: any }) => {
-        if (!payload || boss.morto) return;
-        const arena = obterJogadoresNaAreaBoss();
+        if (!payload) return;
+        const landAlvo: LandId = typeof payload.landId === 'string' && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        const b = bossesPorLand[landAlvo];
+        if (b.morto) return;
+        const arena = obterJogadoresNaAreaBoss(landAlvo);
         if (arena.length === 0 || arena[0].id !== meuId) return; // Só o dono aplica
         const dano = Math.max(1, Math.min(450, Math.round(Number(payload.dano) || 0)));
-        aplicarDanoNoBossComoDono(String(payload.de || ''), dano);
+        aplicarDanoNoBossComoDono(b, String(payload.de || ''), dano);
       })
       .on('broadcast', { event: 'bossMorto' }, ({ payload }: { payload: any }) => {
         if (!payload) return;
-        boss.morto = true;
-        boss.hp = 0;
-        boss.respawn = BOSS_RESPAWN_SEG;
-        boss.ataque = 'idle';
-        boss.avisos.length = 0;
-        boss.notas.length = 0;
-        if (typeof payload.proximoIdx === 'number') boss.bossIdx = payload.proximoIdx % BOSSES_LISTA.length;
-        limparInvocadosBoss();
-        estourar(boss.x, boss.y - 16, '#facc15', 20);
+        const landAlvo: LandId = typeof payload.landId === 'string' && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        const b = bossesPorLand[landAlvo];
+        const listaLand = BOSSES_POR_LAND[landAlvo];
+        b.morto = true;
+        b.hp = 0;
+        b.respawn = BOSS_RESPAWN_SEG;
+        b.ataque = 'idle';
+        limparProjeteisBoss(b);
+        if (typeof payload.proximoIdx === 'number' && listaLand.length > 0) {
+          b.bossIdx = ((payload.proximoIdx % listaLand.length) + listaLand.length) % listaLand.length;
+        }
+        limparInvocadosBoss(landAlvo);
+        estourar(b.x, b.y - 16, '#facc15', 20);
         const nomeBoss = String(payload.bossNome || 'Boss');
         const partsLista: string[] = Array.isArray(payload.participantes) ? payload.participantes : [];
         if (partsLista.includes(meuId)) {
-          concederRecompensaBoss(nomeBoss);
-        } else if (cena.id === CENA_BOSS && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) < RAIO_AREA_BOSS + 120) {
+          concederRecompensaBoss(landAlvo, nomeBoss);
+        } else if (cena.id === landAlvo && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) < RAIO_AREA_BOSS + 120) {
           mostrarAvisoRef.current(`👑 ${nomeBoss} foi derrotado!`);
         }
       })
@@ -1547,6 +1555,26 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       salvar();
     };
 
+    const detonarCogumelo = (m: Monstro) => {
+      if (m.explodiu) return;
+      m.explodiu = true;
+      estourar(m.x, m.y - 6, '#a3e635', 14);
+      estourar(m.x, m.y - 6, '#facc15', 8);
+      if (p.inv <= 0 && p.dashT <= 0) {
+        const dist = Math.hypot(p.x - m.x, p.y - m.y);
+        if (dist <= 34) {
+          const danoExp = Math.max(4, Math.round(m.danoBase * 1.18));
+          p.hp -= danoExp;
+          p.inv = 0.75;
+          p.lento = Math.max(p.lento, 1.4);
+          const d = Math.max(1, dist);
+          p.kbVx = ((p.x - m.x) / d) * 110;
+          p.kbVy = ((p.y - m.y) / d) * 110;
+          textos.push({ x: p.x, y: p.y - 30, txt: `💥 -${danoExp}`, cor: '#ef4444', vida: 0.8 });
+        }
+      }
+    };
+
     const danoEm = (
       m: Monstro,
       dano: number,
@@ -1554,7 +1582,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       opcoes?: { empurrao?: number; origemX?: number; origemY?: number; atordoar?: number; lento?: number },
     ) => {
       if (m.morto) return;
-      m.hp -= dano; m.hit = .15;
+      m.hp -= dano;
+      m.hit = .15;
+      m.barraVidaT = 4.5;
       if (opcoes?.atordoar) m.atordoado = Math.max(m.atordoado, opcoes.atordoar);
       if (opcoes?.lento) m.lento = Math.max(m.lento, opcoes.lento);
       if (opcoes?.empurrao) {
@@ -1567,19 +1597,33 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (okCena(nx, m.y)) m.x = nx;
         if (okCena(m.x, ny)) m.y = ny;
       }
-      const pal = m.paletaLand || MONSTROS[m.cor];
-      estourar(m.x, m.y - 8, crit ? '#ffe066' : pal.claro, crit ? 8 : 5);
+      const defM = TIPOS_MONSTRO[m.tipo];
+      const corClaro = m.paletaLand?.claro || defM?.corClaro || MONSTROS[m.cor].claro;
+      const corBase = m.paletaLand?.cor || defM?.corBase || MONSTROS[m.cor].cor;
+      estourar(m.x, m.y - 8, crit ? '#ffe066' : corClaro, crit ? 8 : 5);
       textos.push({ x: m.x, y: m.y - 18, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#fff', vida: crit ? .8 : .6 });
       if (m.hp <= 0) {
         m.morto = 1;
-        estourar(m.x, m.y - 8, pal.cor, 14);
-        const xpGanho = Math.round((8 + est.nivel * 2 + (noiteAtual ? 2 : 0)) * m.xpMult);
-        const coinsGanho = Math.round((3 + Math.floor(Math.random() * 3) + (noiteAtual ? 1 : 0)) * m.coinsMult);
-        ganhar(xpGanho, coinsGanho, m.x, m.y);
+        if (m.tipo === 'cogumelo_tambor' && !m.explodiu) {
+          detonarCogumelo(m);
+        }
+        estourar(m.x, m.y - 8, m.elite ? '#facc15' : corBase, m.elite ? 20 : 14);
+        const xpGanho = m.xpBase;
+        const coinsGanho = Math.max(1, Math.round(m.coinsBase * (0.9 + Math.random() * 0.25)));
+        ganhar(xpGanho, coinsGanho, m.x, m.y, m.elite ? ' ★' : '');
         enviarXpGrupo(Math.round(xpGanho * 0.7), Math.round(coinsGanho * 0.5), m.x, m.y);
         const chance = m.chanceRaid + (noiteAtual ? 0.08 : 0);
         if (Math.random() < chance) {
-          ganharItemRaid(m.x, m.y, false);
+          ganharItemRaid(m.x, m.y, m.elite);
+        }
+        if (m.elite && m.landId && ehLandComBoss(m.landId) && Math.random() < 0.08) {
+          const armaElite = sortearDropArmaBoss(m.landId, est.classe);
+          if (armaElite) {
+            const msg = concederArmaDropada(armaElite, m.x, m.y);
+            mostrarAvisoRef.current(`★ Elite derrotado! ${msg}`);
+            salvar();
+            atualizarHudAgora();
+          }
         }
         dispararMissaoRef.current({ tipo: 'matou_monstro' });
       }
@@ -1604,7 +1648,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
         }
       });
-      if (cena.id === CENA_BOSS && !boss.morto && Math.hypot(boss.x - cx, boss.y - 14 - cy) <= raio + BOSS_RAIO_HIT) {
+      const bossCena = obterBossDaCena(cena.id);
+      if (bossCena && !bossCena.morto && Math.hypot(bossCena.x - cx, bossCena.y - 14 - cy) <= raio + BOSS_RAIO_HIT) {
         const { dano, crit } = rolarDano(multDano);
         acertarBossLocal(dano, crit);
       }
@@ -1638,8 +1683,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           danoEm(m, dano, crit, { empurrao, origemX: ox, origemY: oy });
         }
       });
-      if (cena.id === CENA_BOSS && !boss.morto) {
-        const dx = boss.x - ox, dy = boss.y - 14 - oy;
+      const bossCena = obterBossDaCena(cena.id);
+      if (bossCena && !bossCena.morto) {
+        const dx = bossCena.x - ox, dy = bossCena.y - 14 - oy;
         const dist = Math.hypot(dx, dy);
         if (dist <= alcance + BOSS_RAIO_HIT && (dist < 16 || (dx * dirX + dy * dirY) / dist >= cosMin)) {
           const { dano, crit } = rolarDano(multDano);
@@ -1682,7 +1728,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           danoEm(m, dano, crit, { empurrao, origemX: ox, origemY: oy });
         }
       });
-      if (cena.id === CENA_BOSS && !boss.morto && noRaio(boss.x, boss.y - 14, BOSS_RAIO_HIT)) {
+      const bossCena = obterBossDaCena(cena.id);
+      if (bossCena && !bossCena.morto && noRaio(bossCena.x, bossCena.y - 14, BOSS_RAIO_HIT)) {
         const { dano, crit } = rolarDano(multDano);
         acertarBossLocal(dano, crit);
       }
@@ -2108,7 +2155,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       p.dashT = 0;
       p.kbVx = 0;
       p.kbVy = 0;
+      p.silenciado = 0;
+      p.lento = 0;
       tiros.length = 0;
+      tirosMonstro.length = 0;
       zonas.length = 0;
       rajadas.length = 0;
       efeitos.length = 0;
@@ -2131,7 +2181,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       p.x = land.spawnEntrada.x;
       p.y = land.spawnEntrada.y;
       p.dir = land.spawnEntrada.dir;
-      trocaCenaCd = 0.7;
+      trocaCenaCd = 0.85;
       limparEfeitosCena();
       obterEstadoLand(landId);
       mostrarBannerRegiaoRef.current({
@@ -2140,19 +2190,19 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         cor: land.cor,
       });
       mostrarAvisoRef.current(
-        `⚔️ PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.temBoss ? ' · 👑 Boss aqui' : ''})`,
+        `⚔️ PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · 👑 ${land.bossNome}` : ''})`,
       );
       enviar(agora, true);
       atualizarHudAgora();
     };
 
     const sairDeLandParaCidade = (origemLand: LandId, agora: number) => {
-      const ptCid = obterPortalCidadePara(origemLand);
+      const volta = obterVoltaCidadePara(origemLand);
       irPara('vila');
-      p.x = ptCid.voltaX;
-      p.y = ptCid.voltaY;
-      p.dir = ptCid.voltaDir;
-      trocaCenaCd = 0.7;
+      p.x = volta.voltaX;
+      p.y = volta.voltaY;
+      p.dir = volta.voltaDir;
+      trocaCenaCd = 0.85;
       limparEfeitosCena();
       ultimaRegiaoId = obterRegiao(p.x, p.y).id;
       mostrarBannerRegiaoRef.current({
@@ -2460,6 +2510,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       p.cdDash = Math.max(0, p.cdDash - dt);
       p.ataque = Math.max(0, p.ataque - dt);
       p.buffVel = Math.max(0, p.buffVel - dt);
+      p.silenciado = Math.max(0, p.silenciado - dt);
+      p.lento = Math.max(0, p.lento - dt);
+      p.avisoSilencioCd = Math.max(0, p.avisoSilencioCd - dt);
       p.inv = Math.max(0, p.inv - dt);
 
       const emMapaAntes = cena.id === 'vila' || ehLand(cena.id);
@@ -2497,7 +2550,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           rastros.push({ x: p.x, y: p.y, vida: 0.18, vidaMax: 0.18 });
         }
       } else if (len > .15) {
-        const velBase = st.velocidade * (p.buffVel > 0 ? 1.38 : 1);
+        const velBase = st.velocidade * (p.buffVel > 0 ? 1.38 : 1) * (p.lento > 0 ? 0.52 : 1);
         const vel = velBase * Math.min(1, len) / Math.max(1, len);
         const nx = p.x + mx * vel * dt, ny = p.y + my * vel * dt;
         if (livre(nx - 5, p.y) && livre(nx + 5, p.y)) p.x = nx;
@@ -2529,18 +2582,27 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (cena.id !== 'vila' && !ehLand(cena.id) && trocaCenaCd <= 0 && p.y > (cena.h - 1) * T + 4) {
         sairDeSalaParaCidade(agora);
       }
-      // Passou andando por um portal (cidade <-> Land), protegido pelo cooldown trocaCenaCd
+      // Travessia a pé pelas estradas (Bosque/Pântano) ou por portal (Deserto/Picos), com proteção anti-loop trocaCenaCd
       if (!pausado && trocaCenaCd <= 0) {
         if (cena.id === 'vila') {
-          for (const pt of PORTAIS_CIDADE) {
-            if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 14) {
-              entrarEmLand(pt.destino, agora);
-              break;
+          const pas = detectarPassagemCidade(p.x, p.y);
+          if (pas) {
+            entrarEmLand(pas.destino, agora);
+          } else {
+            for (const pt of PORTAIS_CIDADE) {
+              if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 14) {
+                entrarEmLand(pt.destino, agora);
+                break;
+              }
             }
           }
         } else if (ehLand(cena.id)) {
           const lAtual = LANDS[cena.id];
-          if (Math.hypot(p.x - lAtual.portalVolta.tx * T, p.y - lAtual.portalVolta.ty * T) < 14) {
+          if (lAtual.acesso === 'estrada') {
+            if (detectarSaidaEstradaLand(cena.id, p.x, p.y)) {
+              sairDeLandParaCidade(cena.id, agora);
+            }
+          } else if (Math.hypot(p.x - lAtual.portalVolta.tx * T, p.y - lAtual.portalVolta.ty * T) < 14) {
             sairDeLandParaCidade(cena.id, agora);
           }
         }
@@ -2551,7 +2613,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       let landAtual = obterLand(cena.id);
       let naLand = landAtual !== null;
       let emMapaAberto = naVila || naLand;
-      let naBossCena = cena.id === CENA_BOSS;
+      let bossAtual = obterBossDaCena(cena.id);
 
       const frenteAtual = DIR_VETOR[p.dir] || DIR_VETOR[0];
       if (emMapaAberto && !pausado) {
@@ -2618,12 +2680,26 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           }
         }
         if ((botoes.current.skill1 || k.q) && p.cd1 <= 0) {
-          p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
-          usarSkill(skillsEq[0], frenteAtual);
+          if (p.silenciado > 0) {
+            if (p.avisoSilencioCd <= 0) {
+              p.avisoSilencioCd = 0.65;
+              textos.push({ x: p.x, y: p.y - 34, txt: '🔇 SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
+            }
+          } else {
+            p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
+            usarSkill(skillsEq[0], frenteAtual);
+          }
         }
         if ((botoes.current.skill2 || k.e) && p.cd2 <= 0) {
-          p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
-          usarSkill(skillsEq[1], frenteAtual);
+          if (p.silenciado > 0) {
+            if (p.avisoSilencioCd <= 0) {
+              p.avisoSilencioCd = 0.65;
+              textos.push({ x: p.x, y: p.y - 34, txt: '🔇 SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
+            }
+          } else {
+            p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
+            usarSkill(skillsEq[1], frenteAtual);
+          }
         }
       }
 
@@ -2686,8 +2762,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             else t.vida = 0;
           }
         });
-        if (t.vida > 0 && naBossCena && !boss.morto && !t.acertados?.has('__boss__')) {
-          if (Math.hypot(boss.x - t.x, boss.y - 14 - t.y) < BOSS_RAIO_HIT) {
+        if (t.vida > 0 && bossAtual && !bossAtual.morto && !t.acertados?.has('__boss__')) {
+          if (Math.hypot(bossAtual.x - t.x, bossAtual.y - 14 - t.y) < BOSS_RAIO_HIT) {
             acertarBossLocal(t.dano, t.crit);
             if (t.explodeRaio) estourar(t.x, t.y, t.cor, 5);
             if (t.atravessa && t.acertados) t.acertados.add('__boss__');
@@ -2768,10 +2844,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
       });
 
-      const velPerseguir = ciclo.ehNoite ? 50 : 38;
+      const velPerseguir = ciclo.ehNoite ? 50 : 40;
       const velPatrulha = ciclo.ehNoite ? 24 : 18;
-      const visaoMonstro = ciclo.ehNoite ? 115 : 90;
-      const danoMonstroBase = (6 + Math.floor(est.nivel / 2)) * (ciclo.ehNoite ? 1.35 : 1);
+      const visaoMonstro = ciclo.ehNoite ? 128 : 105;
+      const protegidoNaPraca = naVila && estaNaPracaSegura(p.x, p.y);
       if (emMapaAberto && !pausado) {
         for (let i = monstrosAtivos.length - 1; i >= 0; i--) {
           const m = monstrosAtivos[i];
@@ -2785,191 +2861,385 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             continue;
           }
           m.hit = Math.max(0, m.hit - dt);
+          m.barraVidaT = Math.max(0, m.barraVidaT - dt);
           m.lento = Math.max(0, m.lento - dt);
           m.atordoado = Math.max(0, m.atordoado - dt);
+          m.cdAcao = Math.max(0, m.cdAcao - dt);
           m.t -= dt;
-          m.fase += dt * (m.atordoado > 0 ? 1.5 : (m.lento > 0 ? 3 : (ciclo.ehNoite ? 7.5 : 6)));
+          m.fase += dt * (m.atordoado > 0 ? 1.5 : (m.lento > 0 ? 3 : (ciclo.ehNoite ? 7.8 : 6.4)) * Math.min(1.4, m.velMult));
           if (m.atordoado > 0) continue;
 
           const fatorLento = m.lento > 0 ? 0.45 : 1;
           const d = Math.hypot(p.x - m.x, p.y - m.y);
-          const protegidoNaPraca = naVila && estaNaPracaSegura(p.x, p.y);
-          if (d < visaoMonstro && !protegidoNaPraca) {
-            m.vx = (p.x - m.x) / Math.max(1, d) * velPerseguir * fatorLento;
-            m.vy = (p.y - m.y) / Math.max(1, d) * velPerseguir * fatorLento;
+          const defM = TIPOS_MONSTRO[m.tipo];
+
+          // Comportamento 1: Cogumelo-Tambor armado para explodir
+          if (m.armadoExplodir) {
+            m.cargaT -= dt;
+            if (m.cargaT <= 0) {
+              detonarCogumelo(m);
+              m.morto = 1;
+              m.hp = 0;
+            }
+            continue;
+          }
+
+          // Comportamento 2: Em investida ou carregando investida
+          if (m.investidaT > 0) {
+            m.investidaT = Math.max(0, m.investidaT - dt);
+            m.vx = m.investidaVx * fatorLento;
+            m.vy = m.investidaVy * fatorLento;
+          } else if (m.cargaT > 0) {
+            m.cargaT -= dt;
+            m.vx = 0;
+            m.vy = 0;
+            if (m.cargaT <= 0) {
+              m.investidaT = 0.28;
+            }
+          } else if (d < visaoMonstro && !protegidoNaPraca) {
+            const dxN = (p.x - m.x) / Math.max(1, d);
+            const dyN = (p.y - m.y) / Math.max(1, d);
+            if (m.comportamento === 'explodir' && d < 30) {
+              m.armadoExplodir = true;
+              m.cargaT = 0.72;
+              m.vx = 0;
+              m.vy = 0;
+            } else if (m.comportamento === 'investida' && d > 30 && d < 108 && m.cdAcao <= 0) {
+              m.cargaT = 0.44;
+              m.cdAcao = 2.5 + Math.random() * 0.9;
+              const velInv = 195 * Math.min(1.25, m.velMult);
+              m.investidaVx = dxN * velInv;
+              m.investidaVy = dyN * velInv;
+              m.vx = 0;
+              m.vy = 0;
+            } else if (m.comportamento === 'atirar') {
+              if (d > 82) {
+                m.vx = dxN * velPerseguir * m.velMult * fatorLento;
+                m.vy = dyN * velPerseguir * m.velMult * fatorLento;
+              } else if (d < 44) {
+                m.vx = -dxN * velPatrulha * fatorLento;
+                m.vy = -dyN * velPatrulha * fatorLento;
+              } else {
+                m.vx = 0;
+                m.vy = 0;
+              }
+              if (m.cdAcao <= 0 && d < 125) {
+                m.cdAcao = 1.9 + Math.random() * 0.7;
+                const angBase = Math.atan2(p.y - 8 - (m.y - 8), p.x - m.x);
+                const offsets = m.tipo === 'cristal_eco' ? [-0.14, 0.14] : [0];
+                const velTiro = m.tipo === 'cristal_eco' ? 155 : 138;
+                offsets.forEach(off => {
+                  const a = angBase + off;
+                  tirosMonstro.push({
+                    x: m.x,
+                    y: m.y - 8,
+                    vx: Math.cos(a) * velTiro,
+                    vy: Math.sin(a) * velTiro,
+                    vida: 1.5,
+                    dano: Math.max(3, Math.round(m.danoBase * 0.9)),
+                    cor: defM?.corTiro || '#fbbf24',
+                    aplicaLento: defM?.tiroLento,
+                  });
+                });
+              }
+            } else {
+              m.vx = dxN * velPerseguir * m.velMult * fatorLento;
+              m.vy = dyN * velPerseguir * m.velMult * fatorLento;
+            }
           } else if (m.t <= 0) {
             m.t = 1 + Math.random() * 2;
             const a = Math.random() * 6.28;
-            m.vx = Math.cos(a) * velPatrulha * fatorLento;
-            m.vy = Math.sin(a) * velPatrulha * fatorLento;
+            m.vx = Math.cos(a) * velPatrulha * m.velMult * fatorLento;
+            m.vy = Math.sin(a) * velPatrulha * m.velMult * fatorLento;
           }
+
           const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt;
-          const bloqueioBoss = naBossCena && !m.invocadoBoss && estaNaArenaBossLand(nx, m.y, 6);
-          const bloqueioBossY = naBossCena && !m.invocadoBoss && estaNaArenaBossLand(m.x, ny, 6);
+          const bloqueioBoss = Boolean(bossAtual) && !m.invocadoBoss && estaNaArenaBossLand(nx, m.y, 6);
+          const bloqueioBossY = Boolean(bossAtual) && !m.invocadoBoss && estaNaArenaBossLand(m.x, ny, 6);
           const bloqueioPracaX = naVila && estaNaPracaSegura(nx, m.y);
           const bloqueioPracaY = naVila && estaNaPracaSegura(m.x, ny);
           if (okCena(nx, m.y) && !bloqueioBoss && !bloqueioPracaX) m.x = nx;
           if (okCena(m.x, ny) && !bloqueioBossY && !bloqueioPracaY) m.y = ny;
-          if (d < 12 && p.inv <= 0 && p.dashT <= 0) {
-            const danoReal = Math.max(1, Math.round(danoMonstroBase * m.danoMult));
+
+          const raioHitM = 11 * m.escala;
+          if (d < raioHitM && p.inv <= 0 && p.dashT <= 0 && !protegidoNaPraca) {
+            const multInv = m.investidaT > 0 ? 1.25 : 1;
+            const danoReal = Math.max(1, Math.round(m.danoBase * multInv));
             p.hp -= danoReal;
             p.inv = .8;
             textos.push({ x: p.x, y: p.y - 30, txt: `-${danoReal}`, cor: '#ff6b6b', vida: .6 });
           }
         }
+
+        // Projéteis disparados por monstros atiradores
+        for (let i = tirosMonstro.length - 1; i >= 0; i--) {
+          const tm = tirosMonstro[i];
+          tm.x += tm.vx * dt;
+          tm.y += tm.vy * dt;
+          tm.vida -= dt;
+          if (!livre(tm.x, tm.y + 6)) {
+            tirosMonstro.splice(i, 1);
+            continue;
+          }
+          if (!protegidoNaPraca && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - tm.x, p.y - 8 - tm.y) < 12) {
+            p.hp -= tm.dano;
+            p.inv = 0.65;
+            if (tm.aplicaLento) {
+              p.lento = Math.max(p.lento, 1.5);
+              textos.push({ x: p.x, y: p.y - 40, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.75 });
+            }
+            estourar(p.x, p.y - 8, tm.cor, 5);
+            textos.push({ x: p.x, y: p.y - 30, txt: `-${tm.dano}`, cor: '#ff6b6b', vida: 0.65 });
+            tirosMonstro.splice(i, 1);
+            continue;
+          }
+          if (tm.vida <= 0) tirosMonstro.splice(i, 1);
+        }
       }
 
-      // ===== BOSS MUSICAL NOS PICOS DO ECO (Land Nv 15+) =====
-      const jogadoresArena = naBossCena ? obterJogadoresNaAreaBoss() : [];
+      // ===== BOSSES MUSICAIS POR LAND (Pântano, Deserto e Picos) =====
+      const jogadoresArena = bossAtual ? obterJogadoresNaAreaBoss(bossAtual.landId) : [];
       const souDonoBoss = jogadoresArena.length > 0 && jogadoresArena[0].id === meuId;
-      boss.hit = Math.max(0, boss.hit - dt);
-      if (naBossCena) {
-        if (boss.morto) {
+      if (bossAtual) {
+        const b = bossAtual;
+        const bLand = b.landId;
+        b.hit = Math.max(0, b.hit - dt);
+        if (b.morto) {
           if (souDonoBoss || jogadoresArena.length === 0) {
-            boss.respawn = Math.max(0, boss.respawn - dt);
-            if (boss.respawn <= 0) {
-              renascerBoss(boss, boss.bossIdx, Math.max(1, jogadoresArena.length));
+            b.respawn = Math.max(0, b.respawn - dt);
+            if (b.respawn <= 0) {
+              renascerBoss(b, b.bossIdx, Math.max(1, jogadoresArena.length));
               if (souDonoBoss) {
-                enviarEstadoBoss(agora, true);
-                mostrarAvisoRef.current(`👑 ${obterBossDef(boss.bossIdx).nome} despertou nos Picos do Eco!`);
+                enviarEstadoBoss(b, agora, true);
+                mostrarAvisoRef.current(`👑 ${obterBossDefPorLand(bLand, b.bossIdx).nome} despertou em ${LANDS[bLand].nome}!`);
               }
             } else if (souDonoBoss) {
-              enviarEstadoBoss(agora);
+              enviarEstadoBoss(b, agora);
             }
           }
         } else {
-          const defBoss = obterBossDef(boss.bossIdx);
+          const defBoss = obterBossDefPorLand(bLand, b.bossIdx);
           if (souDonoBoss) {
-            if (jogadoresArena.length > boss.escalaJogadores) {
-              const antigoMax = Math.max(1, boss.hpMax);
-              boss.escalaJogadores = jogadoresArena.length;
-              const novoMax = calcularHpMaxBoss(boss.bossIdx, boss.escalaJogadores);
-              boss.hp = Math.min(novoMax, Math.round(boss.hp * (novoMax / antigoMax)));
-              boss.hpMax = novoMax;
+            if (jogadoresArena.length > b.escalaJogadores) {
+              const antigoMax = Math.max(1, b.hpMax);
+              b.escalaJogadores = jogadoresArena.length;
+              const novoMax = calcularHpMaxBoss(b.bossIdx, b.escalaJogadores, bLand);
+              b.hp = Math.min(novoMax, Math.round(b.hp * (novoMax / antigoMax)));
+              b.hpMax = novoMax;
             }
             let alvoMaisPerto = jogadoresArena[0];
             let menorDist = Infinity;
             jogadoresArena.forEach(j => {
-              const dj = Math.hypot(j.x - boss.x, j.y - boss.y);
+              const dj = Math.hypot(j.x - b.x, j.y - b.y);
               if (dj < menorDist) { menorDist = dj; alvoMaisPerto = j; }
             });
             if (alvoMaisPerto && menorDist > 34) {
-              const velB = defBoss.velocidade * (boss.fase === 2 ? 1.25 : 1);
-              const nbx = boss.x + ((alvoMaisPerto.x - boss.x) / menorDist) * velB * dt;
-              const nby = boss.y + ((alvoMaisPerto.y - boss.y) / menorDist) * velB * dt;
+              const velB = defBoss.velocidade * (b.fase === 2 ? 1.25 : 1);
+              const nbx = b.x + ((alvoMaisPerto.x - b.x) / menorDist) * velB * dt;
+              const nby = b.y + ((alvoMaisPerto.y - b.y) / menorDist) * velB * dt;
               if (Math.hypot(nbx - ARENA_BOSS_LAND.x, nby - ARENA_BOSS_LAND.y) <= ARENA_BOSS_LAND.raioPx - 20) {
-                boss.x = nbx;
-                boss.y = nby;
+                b.x = nbx;
+                b.y = nby;
               }
             }
-            boss.tx = boss.x;
-            boss.ty = boss.y;
+            b.tx = b.x;
+            b.ty = b.y;
 
-            if (boss.ataqueTimer > 0) {
-              boss.ataqueTimer -= dt;
-              if (boss.ataque === 'ondas' && boss.fase === 2 && !boss.ondaExtraFeita && boss.ataqueTimer <= 0.45) {
-                boss.ondaExtraFeita = true;
-                dispararOndaNotasBoss(boss, 0.26);
+            if (b.ataqueTimer > 0) {
+              b.ataqueTimer -= dt;
+              if (b.ataque === 'ondas' && b.fase === 2 && !b.ondaExtraFeita && !defBoss.repeteEco && b.ataqueTimer <= 0.45) {
+                b.ondaExtraFeita = true;
+                dispararOndaNotasBoss(b, 0.26, false);
               }
-              if (boss.ataqueTimer <= 0) boss.ataque = 'idle';
+              if (b.ataqueTimer <= 0) b.ataque = 'idle';
             }
-            boss.cdAtaque -= dt;
-            if (boss.cdAtaque <= 0 && jogadoresArena.length > 0) {
-              const invAtuais = obterEstadoLand(CENA_BOSS).monstros.filter(m => m.invocadoBoss && !m.morto).length;
-              const opcoes: BossAtaque[] = invAtuais < 4 ? ['circulo', 'ondas', 'invocar'] : ['circulo', 'ondas'];
-              const escolha = opcoes[Math.floor(Math.random() * opcoes.length)];
-              boss.ataque = escolha;
-              boss.ataqueSeq++;
-              boss.ultimoSeqExecutado = boss.ataqueSeq;
-              if (escolha === 'circulo') {
+            b.cdAtaque -= dt;
+            if (b.cdAtaque <= 0 && jogadoresArena.length > 0) {
+              const invAtuais = obterEstadoLand(bLand).monstros.filter(m => m.invocadoBoss && !m.morto).length;
+              const opcoes = defBoss.ataques.filter(at => at !== 'invocar' || invAtuais < 4);
+              const escolha: BossAtaque = opcoes[Math.floor(Math.random() * opcoes.length)] || 'circulo';
+              b.ataque = escolha;
+              b.ataqueSeq++;
+              b.ultimoSeqExecutado = b.ataqueSeq;
+
+              if (escolha === 'circulo' || escolha === 'pocas' || escolha === 'silencio') {
                 const alvos: [number, number][] = [];
-                const limiteAlvos = boss.fase === 2 ? 4 : 3;
-                jogadoresArena.slice(0, limiteAlvos - 1).forEach(j => {
-                  alvos.push([Math.round(j.x), Math.round(j.y)]);
+                const limiteAlvos = escolha === 'silencio' ? (b.fase === 2 ? 3 : 2) : (b.fase === 2 ? 4 : 3);
+                if (escolha === 'silencio') {
+                  // Pulso ao redor do próprio Golem + alvos nos jogadores
+                  alvos.push([Math.round(b.x), Math.round(b.y)]);
+                }
+                jogadoresArena.forEach(j => {
+                  if (alvos.length < limiteAlvos) alvos.push([Math.round(j.x), Math.round(j.y)]);
                 });
                 while (alvos.length < limiteAlvos) {
                   const a = Math.random() * Math.PI * 2;
                   const r = 30 + Math.random() * Math.max(24, ARENA_BOSS_LAND.raioPx - 50);
                   alvos.push([Math.round(ARENA_BOSS_LAND.x + Math.cos(a) * r), Math.round(ARENA_BOSS_LAND.y + Math.sin(a) * r)]);
                 }
-                adicionarAvisosCirculoBoss(boss, alvos);
-                boss.ataqueTimer = 1.25;
-                boss.cdAtaque = boss.fase === 2 ? 2.7 : 3.5;
-                enviarEstadoBoss(agora, true, alvos);
+                const tipoAv = escolha === 'pocas' ? 'poca' : escolha === 'silencio' ? 'silencio' : 'dano';
+                adicionarAvisosCirculoBoss(b, alvos, tipoAv, false);
+                b.ataqueTimer = 1.25;
+                b.cdAtaque = b.fase === 2 ? 2.6 : 3.4;
+                enviarEstadoBoss(b, agora, true, alvos);
+              } else if (escolha === 'cone') {
+                const angCone = Math.atan2((alvoMaisPerto?.y || ARENA_BOSS_LAND.y) - (b.y - 8), (alvoMaisPerto?.x || ARENA_BOSS_LAND.x) - b.x);
+                adicionarConeBoss(b, b.x, b.y - 8, angCone, false);
+                b.ataqueTimer = 1.3;
+                b.cdAtaque = b.fase === 2 ? 2.8 : 3.6;
+                enviarEstadoBoss(b, agora, true, undefined, angCone);
               } else if (escolha === 'ondas') {
-                boss.ondaExtraFeita = false;
-                dispararOndaNotasBoss(boss, (boss.ataqueSeq % 4) * 0.2);
-                boss.ataqueTimer = 0.9;
-                boss.cdAtaque = boss.fase === 2 ? 2.5 : 3.3;
-                enviarEstadoBoss(agora, true);
+                b.ondaExtraFeita = false;
+                dispararOndaNotasBoss(b, (b.ataqueSeq % 4) * 0.2, false);
+                b.ataqueTimer = 0.9;
+                b.cdAtaque = b.fase === 2 ? 2.5 : 3.3;
+                enviarEstadoBoss(b, agora, true);
               } else {
-                invocarDesafinadosBoss(boss.fase === 2 ? 3 : 2);
-                boss.ataqueTimer = 0.8;
-                boss.cdAtaque = boss.fase === 2 ? 4.0 : 5.0;
-                enviarEstadoBoss(agora, true);
+                invocarDesafinadosBoss(bLand, b.fase === 2 ? 3 : 2);
+                b.ataqueTimer = 0.8;
+                b.cdAtaque = b.fase === 2 ? 4.0 : 5.0;
+                enviarEstadoBoss(b, agora, true);
               }
             }
-            enviarEstadoBoss(agora);
+            enviarEstadoBoss(b, agora);
           } else if (jogadoresArena.length === 0) {
-            boss.x += (ARENA_BOSS_LAND.x - boss.x) * Math.min(1, dt * 2);
-            boss.y += (ARENA_BOSS_LAND.y - boss.y) * Math.min(1, dt * 2);
-            boss.tx = boss.x; boss.ty = boss.y;
-            if (boss.hp < boss.hpMax) {
-              boss.hp = Math.min(boss.hpMax, boss.hp + dt * 35);
-              if (boss.hp >= boss.hpMax) {
-                boss.escalaJogadores = 1;
-                boss.hpMax = calcularHpMaxBoss(boss.bossIdx, 1);
-                boss.hp = boss.hpMax;
-                boss.fase = 1;
-                boss.participantes.clear();
+            b.x += (ARENA_BOSS_LAND.x - b.x) * Math.min(1, dt * 2);
+            b.y += (ARENA_BOSS_LAND.y - b.y) * Math.min(1, dt * 2);
+            b.tx = b.x; b.ty = b.y;
+            if (b.hp < b.hpMax) {
+              b.hp = Math.min(b.hpMax, b.hp + dt * 35);
+              if (b.hp >= b.hpMax) {
+                b.escalaJogadores = 1;
+                b.hpMax = calcularHpMaxBoss(b.bossIdx, 1, bLand);
+                b.hp = b.hpMax;
+                b.fase = 1;
+                b.participantes.clear();
               }
             }
           } else {
-            boss.x += (boss.tx - boss.x) * Math.min(1, dt * 8);
-            boss.y += (boss.ty - boss.y) * Math.min(1, dt * 8);
+            b.x += (b.tx - b.x) * Math.min(1, dt * 8);
+            b.y += (b.ty - b.y) * Math.min(1, dt * 8);
           }
 
-          for (let i = boss.avisos.length - 1; i >= 0; i--) {
-            const av = boss.avisos[i];
+          // Ecos pendentes (Dragão do Eco repete seus ataques após um atraso!)
+          for (let i = b.ecosPendentes.length - 1; i >= 0; i--) {
+            const eco = b.ecosPendentes[i];
+            eco.espera -= dt;
+            if (eco.espera <= 0) {
+              if (eco.tipo === 'cone') {
+                adicionarConeBoss(b, eco.ox, eco.oy, eco.ang || 0, true);
+                textos.push({ x: eco.ox, y: eco.oy - 28, txt: '✨ ECO!', cor: '#7dd3fc', vida: 0.8 });
+              } else if (eco.tipo === 'circulo' && eco.pontos) {
+                adicionarAvisosCirculoBoss(b, eco.pontos, 'eco', true);
+                textos.push({ x: b.x, y: b.y - 44, txt: '✨ ECO!', cor: '#7dd3fc', vida: 0.8 });
+              } else if (eco.tipo === 'ondas') {
+                dispararOndaNotasBoss(b, eco.ang || 0, true);
+              }
+              b.ecosPendentes.splice(i, 1);
+            }
+          }
+
+          // Avisos circulares (dano, poça da Rainha, silêncio do Golem, eco do Dragão)
+          for (let i = b.avisos.length - 1; i >= 0; i--) {
+            const av = b.avisos[i];
             av.t += dt;
             if (!av.explodiu && av.t >= av.duracao) {
               av.explodiu = true;
               estourar(av.x, av.y, av.cor, 12);
+              if (av.tipo === 'poca') {
+                adicionarPocaBoss(b, av.x, av.y, av.raio, Math.max(4, Math.round(av.dano * 0.3)));
+              }
               if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - av.x, p.y - av.y) <= av.raio) {
                 p.hp -= av.dano;
-                p.inv = 0.75;
+                p.inv = 0.72;
                 const d = Math.hypot(p.x - av.x, p.y - av.y) || 1;
-                p.kbVx = ((p.x - av.x) / d) * 110;
-                p.kbVy = ((p.y - av.y) / d) * 110;
+                p.kbVx = ((p.x - av.x) / d) * 105;
+                p.kbVy = ((p.y - av.y) / d) * 105;
                 textos.push({ x: p.x, y: p.y - 30, txt: `-${av.dano}`, cor: '#ef4444', vida: 0.8 });
+                if (av.tipo === 'silencio') {
+                  p.silenciado = Math.max(p.silenciado, 2.0);
+                  textos.push({ x: p.x, y: p.y - 44, txt: '🔇 SILENCIADO 2s!', cor: '#fbbf24', vida: 1.1 });
+                } else if (av.tipo === 'poca') {
+                  p.lento = Math.max(p.lento, 2.0);
+                  textos.push({ x: p.x, y: p.y - 44, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.9 });
+                }
               }
             }
-            if (av.t >= av.duracao + 0.18) boss.avisos.splice(i, 1);
+            if (av.t >= av.duracao + 0.18) b.avisos.splice(i, 1);
           }
 
-          for (let i = boss.notas.length - 1; i >= 0; i--) {
-            const nt = boss.notas[i];
+          // Poças persistentes da Rainha Desafinada (deixam lento e dão dano leve contínuo)
+          for (let i = b.pocas.length - 1; i >= 0; i--) {
+            const pc = b.pocas[i];
+            pc.vida -= dt;
+            pc.tick -= dt;
+            if (!pausado && Math.hypot(p.x - pc.x, p.y - pc.y) <= pc.raio) {
+              p.lento = Math.max(p.lento, 1.3);
+              if (pc.tick <= 0 && p.inv <= 0 && p.dashT <= 0) {
+                pc.tick = 0.85;
+                p.hp -= pc.danoTick;
+                textos.push({ x: p.x, y: p.y - 26, txt: `-${pc.danoTick}`, cor: '#a3e635', vida: 0.65 });
+              }
+            }
+            if (pc.vida <= 0) b.pocas.splice(i, 1);
+          }
+
+          // Sopro em Cone (e Eco em Cone) do Dragão do Eco
+          for (let i = b.cones.length - 1; i >= 0; i--) {
+            const cn = b.cones[i];
+            cn.t += dt;
+            if (!cn.disparou && cn.t >= cn.duracao) {
+              cn.disparou = true;
+              estourar(cn.ox + Math.cos(cn.ang) * 48, cn.oy + Math.sin(cn.ang) * 48, cn.cor, 14);
+              if (!pausado && p.inv <= 0 && p.dashT <= 0) {
+                const dx = p.x - cn.ox;
+                const dy = p.y - 8 - cn.oy;
+                const dist = Math.hypot(dx, dy);
+                if (dist <= cn.alcance) {
+                  const angAlvo = Math.atan2(dy, dx);
+                  const diffAng = Math.atan2(Math.sin(angAlvo - cn.ang), Math.cos(angAlvo - cn.ang));
+                  if (dist < 14 || Math.abs(diffAng) <= cn.abertura) {
+                    p.hp -= cn.dano;
+                    p.inv = 0.72;
+                    p.kbVx = Math.cos(cn.ang) * 135;
+                    p.kbVy = Math.sin(cn.ang) * 135;
+                    textos.push({ x: p.x, y: p.y - 30, txt: `-${cn.dano}`, cor: cn.ehEco ? '#facc15' : '#38bdf8', vida: 0.85 });
+                  }
+                }
+              }
+            }
+            if (cn.t >= cn.duracao + 0.22) b.cones.splice(i, 1);
+          }
+
+          // Notas disparadas pelo Boss
+          for (let i = b.notas.length - 1; i >= 0; i--) {
+            const nt = b.notas[i];
             nt.x += nt.vx * dt;
             nt.y += nt.vy * dt;
             nt.vida -= dt;
-            if (!okLand(CENA_BOSS, nt.x, nt.y)) { boss.notas.splice(i, 1); continue; }
+            if (!okLand(bLand, nt.x, nt.y)) { b.notas.splice(i, 1); continue; }
             if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - nt.x, p.y - 8 - nt.y) < 13) {
               p.hp -= nt.dano;
               p.inv = 0.65;
+              if (nt.aplicaLento) {
+                p.lento = Math.max(p.lento, 1.6);
+                textos.push({ x: p.x, y: p.y - 42, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.8 });
+              }
               nt.vida = 0;
               estourar(p.x, p.y - 8, nt.cor, 6);
               textos.push({ x: p.x, y: p.y - 30, txt: `-${nt.dano}`, cor: '#ef4444', vida: 0.75 });
             }
-            if (nt.vida <= 0) boss.notas.splice(i, 1);
+            if (nt.vida <= 0) b.notas.splice(i, 1);
           }
 
-          if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - boss.x, p.y - boss.y) < 20) {
+          // Dano de contato com o corpo do Boss
+          if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < 22) {
             const danoCont = Math.round(defBoss.danoBase * 0.75);
             p.hp -= danoCont;
             p.inv = 0.75;
-            const d = Math.hypot(p.x - boss.x, p.y - boss.y) || 1;
-            p.kbVx = ((p.x - boss.x) / d) * 120;
-            p.kbVy = ((p.y - boss.y) / d) * 120;
+            const d = Math.hypot(p.x - b.x, p.y - b.y) || 1;
+            p.kbVx = ((p.x - b.x) / d) * 120;
+            p.kbVy = ((p.y - b.y) / d) * 120;
             textos.push({ x: p.x, y: p.y - 30, txt: `-${danoCont}`, cor: '#ef4444', vida: 0.75 });
           }
         }
@@ -3011,7 +3281,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         landAtual = null;
         naLand = false;
         emMapaAberto = true;
-        naBossCena = false;
+        bossAtual = null;
         monstrosAtivos = monstrosVila;
         notasAtivas = notasVila;
         bausAtivos = bausVila;
@@ -3044,7 +3314,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             break;
           }
         }
-      } else if (landAtual) {
+      } else if (landAtual && landAtual.acesso === 'portal') {
         const pvX = landAtual.portalVolta.tx * T;
         const pvY = landAtual.portalVolta.ty * T;
         if (Math.hypot(p.x - pvX, p.y - pvY) < 34) {
@@ -3057,7 +3327,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             ehVolta: true,
           };
         }
-      } else {
+      } else if (!landAtual) {
         SALAS[cena.id]?.npcs.forEach(n => {
           if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n;
         });
@@ -3133,9 +3403,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           }
         });
       }
-      if (naBossCena) {
-        desenharPedestalRespawnBoss(c, boss, agora);
-        desenharAvisosBoss(c, boss, agora);
+      if (bossAtual) {
+        desenharPedestalRespawnBoss(c, bossAtual, agora);
+        desenharPocasBoss(c, bossAtual, agora);
+        desenharConesBoss(c, bossAtual, agora);
+        desenharAvisosBoss(c, bossAtual, agora);
       }
 
       // Zonas no chão (desenhadas antes dos personagens)
@@ -3166,8 +3438,28 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       });
 
       const ents: { y: number; d: () => void }[] = [];
-      // Portais da Cidade -> Lands
+      // Passagens a pé (estradas) e Portais da Cidade -> Lands distantes
       if (naVila) {
+        PASSAGENS_CIDADE.forEach(pas => {
+          const px = ((pas.txMin + pas.txMax) / 2) * T;
+          const py = ((pas.tyMin + pas.tyMax) / 2) * T;
+          if (px < camX - 110 || px > camX + VW + 110 || py < camY - 90 || py > camY + VH + 90) return;
+          const ld = LANDS[pas.destino];
+          ents.push({
+            y: py + 12,
+            d: () =>
+              desenharPassagemEstrada(
+                c,
+                px,
+                py,
+                pas.borda,
+                ld.cor,
+                pas.placaTitulo,
+                pas.placaSubtitulo,
+                agora,
+              ),
+          });
+        });
         PORTAIS_CIDADE.forEach(pt => {
           const px = pt.tx * T, py = pt.ty * T;
           if (px < camX - 48 || px > camX + VW + 48 || py < camY - 48 || py > camY + VH + 64) return;
@@ -3190,74 +3482,54 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
         });
       }
-      // Portal de volta para a Cidade dentro de cada Land
+      // Saída de volta para a Cidade dentro de cada Land (estrada a pé ou portal)
       if (landAtual) {
         const px = landAtual.portalVolta.tx * T;
         const py = landAtual.portalVolta.ty * T;
-        if (px >= camX - 48 && px <= camX + VW + 48 && py >= camY - 48 && py <= camY + VH + 64) {
-          const perto = Boolean(portalPertoAtual?.ehVolta);
-          ents.push({
-            y: py,
-            d: () =>
-              desenharPortal(
-                c,
-                px,
-                py,
-                '#10b981',
-                '#a7f3d0',
-                '🛡️ Cidade Segura',
-                'Voltar à Vila',
-                agora,
-                perto,
-              ),
-          });
+        if (px >= camX - 110 && px <= camX + VW + 110 && py >= camY - 90 && py <= camY + VH + 90) {
+          if (landAtual.acesso === 'estrada' && landAtual.bordaSaida) {
+            const bordaSaida = landAtual.bordaSaida;
+            const setaVolta = bordaSaida === 'leste' ? '→ Cidade Segura 🛡️' : '↓ Cidade Segura 🛡️';
+            ents.push({
+              y: py + 12,
+              d: () =>
+                desenharPassagemEstrada(
+                  c,
+                  px,
+                  py,
+                  bordaSaida,
+                  '#4ade80',
+                  setaVolta,
+                  'Voltar à Vila (Sem PVP)',
+                  agora,
+                ),
+            });
+          } else {
+            const perto = Boolean(portalPertoAtual?.ehVolta);
+            ents.push({
+              y: py,
+              d: () =>
+                desenharPortal(
+                  c,
+                  px,
+                  py,
+                  '#10b981',
+                  '#a7f3d0',
+                  '🛡️ Cidade Segura',
+                  'Voltar à Vila',
+                  agora,
+                  perto,
+                ),
+            });
+          }
         }
       }
       if (emMapaAberto) monstrosAtivos.forEach(m => {
-        if (m.morto || m.x < camX - 20 || m.x > camX + VW + 20 || m.y < camY - 20 || m.y > camY + VH + 20) return;
-        ents.push({ y: m.y, d: () => {
-          const pal = m.paletaLand || MONSTROS[m.cor];
-          const sq = Math.sin(m.fase), mw = 14 + sq * 1.5, mh = 11 - sq * 1.5, pulo = Math.max(0, sq) * 3;
-          const X = Math.round(m.x - mw / 2), Y = Math.round(m.y - mh - pulo);
-          c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(m.x - 7, m.y - 1, 14, 3);
-          if (m.lento > 0) {
-            c.fillStyle = 'rgba(168,85,247,.5)';
-            c.fillRect(m.x - 8, m.y - 2, 16, 4);
-          }
-          c.fillStyle = '#1d120d'; c.fillRect(X - 1, Y + 1, mw + 2, mh); c.fillRect(X + 1, Y - 1, mw - 2, 3);
-          c.fillStyle = m.hit > 0 ? '#ffffff' : (m.lento > 0 ? '#a855f7' : pal.cor); c.fillRect(X, Y + 1, mw, mh - 1); c.fillRect(X + 2, Y, mw - 4, 2);
-          if (m.hit <= 0) { c.fillStyle = pal.escuro; c.fillRect(X, Y + mh - 3, mw, 2); c.fillStyle = pal.claro; c.fillRect(X + 2, Y + 2, 3, 2); }
-          const oy = Y + Math.round(mh / 2) - 1;
-          c.fillStyle = ciclo.ehNoite || m.landId === 'land_pantano' ? '#ffe082' : '#fff'; c.fillRect(m.x - 5, oy, 4, 4); c.fillRect(m.x + 1, oy, 4, 4);
-          c.fillStyle = ciclo.ehNoite || m.landId === 'land_deserto' ? '#d50000' : '#1d120d'; c.fillRect(m.x - 3, oy + 1, 2, 3); c.fillRect(m.x + 3, oy + 1, 2, 3);
-          c.fillStyle = '#1d120d'; c.fillRect(m.x + 3, Y - 7, 1, 6); c.fillRect(m.x + 1, Y - 3, 3, 2);
-          if (m.paletaLand) {
-            // Adorno temático por Land (folha/chifre/cristal de gelo)
-            c.fillStyle = m.paletaLand.detalhe;
-            if (m.landId === 'land_picos') {
-              c.fillRect(m.x - 3, Y - 4, 2, 4); c.fillRect(m.x + 1, Y - 5, 2, 5);
-            } else if (m.landId === 'land_deserto') {
-              c.fillRect(m.x - 5, Y - 3, 2, 3); c.fillRect(m.x + 3, Y - 3, 2, 3);
-            } else if (m.landId === 'land_pantano') {
-              c.fillRect(m.x - 4, Y - 2, 3, 2); c.fillRect(m.x + 1, Y - 2, 3, 2);
-            } else {
-              c.fillRect(m.x - 2, Y - 4, 4, 3);
-            }
-          } else if (m.regiao === 'ruinas' || m.invocadoBoss) {
-            c.fillStyle = m.invocadoBoss ? '#c084fc' : '#f87171';
-            c.fillRect(m.x - 5, Y - 3, 2, 3); c.fillRect(m.x + 3, Y - 3, 2, 3);
-          } else if (m.regiao === 'floresta' || m.regiao === 'lago') {
-            c.fillStyle = m.regiao === 'floresta' ? '#4ade80' : '#38bdf8';
-            c.fillRect(m.x - 2, Y - 3, 4, 2);
-          }
-          if (m.atordoado > 0) {
-            const sa = agora / 120;
-            c.fillStyle = '#fde047';
-            c.fillRect(m.x + Math.cos(sa) * 6 - 1, Y - 6 + Math.sin(sa) * 2, 2, 2);
-            c.fillRect(m.x + Math.cos(sa + 3.14) * 6 - 1, Y - 6 + Math.sin(sa + 3.14) * 2, 2, 2);
-          }
-          if (m.hp < m.max) { c.fillStyle = '#1d120d'; c.fillRect(m.x - 8, Y - 10, 16, 3); c.fillStyle = '#ff5252'; c.fillRect(m.x - 7, Y - 9, 14 * Math.max(0, m.hp) / m.max, 1); }
-        } });
+        if (m.morto || m.x < camX - 28 || m.x > camX + VW + 28 || m.y < camY - 28 || m.y > camY + VH + 28) return;
+        ents.push({
+          y: m.y,
+          d: () => desenharMonstro(c, m, agora, ciclo.ehNoite),
+        });
       });
       if (emMapaAberto) notasAtivas.forEach(nt => {
         if (nt.respawn > 0 || nt.x < camX - 16 || nt.x > camX + VW + 16 || nt.y < camY - 16 || nt.y > camY + VH + 16) return;
@@ -3341,6 +3613,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.lineWidth = 1.5;
           c.beginPath(); c.arc(p.x, p.y - 2, 9 + Math.sin(agora / 120), 0, 6.28); c.stroke();
         }
+        if (p.lento > 0) {
+          c.fillStyle = 'rgba(163,230,53,0.45)';
+          c.fillRect(p.x - 8, p.y - 2, 16, 4);
+        }
         const passoP = len > .15 ? p.passo : 0;
         desenharBoneco(c, salvo.visual, p.x, p.y, p.dir, passoP);
         desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12, 1, agora);
@@ -3349,16 +3625,23 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const tw = c.measureText(meuNome).width + 6;
         c.fillStyle = 'rgba(29,18,13,.75)'; c.fillRect(p.x - tw / 2, p.y - 36 - offCoroa, tw, 8);
         c.fillStyle = minhaAura === 1 ? '#fef08a' : '#fff'; c.fillText(meuNome, p.x, p.y - 30 - offCoroa);
+        if (p.silenciado > 0) {
+          c.font = 'bold 8px sans-serif';
+          c.fillStyle = '#fbbf24';
+          c.fillText('🔇', p.x, p.y - 40 - offCoroa);
+        }
       } });
-      if (naBossCena && !boss.morto && boss.x >= camX - 48 && boss.x <= camX + VW + 48 && boss.y >= camY - 48 && boss.y <= camY + VH + 64) {
-        ents.push({ y: boss.y, d: () => desenharBoss(c, boss, agora) });
+      if (bossAtual && !bossAtual.morto && bossAtual.x >= camX - 60 && bossAtual.x <= camX + VW + 60 && bossAtual.y >= camY - 60 && bossAtual.y <= camY + VH + 72) {
+        const bDes = bossAtual;
+        ents.push({ y: bDes.y, d: () => desenharBoss(c, bDes, agora) });
       }
       desenharOutros(ents, agora, dt, camX, camY);
       enviar(agora);
       ents.sort((a, b) => a.y - b.y).forEach(e => e.d());
 
       efeitos.forEach(ef => desenharEfeitoVisual(c, ef));
-      if (naBossCena) desenharNotasBoss(c, boss);
+      if (bossAtual) desenharNotasBoss(c, bossAtual);
+      if (tirosMonstro.length > 0) desenharTirosMonstro(c, tirosMonstro);
 
       tiros.forEach(t => {
         if (t.estilo === 'raio') {
@@ -3571,21 +3854,23 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
         });
         setJogadoresOnline(listaOnline);
-        const distBoss = naBossCena ? Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) : Infinity;
-        if (naBossCena && distBoss <= RAIO_AREA_BOSS + 60) {
-          const defB = obterBossDef(boss.bossIdx);
+        const distBoss = bossAtual ? Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) : Infinity;
+        if (bossAtual && distBoss <= RAIO_AREA_BOSS + 60) {
+          const defB = obterBossDefPorLand(bossAtual.landId, bossAtual.bossIdx);
           setBossHud({
             visivel: true,
-            vivo: !boss.morto,
+            vivo: !bossAtual.morto,
             nome: defB.nome,
+            titulo: defB.titulo,
+            nivel: defB.nivel,
             icone: defB.icone,
             cor: defB.cor,
-            hp: Math.max(0, Math.round(boss.hp)),
-            hpMax: Math.max(1, Math.round(boss.hpMax)),
-            fase: boss.fase,
-            ataque: boss.ataque,
+            hp: Math.max(0, Math.round(bossAtual.hp)),
+            hpMax: Math.max(1, Math.round(bossAtual.hpMax)),
+            fase: bossAtual.fase,
+            ataque: bossAtual.ataque,
             jogadoresPerto: Math.max(1, jogadoresArena.length),
-            respawn: Math.ceil(boss.respawn),
+            respawn: Math.ceil(bossAtual.respawn),
             souDono: souDonoBoss,
           });
         } else {
@@ -3610,7 +3895,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
         canal.send({ type: 'broadcast', event: 'sai', payload: { id: meuId } });
       } catch { /* */ }
-      supaOnline.removeChannel(canal);
+      canal.fechar();
       cancelAnimationFrame(raf);
       window.removeEventListener('resize', ajustar);
       window.removeEventListener('keydown', kd);
@@ -3830,6 +4115,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         atributos={hud.atributos}
         pontosLivres={hud.pontosLivres}
         buffVel={hud.buffVel}
+        silenciado={hud.silenciado}
+        lentoJogador={hud.lentoJogador}
         online={online}
         qualidade={qualidade}
         kit={kit}

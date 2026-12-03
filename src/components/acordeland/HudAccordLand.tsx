@@ -52,6 +52,8 @@ export type HudAccordLandProps = {
   atributos: Atributos;
   pontosLivres: number;
   buffVel: number;
+  silenciado?: number;
+  lentoJogador?: number;
   online: number;
   qualidade: QualidadeGrafica;
   kit: KitInstrumento;
@@ -124,6 +126,7 @@ function BotaoSkillCircular({
   cd,
   cdMax,
   arredondarSegundos,
+  bloqueadoTexto,
   posicaoStyle,
   handlers,
 }: {
@@ -137,6 +140,7 @@ function BotaoSkillCircular({
   cd: number;
   cdMax: number;
   arredondarSegundos?: boolean;
+  bloqueadoTexto?: string;
   posicaoStyle: CSSProperties;
   handlers: ReturnType<SegurarAcaoFn>;
 }) {
@@ -174,7 +178,12 @@ function BotaoSkillCircular({
           {icone}
         </span>
 
-        {emRecarga && (
+        {bloqueadoTexto ? (
+          <span className="absolute inset-0 rounded-full bg-amber-950/85 flex flex-col items-center justify-center leading-none">
+            <span className="text-sm">🔇</span>
+            <span className="text-[9px] font-black text-amber-200 tabular-nums">{bloqueadoTexto}</span>
+          </span>
+        ) : emRecarga && (
           <span
             className="absolute inset-0 rounded-full flex items-center justify-center"
             style={{
@@ -214,6 +223,8 @@ export function HudAccordLand({
   atributos,
   pontosLivres,
   buffVel,
+  silenciado = 0,
+  lentoJogador = 0,
   online,
   qualidade,
   kit,
@@ -386,6 +397,16 @@ export function HudAccordLand({
                     ⚡{buffVel.toFixed(0)}s
                   </span>
                 )}
+                {silenciado > 0 && (
+                  <span className="text-[9px] font-black text-amber-300 tabular-nums">
+                    🔇{silenciado.toFixed(1)}s
+                  </span>
+                )}
+                {lentoJogador > 0 && (
+                  <span className="text-[9px] font-black text-lime-300 tabular-nums">
+                    🐌{lentoJogador.toFixed(0)}s
+                  </span>
+                )}
               </div>
             </div>
 
@@ -507,6 +528,11 @@ export function HudAccordLand({
                 <div className="flex items-center gap-1.5 truncate">
                   <span>{bossHud.icone}</span>
                   <span className="text-amber-200 truncate">{bossHud.nome}</span>
+                  {bossHud.nivel && (
+                    <span className="px-1 py-0.5 rounded bg-white/15 text-[8.5px] text-white/90 font-extrabold shrink-0">
+                      Nv {bossHud.nivel}
+                    </span>
+                  )}
                   {bossHud.fase === 2 && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[8.5px] text-white font-black">
                       FASE 2
@@ -751,6 +777,7 @@ export function HudAccordLand({
             textoEscuro={skillsEquipadas[0].textoEscuro}
             cd={cd1}
             cdMax={cd1Max}
+            bloqueadoTexto={silenciado > 0 ? `${silenciado.toFixed(1)}s` : undefined}
             posicaoStyle={{ right: 104, bottom: 14 }}
             handlers={segurar('skill1')}
           />
@@ -767,6 +794,7 @@ export function HudAccordLand({
             cd={cd2}
             cdMax={cd2Max}
             arredondarSegundos
+            bloqueadoTexto={silenciado > 0 ? `${silenciado.toFixed(1)}s` : undefined}
             posicaoStyle={{ right: 84, bottom: 90 }}
             handlers={segurar('skill2')}
           />
@@ -855,7 +883,7 @@ export function HudAccordLand({
                     <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
                     <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
                     <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
-                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade é segura (sem PVP); entre nos portais das bordas para Lands com PVP e Boss</p>
+                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade é segura (sem PVP); siga a pé pelas estradas (Oeste/Norte) para Bosque e Pântano ou use os portais para Deserto e Picos (PVP e Bosses)</p>
                   </div>
                 </div>
               </div>
