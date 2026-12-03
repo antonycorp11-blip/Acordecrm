@@ -2,6 +2,7 @@
 // O cenário é desenhado UMA vez num canvas fora da tela; no jogo só se copia o pedaço visível.
 
 import { obterArma, type ClasseId } from './classes';
+import { desenharArmaInstrumento } from './armasDesenho';
 
 export type Visual = { pele: string; cabelo: number; corCabelo: string; camisa: string; calca: string; olhos: number };
 export type Predio = { id: string; nome: string; icone: string; x: number; y: number; w: number; h: number; parede: string; telhado: string };
@@ -89,12 +90,12 @@ export const ARENA_BOSS = {
 };
 
 export const PLACAS_REGIOES: PlacaRegiao[] = [
-  { x: 42, y: 58, titulo: '🌲 Floresta dos Acordes', subtitulo: 'Monstros fortes', cor: '#4ade80' },
-  { x: 48, y: 57, titulo: '🏘️ Vila Central', subtitulo: 'Zona Segura', cor: '#fde047' },
-  { x: 61, y: 70, titulo: '🌊 Lago Harmônico', subtitulo: 'Ponte das Notas', cor: '#38bdf8' },
-  { x: 92, y: 26, titulo: '🏛️ Ruínas do Silêncio', subtitulo: 'Perigo alto', cor: '#c084fc' },
-  { x: 88, y: 33, titulo: '🏘️ Vila Central', subtitulo: 'Zona Segura', cor: '#fde047' },
-  { x: 103, y: 26, titulo: '👑 Arena do Boss', subtitulo: 'Recomendado: Grupo', cor: '#f87171' },
+  { x: 42, y: 58, titulo: '🌲 Floresta dos Acordes', subtitulo: 'Cidade Segura 🛡️', cor: '#4ade80' },
+  { x: 48, y: 57, titulo: '🏘️ Vila Central', subtitulo: 'Cidade Segura 🛡️', cor: '#fde047' },
+  { x: 61, y: 70, titulo: '🌊 Lago Harmônico', subtitulo: 'Cidade Segura 🛡️', cor: '#38bdf8' },
+  { x: 92, y: 26, titulo: '🏛️ Ruínas Antigas', subtitulo: 'Sem PVP 🛡️', cor: '#c084fc' },
+  { x: 88, y: 33, titulo: '🏘️ Vila Central', subtitulo: 'Cidade Segura 🛡️', cor: '#fde047' },
+  { x: 103, y: 26, titulo: '🏔️ Boss nos Picos', subtitulo: 'Use o Portal Leste', cor: '#7dd3fc' },
 ];
 
 export function obterRegiaoPorBloco(tx: number, ty: number): RegiaoId {
@@ -214,7 +215,7 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
   if (dir === 2 && v.cabelo !== 4) { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
 }
 
-// Arma simples em retângulos na mão do personagem (leve para Android fraco)
+// Arma musical em retângulos na mão do personagem (leve para Android fraco)
 export function desenharArmaNaMao(
   c: CanvasRenderingContext2D,
   classe: ClasseId | undefined,
@@ -225,6 +226,7 @@ export function desenharArmaNaMao(
   passo: number,
   atacando = false,
   s = 1,
+  agora = 0,
 ) {
   if (!classe) return;
   const arma = obterArma(armaId, classe);
@@ -256,71 +258,7 @@ export function desenharArmaNaMao(
     lado = 1;
   }
 
-  const R = (rx: number, ry: number, rw: number, rh: number, cor: string) => {
-    c.fillStyle = cor;
-    c.fillRect(Math.round(mx + rx * s), Math.round(my + ry * s), Math.max(1, Math.round(rw * s)), Math.max(1, Math.round(rh * s)));
-  };
-
-  // Brilho sutil para armas raras/épicas/lendárias
-  if (arma.brilho) {
-    c.save();
-    c.globalAlpha = 0.28;
-    R(lado > 0 ? -2 : -7, -10, 9, 13, arma.brilho);
-    c.restore();
-  }
-
-  if (classe === 'espada') {
-    const dx = atacando ? lado * 2 : 0;
-    // Cabo e guarda
-    R(dx - 1, 0, 3, 3, '#5d3519');
-    R(dx - 2.5, -1.5, 6, 2, CONT);
-    R(dx - 2, -1, 5, 1.5, arma.corDetalhe);
-    // Lâmina vertical (ou inclinada ao atacar)
-    if (atacando && (dir === 1 || dir === 3)) {
-      const lx = lado > 0 ? 1 : -11;
-      R(lx - 0.5, -2.5, 11, 4, CONT);
-      R(lx, -2, 10, 3, arma.cor);
-      R(lx + (lado > 0 ? 2 : 1), -2, 6, 1, '#ffffff');
-    } else {
-      R(dx - 1.5, -11.5, 4, 10.5, CONT);
-      R(dx - 1, -11, 3, 9.5, arma.cor);
-      R(dx, -10, 1, 8, '#ffffff');
-    }
-  } else if (classe === 'arco') {
-    const ox = lado > 0 ? 0 : -4;
-    // Corpo curvado do arco feito com 3 retângulos
-    R(ox + (lado > 0 ? 1 : -1), -7, 3, 13, CONT);
-    R(ox + (lado > 0 ? 1.5 : -0.5), -6.5, 2, 12, arma.cor);
-    R(ox + (lado > 0 ? -0.5 : 1.5), -7.5, 3, 2.5, arma.corDetalhe);
-    R(ox + (lado > 0 ? -0.5 : 1.5), 4.5, 3, 2.5, arma.corDetalhe);
-    // Corda do arco
-    R(ox + (lado > 0 ? 0 : 2.5), -6, 1, 11, '#fff8e1');
-    // Flecha pronta se atacando
-    if (atacando) {
-      const fx = lado > 0 ? 1 : -7;
-      R(fx, -1, 7, 1.5, arma.corDetalhe);
-    }
-  } else if (classe === 'cajado') {
-    // Haste do cajado
-    R(-1, -11, 3, 16, CONT);
-    R(-0.5, -10.5, 2, 15, '#6b4423');
-    // Orbe mágico no topo
-    R(-2.5, -14.5, 6, 5.5, CONT);
-    R(-2, -14, 5, 4.5, arma.cor);
-    R(-1, -13, 3, 2.5, arma.corDetalhe);
-    R(-1, -13.5, 1.5, 1.5, '#ffffff');
-  } else {
-    // Martelo (Tanque)
-    const dx = atacando ? lado * 2 : 0;
-    // Cabo resistente
-    R(dx - 1, -9, 3, 13, CONT);
-    R(dx - 0.5, -8.5, 2, 12, '#6b4423');
-    // Cabeça pesada do martelo
-    R(dx - 4.5, -13, 10, 6.5, CONT);
-    R(dx - 4, -12.5, 9, 5.5, arma.cor);
-    R(dx - 4, -12.5, 9, 1.5, arma.corDetalhe);
-    R(dx - 3.5, -8.5, 8, 1.5, escurecer(arma.cor, 0.7));
-  }
+  desenharArmaInstrumento(c, arma, mx, my, lado, dir, atacando, agora, s);
 }
 
 export function bolha(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, cor: string) {
@@ -328,8 +266,13 @@ export function bolha(c: CanvasRenderingContext2D, cx: number, cy: number, r: nu
   for (let dy = -r; dy <= r; dy++) { const w = Math.round(Math.sqrt(r * r - dy * dy)); c.fillRect(cx - w, cy + dy, w * 2, 1); }
 }
 
+// Cache em módulo: a vila e cada sala são montadas UMA única vez por sessão.
+let cacheVila: { canvas: HTMLCanvasElement; solido: Uint8Array } | null = null;
+const cacheSalas: Record<string, { canvas: HTMLCanvasElement; solido: Uint8Array }> = {};
+
 // ===== VILA =====
 export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } {
+  if (cacheVila) return cacheVila;
   const cv = document.createElement('canvas');
   cv.width = MW * T; cv.height = MH * T;
   const c = cv.getContext('2d')!;
@@ -389,6 +332,12 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   // Entradas limpas da arena
   marca(101, 28, 7, 4, 1);
   marca(114, 37, 4, 6, 1);
+
+  // Áreas pavimentadas e livres para os 4 portais das Lands nas bordas da cidade
+  marca(2, 27, 6, 6, 1);     // Portal Oeste (Bosque das Cordas)
+  marca(42, 2, 6, 6, 1);     // Portal Norte (Pântano Dissonante)
+  marca(37, 54, 6, 4, 1);    // Portal Sul (Deserto do Silêncio)
+  marca(81, 23, 5, 6, 1);    // Portal Leste (Picos do Eco)
 
   // Reserva dos prédios (sem enfeites colados)
   PREDIOS.forEach(p => marca(p.x - 1, p.y - 1, p.w + 2, p.h + 1, 4));
@@ -650,7 +599,8 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   // área ocupada pelo telão do ranking na praça (quadrante sudeste, fora das ruas)
   for (let y = 33; y <= 35; y++) for (let x = 48; x <= 52; x++) solido[y * MW + x] = 1;
   solido[MAESTRO_QUIZ.y * MW + MAESTRO_QUIZ.x] = 1;
-  return { canvas: cv, solido };
+  cacheVila = { canvas: cv, solido };
+  return cacheVila;
 }
 
 function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Array) {
@@ -710,6 +660,7 @@ function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Arr
 
 // ===== INTERIOR DOS PRÉDIOS =====
 export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8Array } {
+  if (cacheSalas[s.id]) return cacheSalas[s.id];
   const cv = document.createElement('canvas');
   cv.width = s.w * T; cv.height = s.h * T;
   const c = cv.getContext('2d')!;
@@ -775,5 +726,7 @@ export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8A
   }
   // vasos de planta
   [[1, s.h - 2], [s.w - 2, s.h - 2]].forEach(([x, y]) => { c.fillStyle = '#8d4f2b'; c.fillRect(x * T + 4, y * T + 8, 8, 7); bolha(c, x * T + 8, y * T + 5, 5, '#2e7d32'); bolha(c, x * T + 7, y * T + 4, 2, '#66bb6a'); solido[y * s.w + x] = 1; });
-  return { canvas: cv, solido };
+  const pronta = { canvas: cv, solido };
+  cacheSalas[s.id] = pronta;
+  return pronta;
 }

@@ -7,7 +7,6 @@ import {
   SALAS,
   POSTES,
   MAESTRO_QUIZ,
-  ARENA_BOSS,
   PLACAS_REGIOES,
   portaDe,
   janelasDe,
@@ -16,12 +15,27 @@ import {
   montarVila,
   montarSala,
   obterRegiao,
-  estaNaArenaBoss,
   type Visual,
   type Predio,
   type Npc,
   type RegiaoId,
 } from './desenho';
+import { desenharAuraBaseTop5, desenharAuraTopoTop5 } from './armasDesenho';
+import {
+  ARENA_BOSS_LAND,
+  CENA_BOSS,
+  LANDS,
+  PORTAIS_CIDADE,
+  desenharPortal,
+  ehLand,
+  estaNaArenaBossLand,
+  montarLandCached,
+  obterLand,
+  obterPortalCidadePara,
+  type LandId,
+  type PaletaMonstroLand,
+  type PortalCidade,
+} from './lands';
 import {
   BOSSES_LISTA,
   BOSS_RAIO_HIT,
@@ -92,6 +106,7 @@ import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual }
 import {
   acumularXpVila,
   buscarRanking,
+  calcularPosicaoTop5,
   enviarLoteXp,
   lerXpPendente,
   type AlunoRanking,
@@ -109,7 +124,7 @@ import {
   estaPertoDoTelao,
 } from './telao';
 import { ModalRanking } from './ModalRanking';
-import { HudAccordLand, type BannerRegiao } from './HudAccordLand';
+import { HudAccordLand, type BannerRegiao, type PortalPertoHud } from './HudAccordLand';
 
 // ACCORD LAND (MVP) — vila 2D vista de cima. Só na horizontal.
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
@@ -146,6 +161,8 @@ type Monstro = {
   lento: number;
   atordoado: number;
   regiao: RegiaoId;
+  landId?: LandId;
+  paletaLand?: PaletaMonstroLand;
   danoMult: number;
   xpMult: number;
   coinsMult: number;
@@ -257,8 +274,9 @@ const qualidadeInicial = (): Qualidade => {
   return (nav.hardwareConcurrency || 2) >= 6 && (nav.deviceMemory || 4) >= 4 ? 'bonito' : 'leve';
 };
 const normalizarTecla = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
-const estaNaZonaSegura = (cenaId: string, x: number, y: number) =>
-  cenaId !== 'vila' || Math.hypot(x - PRACA.x, y - PRACA.y) < RAIO_ZONA_SEGURA;
+// Cidade inteira (vila) e interiores das salas são ZONA SEGURA (sem PVP). Só as Lands têm PVP ligado!
+const estaNaZonaSegura = (cenaId: string) => !ehLand(cenaId);
+const estaNaPracaSegura = (x: number, y: number) => Math.hypot(x - PRACA.x, y - PRACA.y) < RAIO_ZONA_SEGURA;
 
 function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstrumento): Salvo | null {
   if (!raw) return null;
@@ -282,12 +300,18 @@ function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstr
   };
 }
 
+const cacheVinheta = new Map<string, HTMLCanvasElement>();
 function montarVinheta(w: number, h: number) {
+  const chave = `${w}x${h}`;
+  const pronta = cacheVinheta.get(chave);
+  if (pronta) return pronta;
   const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
   const c = cv.getContext('2d')!;
   const g = c.createRadialGradient(w / 2, h / 2, Math.min(w, h) * .35, w / 2, h / 2, Math.max(w, h) * .75);
   g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(20,10,30,.35)');
   c.fillStyle = g; c.fillRect(0, 0, w, h);
+  if (cacheVinheta.size > 6) cacheVinheta.clear();
+  cacheVinheta.set(chave, cv);
   return cv;
 }
 
@@ -341,9 +365,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
   });
   const [porta, setPorta] = useState<Predio | null>(null);
+  const [portalPerto, setPortalPerto] = useState<PortalPertoHud | null>(null);
   const [npc, setNpc] = useState<Npc | null>(null);
   const [pertoTelao, setPertoTelao] = useState(false);
   const [ranking, setRanking] = useState<AlunoRanking[]>([]);
+  const minhaAuraRef = useRef<number>(0);
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
@@ -370,6 +396,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const teclas = useRef<Record<string, boolean>>({});
   const comandos = useRef<{
     entrar: (p: Predio) => void;
+    usarPortal: () => void;
     salvarPos: () => void;
     ganhar: (xp: number, coins: number) => void;
     aplicarAtributos: (a: Atributos, livres: number) => void;
@@ -441,6 +468,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     if (!telaoCanvasRef.current) telaoCanvasRef.current = criarCanvasTelao();
     atualizarCanvasTelao(telaoCanvasRef.current, ranking, carregandoRanking);
   }, [ranking, carregandoRanking]);
+
+  useEffect(() => {
+    minhaAuraRef.current = calcularPosicaoTop5(ranking, nomeJogador, salvo?.nome);
+  }, [ranking, nomeJogador, salvo?.nome]);
 
   useEffect(() => {
     ativoMontadoRef.current = true;
@@ -528,11 +559,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const cv = canvasRef.current!;
     const c = cv.getContext('2d', { alpha: false })!;
     const vila = montarVila();
-    const salas: Record<string, ReturnType<typeof montarSala>> = {};
     let VW = 0, VH = 0, vinheta = montarVinheta(1, 1);
     const ajustar = () => {
       const w = window.innerWidth, h = Math.max(1, window.innerHeight);
-      VH = VISTA; VW = Math.round(VISTA * Math.max(1, w / h));
+      const novoVH = VISTA, novoVW = Math.round(VISTA * Math.max(1, w / h));
+      if (novoVW === VW && novoVH === VH && cv.width === novoVW * E && cv.height === novoVH * E) return;
+      VH = novoVH; VW = novoVW;
       cv.width = VW * E; cv.height = VH * E;
       c.imageSmoothingEnabled = false;
       vinheta = montarVinheta(VW, VH);
@@ -540,12 +572,26 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     ajustar();
     window.addEventListener('resize', ajustar);
 
-    // cena atual: vila ou sala de um prédio
+    // cena atual: vila, sala de um prédio ou uma Land (mapas montados UMA vez em cache)
     const posSalva = lerJSON<Pos>(CHAVE_POS);
     const cena = { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH };
+    let trocaCenaCd = 0;
     const irPara = (id: string) => {
-      if (id === 'vila') Object.assign(cena, { id, mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
-      else { const s = SALAS[id]; if (!salas[id]) salas[id] = montarSala(s); Object.assign(cena, { id, mapa: salas[id].canvas, solido: salas[id].solido, w: s.w, h: s.h }); }
+      if (id === 'vila') {
+        Object.assign(cena, { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
+      } else if (ehLand(id)) {
+        const l = LANDS[id];
+        const m = montarLandCached(id);
+        Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: l.w, h: l.h });
+      } else {
+        const s = SALAS[id];
+        if (!s) {
+          Object.assign(cena, { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
+          return;
+        }
+        const m = montarSala(s);
+        Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: s.w, h: s.h });
+      }
     };
 
     const salvoAtual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo, instrumento, kitRef.current) || salvo;
@@ -599,15 +645,26 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       kbVy: 0,
       buffVel: 0,
     };
-    if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena])) { irPara(posSalva.cena); p.x = posSalva.x; p.y = posSalva.y; }
+    if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena] || ehLand(posSalva.cena))) {
+      irPara(posSalva.cena);
+      p.x = posSalva.x;
+      p.y = posSalva.y;
+      trocaCenaCd = 0.65;
+    }
 
     const livre = (x: number, y: number) => {
       const tx = Math.floor(x / T), ty = Math.floor(y / T);
       return tx >= 0 && ty >= 0 && tx < cena.w && ty < cena.h && !cena.solido[ty * cena.w + tx];
     };
-    const okVila = (x: number, y: number) => {
+    const okCena = (x: number, y: number) => {
       const tx = Math.floor(x / T), ty = Math.floor(y / T);
-      return tx > 0 && ty > 0 && tx < MW - 1 && ty < MH - 1 && !vila.solido[ty * MW + tx];
+      return tx > 0 && ty > 0 && tx < cena.w - 1 && ty < cena.h - 1 && !cena.solido[ty * cena.w + tx];
+    };
+    const okLand = (id: LandId, x: number, y: number) => {
+      const land = LANDS[id];
+      const m = montarLandCached(id);
+      const tx = Math.floor(x / T), ty = Math.floor(y / T);
+      return tx > 0 && ty > 0 && tx < land.w - 1 && ty < land.h - 1 && !m.solido[ty * land.w + tx];
     };
     const sortearPosNaRegiao = (regiao?: RegiaoId): { x: number; y: number } => {
       const caixa = (r?: RegiaoId): [number, number, number, number] => {
@@ -628,30 +685,25 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         (
           vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] ||
           Math.hypot(x - p.x, y - p.y) < 130 ||
-          Math.hypot(x - PRACA.x, y - PRACA.y) < 150 ||
-          estaNaArenaBoss(x, y, 28)
+          Math.hypot(x - PRACA.x, y - PRACA.y) < 150
         )
       );
       return { x, y };
     };
-    const novoMonstro = (
+    const novoMonstroVila = (
       ehNoite = false,
       regiaoForcada?: RegiaoId,
       posFixa?: { x: number; y: number },
-      invocadoBoss = false,
     ): Monstro => {
       const pos = posFixa || sortearPosNaRegiao(regiaoForcada);
       const reg = obterRegiao(pos.x, pos.y);
-      const fatorInv = invocadoBoss ? 0.72 : 1;
-      const baseMax = Math.round((20 + est.nivel * 6) * reg.multHp * fatorInv);
-      const max = ehNoite ? Math.round(baseMax * 1.25) : baseMax;
-      const cor = invocadoBoss
-        ? 0
-        : reg.id === 'ruinas'
-          ? (Math.random() > 0.4 ? 1 : 0)
-          : reg.id === 'lago'
-            ? 2
-            : Math.floor(Math.random() * MONSTROS.length);
+      const baseMax = Math.round((20 + est.nivel * 5) * Math.min(1.25, reg.multHp));
+      const max = ehNoite ? Math.round(baseMax * 1.2) : baseMax;
+      const cor = reg.id === 'ruinas'
+        ? (Math.random() > 0.4 ? 1 : 0)
+        : reg.id === 'lago'
+          ? 2
+          : Math.floor(Math.random() * MONSTROS.length);
       return {
         x: pos.x,
         y: pos.y,
@@ -667,20 +719,79 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         lento: 0,
         atordoado: 0,
         regiao: reg.id,
-        danoMult: reg.multDano * (invocadoBoss ? 0.85 : 1),
-        xpMult: reg.multXp * (invocadoBoss ? 0.6 : 1),
-        coinsMult: reg.multCoins * (invocadoBoss ? 0.5 : 1),
-        chanceRaid: invocadoBoss ? 0.08 : reg.chanceRaid,
+        danoMult: Math.min(1.2, reg.multDano),
+        xpMult: 1,
+        coinsMult: 1,
+        chanceRaid: 0.1,
+      };
+    };
+    const sortearPosNaLand = (landId: LandId, evitarJogador = true): { x: number; y: number } => {
+      const land = LANDS[landId];
+      const mapa = montarLandCached(landId);
+      const pvX = land.portalVolta.tx * T;
+      const pvY = land.portalVolta.ty * T;
+      let x = (land.w * 0.5) * T;
+      let y = (land.h * 0.5) * T;
+      let tent = 0;
+      do {
+        x = (3 + Math.random() * (land.w - 6)) * T;
+        y = (3 + Math.random() * (land.h - 6)) * T;
+        tent++;
+      } while (
+        tent < 90 &&
+        (
+          mapa.solido[Math.floor(y / T) * land.w + Math.floor(x / T)] ||
+          Math.hypot(x - pvX, y - pvY) < 96 ||
+          (evitarJogador && cena.id === landId && Math.hypot(x - p.x, y - p.y) < 110) ||
+          (land.temBoss && estaNaArenaBossLand(x, y, 22))
+        )
+      );
+      return { x, y };
+    };
+    const novoMonstroLand = (
+      landId: LandId,
+      ehNoite = false,
+      posFixa?: { x: number; y: number },
+      invocadoBoss = false,
+    ): Monstro => {
+      const land = LANDS[landId];
+      const pos = posFixa || sortearPosNaLand(landId, true);
+      const fatorInv = invocadoBoss ? 0.65 : 1;
+      const nivelBase = Math.max(est.nivel, land.nivelRef);
+      const baseMax = Math.round((22 + nivelBase * 7) * land.multHp * fatorInv);
+      const max = ehNoite ? Math.round(baseMax * 1.18) : baseMax;
+      const idxCor = Math.floor(Math.random() * land.coresMonstro.length);
+      return {
+        x: pos.x,
+        y: pos.y,
+        hp: max,
+        max,
+        vx: 0,
+        vy: 0,
+        t: 0,
+        cor: idxCor % MONSTROS.length,
+        hit: 0,
+        morto: 0,
+        fase: Math.random() * 6,
+        lento: 0,
+        atordoado: 0,
+        regiao: 'ruinas',
+        landId,
+        paletaLand: land.coresMonstro[idxCor],
+        danoMult: land.multDano * (invocadoBoss ? 0.8 : 1),
+        xpMult: land.multXp * (invocadoBoss ? 0.55 : 1),
+        coinsMult: land.multCoins * (invocadoBoss ? 0.5 : 1),
+        chanceRaid: invocadoBoss ? 0.08 : land.chanceRaid,
         invocadoBoss,
       };
     };
     const novaPosNota = (): { x: number; y: number } => {
       let x = PRACA.x, y = PRACA.y + 80, tent = 0;
       do { x = (4 + Math.random() * (MW - 8)) * T; y = (4 + Math.random() * (MH - 8)) * T; tent++; }
-      while (tent < 60 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - p.x, y - p.y) < 90 || Math.hypot(x - PRACA.x, y - PRACA.y) < 60 || estaNaArenaBoss(x, y, 16)));
+      while (tent < 60 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - p.x, y - p.y) < 90 || Math.hypot(x - PRACA.x, y - PRACA.y) < 60));
       return { x, y };
     };
-    const notas: NotaColetavel[] = Array.from({ length: 16 }, (_, i) => {
+    const notasVila: NotaColetavel[] = Array.from({ length: 16 }, (_, i) => {
       if (i === 0) return { x: 33 * T + 8, y: 29.5 * T, respawn: 0, fase: i * 0.7 };
       if (i === 1) return { x: 56 * T + 8, y: 29.5 * T, respawn: 0, fase: i * 0.7 };
       if (i === 2) return { x: 44.5 * T, y: 40 * T, respawn: 0, fase: i * 0.7 };
@@ -690,21 +801,48 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const novaPosBau = (): { x: number; y: number } => {
       let x = 20 * T, y = 20 * T, tent = 0;
       do { x = (4 + Math.random() * (MW - 8)) * T; y = (4 + Math.random() * (MH - 8)) * T; tent++; }
-      while (tent < 80 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - PRACA.x, y - PRACA.y) < 170 || estaNaArenaBoss(x, y, 20)));
+      while (tent < 80 && (vila.solido[Math.floor(y / T) * MW + Math.floor(x / T)] || Math.hypot(x - PRACA.x, y - PRACA.y) < 170));
       return { x, y };
     };
-    const baus: BauTesouro[] = Array.from({ length: 7 }, (_, i) => {
+    const bausVila: BauTesouro[] = Array.from({ length: 5 }, (_, i) => {
       const pos = novaPosBau();
       return { x: pos.x, y: pos.y, respawn: 0, fase: i * 1.4 };
     });
     const cicloInit = obterCicloDiaNoite();
+    let noiteAtual = cicloInit.ehNoite;
     const regioesSpawn: RegiaoId[] = [
-      'vila', 'vila', 'vila', 'vila', 'vila', 'vila', 'vila', 'vila',
-      'floresta', 'floresta', 'floresta', 'floresta', 'floresta', 'floresta', 'floresta', 'floresta',
-      'lago', 'lago', 'lago', 'lago', 'lago', 'lago',
-      'ruinas', 'ruinas', 'ruinas', 'ruinas', 'ruinas', 'ruinas',
+      'vila', 'vila', 'vila', 'vila', 'vila', 'vila',
+      'floresta', 'floresta', 'floresta', 'floresta', 'floresta',
+      'lago', 'lago', 'lago', 'lago',
+      'ruinas', 'ruinas', 'ruinas', 'ruinas',
     ];
-    const monstros: Monstro[] = regioesSpawn.map(r => novoMonstro(cicloInit.ehNoite, r));
+    const monstrosVila: Monstro[] = regioesSpawn.map(r => novoMonstroVila(cicloInit.ehNoite, r));
+    type EstadoLand = { monstros: Monstro[]; baus: BauTesouro[]; notas: NotaColetavel[] };
+    const estadosLand: Partial<Record<LandId, EstadoLand>> = {};
+    const obterEstadoLand = (id: LandId): EstadoLand => {
+      const pronto = estadosLand[id];
+      if (pronto) return pronto;
+      const land = LANDS[id];
+      const novo: EstadoLand = {
+        monstros: Array.from({ length: land.maxMonstros }, () => novoMonstroLand(id, noiteAtual)),
+        baus: Array.from({ length: land.maxBaus }, (_, i) => {
+          const pos = sortearPosNaLand(id, false);
+          return { x: pos.x, y: pos.y, respawn: 0, fase: i * 1.3 };
+        }),
+        notas: Array.from({ length: 6 }, (_, i) => {
+          const pos = sortearPosNaLand(id, false);
+          return { x: pos.x, y: pos.y, respawn: 0, fase: i * 0.9 };
+        }),
+      };
+      estadosLand[id] = novo;
+      return novo;
+    };
+    const obterMonstrosAtuais = (): Monstro[] =>
+      cena.id === 'vila' ? monstrosVila : ehLand(cena.id) ? obterEstadoLand(cena.id).monstros : [];
+    const obterBausAtuais = (): BauTesouro[] =>
+      cena.id === 'vila' ? bausVila : ehLand(cena.id) ? obterEstadoLand(cena.id).baus : [];
+    const obterNotasAtuais = (): NotaColetavel[] =>
+      cena.id === 'vila' ? notasVila : ehLand(cena.id) ? obterEstadoLand(cena.id).notas : [];
     const boss = criarEstadoBoss(0);
     const tiros: Tiro[] = [];
     const zonas: ZonaDano[] = [];
@@ -751,6 +889,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const ci = obterCicloDiaNoite();
       const st = statusComArma();
       const reg = obterRegiao(p.x, p.y);
+      const landHud = obterLand(cena.id);
       setHud({
         nivel: est.nivel,
         xp: est.xp,
@@ -763,7 +902,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         cena: cena.id,
         horaTxt: ci.horaTxt,
         ehNoite: ci.ehNoite,
-        zonaSegura: estaNaZonaSegura(cena.id, p.x, p.y),
+        zonaSegura: estaNaZonaSegura(cena.id),
         atributos: { ...est.atributos },
         pontosLivres: est.pontosLivres,
         buffVel: p.buffVel,
@@ -773,9 +912,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         skillsDesbloqueadas: [...est.skillsDesbloqueadas],
         skillsEquipadas: est.skillsEquipadas ? ([...est.skillsEquipadas] as [string, string]) : undefined,
         itensRaid: { ...est.itensRaid },
-        regiaoNome: cena.id === 'vila' ? reg.nome : (SALAS[cena.id]?.nome || 'Sala'),
-        regiaoIcone: cena.id === 'vila' ? reg.icone : '🏠',
-        regiaoCor: cena.id === 'vila' ? reg.cor : '#fde047',
+        regiaoNome: cena.id === 'vila' ? reg.nome : landHud ? landHud.nome : (SALAS[cena.id]?.nome || 'Sala'),
+        regiaoIcone: cena.id === 'vila' ? reg.icone : landHud ? landHud.icone : '🏠',
+        regiaoCor: cena.id === 'vila' ? reg.cor : landHud ? landHud.cor : '#fde047',
       });
     };
 
@@ -815,6 +954,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       hpMax: number;
       classe?: ClasseId;
       arma?: string;
+      aura: number;
     };
     const outros = new Map<string, Outro>();
     let ultimoAtacante: { id: string; nome: string; em: number } | null = null;
@@ -854,7 +994,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const hpInt = Math.max(0, Math.round(p.hp));
       const hpMaxInt = Math.round(st.hpMax);
       const rx = Math.round(p.x), ry = Math.round(p.y);
-      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}`;
+      const auraAtual = minhaAuraRef.current;
+      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}`;
       const mudou = chave !== ultimaPos;
       if (!forcar) {
         if (mudou && agora - ultimoEnvio < 220) return;
@@ -878,6 +1019,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           hpMax: hpMaxInt,
           classe: est.classe,
           arma: est.armaEquipada,
+          aura: auraAtual,
         },
       });
     };
@@ -901,11 +1043,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const enviarXpGrupo = (xp: number, coins: number, x: number, y: number) => {
-      if (grupoMembros.length <= 1 || cena.id !== 'vila') return;
+      if (grupoMembros.length <= 1 || (!ehLand(cena.id) && cena.id !== 'vila')) return;
       const temPerto = grupoMembros.some(id => {
         if (id === meuId) return false;
         const o = outros.get(id);
-        return o && o.cena === 'vila' && Math.hypot(o.x - x, o.y - y) <= 340;
+        return o && o.cena === cena.id && Math.hypot(o.x - x, o.y - y) <= 340;
       });
       if (!temPerto) return;
       canal.send({
@@ -914,6 +1056,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         payload: {
           de: meuId,
           deNome: meuNome,
+          cena: cena.id,
           membros: grupoMembros,
           xp: Math.max(1, Math.round(xp)),
           coins: Math.max(0, Math.round(coins)),
@@ -924,9 +1067,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const enviarHit = (alvoId: string, o: Outro, dano: number, crit: boolean, empurrao = 14, origemX = p.x, origemY = p.y) => {
-      if (cena.id !== 'vila' || o.cena !== 'vila') return;
+      if (cena.id !== o.cena) return;
       if (ehDoGrupo(alvoId)) return; // Membros do grupo não causam dano entre si!
-      if (estaNaZonaSegura(cena.id, p.x, p.y) || estaNaZonaSegura(o.cena, o.x, o.y)) return;
+      if (estaNaZonaSegura(cena.id) || estaNaZonaSegura(o.cena)) return; // Cidade e salas sem PVP!
       const dx = o.x - origemX, dy = o.y - origemY;
       const dist = Math.hypot(dx, dy) || 1;
       const empurraoX = Math.round((dx / dist) * empurrao);
@@ -938,6 +1081,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           de: meuId,
           deNome: meuNome,
           alvo: alvoId,
+          cena: cena.id,
           dano,
           empurraoX,
           empurraoY,
@@ -947,15 +1091,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       textos.push({ x: o.x, y: o.y - 24, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#ff8a80', vida: 0.65 });
     };
 
-    // ===== Helpers de Boss (eleição de dono + recompensas + sync) =====
+    // ===== Helpers de Boss em Picos do Eco (eleição de dono + recompensas + sync) =====
     const obterJogadoresNaAreaBoss = (): { id: string; x: number; y: number }[] => {
       const lista: { id: string; x: number; y: number }[] = [];
-      if (cena.id === 'vila' && Math.hypot(p.x - ARENA_BOSS.x, p.y - ARENA_BOSS.y) <= RAIO_AREA_BOSS) {
+      if (cena.id === CENA_BOSS && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) <= RAIO_AREA_BOSS) {
         lista.push({ id: meuId, x: p.x, y: p.y });
       }
       outros.forEach((o, id) => {
-        if (o.cena !== 'vila') return;
-        if (Math.hypot(o.x - ARENA_BOSS.x, o.y - ARENA_BOSS.y) <= RAIO_AREA_BOSS) {
+        if (o.cena !== CENA_BOSS) return;
+        if (Math.hypot(o.x - ARENA_BOSS_LAND.x, o.y - ARENA_BOSS_LAND.y) <= RAIO_AREA_BOSS) {
           lista.push({ id, x: o.x, y: o.y });
         }
       });
@@ -964,13 +1108,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const limparInvocadosBoss = () => {
-      for (let i = monstros.length - 1; i >= 0; i--) {
-        if (monstros[i].invocadoBoss) monstros.splice(i, 1);
+      const listaBoss = estadosLand[CENA_BOSS]?.monstros;
+      if (!listaBoss) return;
+      for (let i = listaBoss.length - 1; i >= 0; i--) {
+        if (listaBoss[i].invocadoBoss) listaBoss.splice(i, 1);
       }
     };
 
     const invocarDesafinadosBoss = (qtd: number) => {
-      const atuais = monstros.filter(m => m.invocadoBoss && !m.morto).length;
+      const listaBoss = obterEstadoLand(CENA_BOSS).monstros;
+      const atuais = listaBoss.filter(m => m.invocadoBoss && !m.morto).length;
       const espaco = Math.max(0, 5 - atuais);
       const criar = Math.min(qtd, espaco);
       for (let i = 0; i < criar; i++) {
@@ -978,8 +1125,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const dist = 34 + Math.random() * 34;
         const mx = boss.x + Math.cos(ang) * dist;
         const my = boss.y + Math.sin(ang) * dist;
-        if (okVila(mx, my)) {
-          monstros.push(novoMonstro(noiteAtual, 'ruinas', { x: mx, y: my }, true));
+        if (okLand(CENA_BOSS, mx, my)) {
+          listaBoss.push(novoMonstroLand(CENA_BOSS, noiteAtual, { x: mx, y: my }, true));
           estourar(mx, my - 8, '#c084fc', 8);
         }
       }
@@ -1020,7 +1167,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         textos.push({ x: p.x + (i - 1) * 18, y: p.y - 36 - i * 10, txt: `+1 ${info.icone} ${info.nomeCurto}`, cor: info.cor, vida: 1.9 });
       }
       ganhar(xpBoss, coinsBoss, p.x, p.y);
-      enviarXpGrupo(Math.round(xpBoss * 0.25), Math.round(coinsBoss * 0.15), ARENA_BOSS.x, ARENA_BOSS.y);
+      enviarXpGrupo(Math.round(xpBoss * 0.25), Math.round(coinsBoss * 0.15), ARENA_BOSS_LAND.x, ARENA_BOSS_LAND.y);
       estourar(boss.x, boss.y - 16, '#facc15', 22);
       dispararMissaoRef.current({ tipo: 'matou_monstro' });
       mostrarAvisoRef.current(`👑 ${bossNome} derrotado! +${xpBoss} XP, +${coinsBoss} 🪙 e ${ganhos.join(', ')}`);
@@ -1071,7 +1218,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const acertarBossLocal = (dano: number, crit: boolean) => {
-      if (cena.id !== 'vila' || boss.morto) return;
+      if (cena.id !== CENA_BOSS || boss.morto) return;
       const def = obterBossDef(boss.bossIdx);
       boss.hit = 0.14;
       estourar(boss.x, boss.y - 16, crit ? '#ffe066' : def.corClaro, crit ? 9 : 5);
@@ -1096,6 +1243,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const hpMaxVal = typeof payload.hpMax === 'number' && Number.isFinite(payload.hpMax) && payload.hpMax > 0 ? payload.hpMax : 100;
         const clVal = ehClasseValida(payload.classe) ? payload.classe : undefined;
         const armaVal = typeof payload.arma === 'string' ? payload.arma : undefined;
+        const auraVal = typeof payload.aura === 'number' && payload.aura >= 1 && payload.aura <= 5 ? Math.floor(payload.aura) : 0;
         const o = outros.get(payload.id);
         if (o) {
           const trocouCena = o.cena !== payload.cena;
@@ -1113,6 +1261,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             hpMax: hpMaxVal,
             classe: clVal,
             arma: armaVal,
+            aura: auraVal,
             visto: performance.now(),
           });
         } else {
@@ -1131,6 +1280,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             hpMax: hpMaxVal,
             classe: clVal,
             arma: armaVal,
+            aura: auraVal,
             visto: performance.now(),
           });
         }
@@ -1143,8 +1293,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       })
       .on('broadcast', { event: 'hit' }, ({ payload }: { payload: any }) => {
         if (!payload || payload.alvo !== meuId) return;
+        if (payload.cena && payload.cena !== cena.id) return;
         if (ehDoGrupo(String(payload.de || ''))) return; // Sem dano entre membros do grupo
-        if (estaNaZonaSegura(cena.id, p.x, p.y)) return;
+        if (estaNaZonaSegura(cena.id)) return;
         if (p.inv > 0 || p.dashT > 0) return;
         const dano = Math.max(1, Math.min(250, Math.round(Number(payload.dano) || 0)));
         const ex = Number(payload.empurraoX) || 0;
@@ -1251,7 +1402,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
       })
       .on('broadcast', { event: 'ptXp' }, ({ payload }: { payload: any }) => {
-        if (!payload || payload.de === meuId || cena.id !== 'vila') return;
+        if (!payload || payload.de === meuId) return;
+        if (payload.cena && payload.cena !== cena.id) return;
         const deId = String(payload.de || '');
         if (!ehDoGrupo(deId)) return;
         const ox = Number(payload.x) || 0, oy = Number(payload.y) || 0;
@@ -1319,7 +1471,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const partsLista: string[] = Array.isArray(payload.participantes) ? payload.participantes : [];
         if (partsLista.includes(meuId)) {
           concederRecompensaBoss(nomeBoss);
-        } else if (cena.id === 'vila' && Math.hypot(p.x - ARENA_BOSS.x, p.y - ARENA_BOSS.y) < RAIO_AREA_BOSS + 120) {
+        } else if (cena.id === CENA_BOSS && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) < RAIO_AREA_BOSS + 120) {
           mostrarAvisoRef.current(`👑 ${nomeBoss} foi derrotado!`);
         }
       })
@@ -1342,40 +1494,42 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const doGrupo = ehDoGrupo(id);
         ents.push({ y: o.y, d: () => {
           const passoO = andando ? o.passo : 0;
+          const offCoroa = o.aura === 1 ? 5 : 0;
+          desenharAuraBaseTop5(c, o.aura, o.x, o.y, agora);
           desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
-          desenharArmaNaMao(c, o.classe, o.arma, o.x, o.y, o.dir, passoO, false);
+          desenharArmaNaMao(c, o.classe, o.arma, o.x, o.y, o.dir, passoO, false, 1, agora);
+          desenharAuraTopoTop5(c, o.aura, o.x, o.y, agora);
           // barrinha de vida acima do nome
           const pctHp = Math.max(0, Math.min(1, o.hp / Math.max(1, o.hpMax)));
           c.fillStyle = '#1d120d';
-          c.fillRect(o.x - 11, o.y - 42, 22, 4);
+          c.fillRect(o.x - 11, o.y - 42 - offCoroa, 22, 4);
           c.fillStyle = '#3b1c1c';
-          c.fillRect(o.x - 10, o.y - 41, 20, 2);
+          c.fillRect(o.x - 10, o.y - 41 - offCoroa, 20, 2);
           c.fillStyle = pctHp > 0.5 ? '#4ade80' : pctHp > 0.25 ? '#facc15' : '#f87171';
-          c.fillRect(o.x - 10, o.y - 41, Math.round(20 * pctHp), 2);
+          c.fillRect(o.x - 10, o.y - 41 - offCoroa, Math.round(20 * pctHp), 2);
           // Marcador verde acima de membros do grupo
           if (doGrupo) {
             c.fillStyle = '#14532d';
-            c.fillRect(o.x - 3, o.y - 47, 6, 4);
+            c.fillRect(o.x - 3, o.y - 47 - offCoroa, 6, 4);
             c.fillStyle = '#4ade80';
-            c.fillRect(o.x - 2, o.y - 46, 4, 2);
+            c.fillRect(o.x - 2, o.y - 46 - offCoroa, 4, 2);
           }
           // placa com nome (verde se for do grupo, azul para outros online)
           c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
           const tw = c.measureText(o.nome).width + 10;
           if (doGrupo) {
-            c.fillStyle = 'rgba(21,128,61,.92)'; c.fillRect(o.x - tw / 2, o.y - 36, tw, 8);
-            c.fillStyle = '#86efac'; c.fillRect(o.x - tw / 2, o.y - 28, tw, 1);
-            c.fillStyle = '#bbf7d0'; c.fillRect(o.x - tw / 2 + 2, o.y - 33, 2, 2);
+            c.fillStyle = 'rgba(21,128,61,.92)'; c.fillRect(o.x - tw / 2, o.y - 36 - offCoroa, tw, 8);
+            c.fillStyle = '#86efac'; c.fillRect(o.x - tw / 2, o.y - 28 - offCoroa, tw, 1);
+            c.fillStyle = '#bbf7d0'; c.fillRect(o.x - tw / 2 + 2, o.y - 33 - offCoroa, 2, 2);
           } else {
-            c.fillStyle = 'rgba(21,101,192,.85)'; c.fillRect(o.x - tw / 2, o.y - 36, tw, 8);
-            c.fillStyle = '#7CFC9A'; c.fillRect(o.x - tw / 2 + 2, o.y - 33, 2, 2);
+            c.fillStyle = 'rgba(21,101,192,.85)'; c.fillRect(o.x - tw / 2, o.y - 36 - offCoroa, tw, 8);
+            c.fillStyle = '#7CFC9A'; c.fillRect(o.x - tw / 2 + 2, o.y - 33 - offCoroa, 2, 2);
           }
-          c.fillStyle = '#fff'; c.fillText(o.nome, o.x + 2, o.y - 30);
+          c.fillStyle = '#fff'; c.fillText(o.nome, o.x + 2, o.y - 30 - offCoroa);
         } });
       });
     };
 
-    let noiteAtual = cicloInit.ehNoite;
     const rolarDano = (mult = 1) => {
       const st = statusComArma();
       const crit = Math.random() < st.chanceCrit;
@@ -1410,10 +1564,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const d = Math.hypot(dx, dy) || 1;
         const nx = m.x + (dx / d) * opcoes.empurrao;
         const ny = m.y + (dy / d) * opcoes.empurrao;
-        if (okVila(nx, m.y)) m.x = nx;
-        if (okVila(m.x, ny)) m.y = ny;
+        if (okCena(nx, m.y)) m.x = nx;
+        if (okCena(m.x, ny)) m.y = ny;
       }
-      const pal = MONSTROS[m.cor];
+      const pal = m.paletaLand || MONSTROS[m.cor];
       estourar(m.x, m.y - 8, crit ? '#ffe066' : pal.claro, crit ? 8 : 5);
       textos.push({ x: m.x, y: m.y - 18, txt: crit ? `${dano}!` : String(dano), cor: crit ? '#ffe066' : '#fff', vida: crit ? .8 : .6 });
       if (m.hp <= 0) {
@@ -1438,7 +1592,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       multDano: number,
       opcoes?: { empurrao?: number; atordoar?: number; lento?: number; origemX?: number; origemY?: number },
     ) => {
-      monstros.forEach(m => {
+      obterMonstrosAtuais().forEach(m => {
         if (!m.morto && Math.hypot(m.x - cx, m.y - 8 - cy) <= raio) {
           const { dano, crit } = rolarDano(multDano);
           danoEm(m, dano, crit, {
@@ -1450,17 +1604,19 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
         }
       });
-      if (cena.id === 'vila' && !boss.morto && Math.hypot(boss.x - cx, boss.y - 14 - cy) <= raio + BOSS_RAIO_HIT) {
+      if (cena.id === CENA_BOSS && !boss.morto && Math.hypot(boss.x - cx, boss.y - 14 - cy) <= raio + BOSS_RAIO_HIT) {
         const { dano, crit } = rolarDano(multDano);
         acertarBossLocal(dano, crit);
       }
-      outros.forEach((o, id) => {
-        if (o.cena !== cena.id || ehDoGrupo(id)) return;
-        if (Math.hypot(o.x - cx, o.y - 8 - cy) <= raio + 6) {
-          const { dano, crit } = rolarDano(multDano);
-          enviarHit(id, o, dano, crit, opcoes?.empurrao ?? 16, opcoes?.origemX ?? cx, opcoes?.origemY ?? cy);
-        }
-      });
+      if (!estaNaZonaSegura(cena.id)) {
+        outros.forEach((o, id) => {
+          if (o.cena !== cena.id || ehDoGrupo(id)) return;
+          if (Math.hypot(o.x - cx, o.y - 8 - cy) <= raio + 6) {
+            const { dano, crit } = rolarDano(multDano);
+            enviarHit(id, o, dano, crit, opcoes?.empurrao ?? 16, opcoes?.origemX ?? cx, opcoes?.origemY ?? cy);
+          }
+        });
+      }
     };
 
     const acertarCone = (
@@ -1473,7 +1629,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       multDano: number,
       empurrao: number,
     ) => {
-      monstros.forEach(m => {
+      obterMonstrosAtuais().forEach(m => {
         if (m.morto) return;
         const dx = m.x - ox, dy = m.y - 8 - oy;
         const dist = Math.hypot(dx, dy);
@@ -1482,7 +1638,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           danoEm(m, dano, crit, { empurrao, origemX: ox, origemY: oy });
         }
       });
-      if (cena.id === 'vila' && !boss.morto) {
+      if (cena.id === CENA_BOSS && !boss.morto) {
         const dx = boss.x - ox, dy = boss.y - 14 - oy;
         const dist = Math.hypot(dx, dy);
         if (dist <= alcance + BOSS_RAIO_HIT && (dist < 16 || (dx * dirX + dy * dirY) / dist >= cosMin)) {
@@ -1490,15 +1646,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           acertarBossLocal(dano, crit);
         }
       }
-      outros.forEach((o, id) => {
-        if (o.cena !== cena.id || ehDoGrupo(id)) return;
-        const dx = o.x - ox, dy = o.y - 8 - oy;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= alcance + 6 && (dist < 10 || (dx * dirX + dy * dirY) / dist >= cosMin)) {
-          const { dano, crit } = rolarDano(multDano);
-          enviarHit(id, o, dano, crit, empurrao, ox, oy);
-        }
-      });
+      if (!estaNaZonaSegura(cena.id)) {
+        outros.forEach((o, id) => {
+          if (o.cena !== cena.id || ehDoGrupo(id)) return;
+          const dx = o.x - ox, dy = o.y - 8 - oy;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= alcance + 6 && (dist < 10 || (dx * dirX + dy * dirY) / dist >= cosMin)) {
+            const { dano, crit } = rolarDano(multDano);
+            enviarHit(id, o, dano, crit, empurrao, ox, oy);
+          }
+        });
+      }
     };
 
     const acertarRaio = (
@@ -1518,23 +1676,25 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const perp = Math.abs(rx * -dirY + ry * dirX);
         return perp <= larg + margem;
       };
-      monstros.forEach(m => {
+      obterMonstrosAtuais().forEach(m => {
         if (!m.morto && noRaio(m.x, m.y - 8, 4)) {
           const { dano, crit } = rolarDano(multDano);
           danoEm(m, dano, crit, { empurrao, origemX: ox, origemY: oy });
         }
       });
-      if (cena.id === 'vila' && !boss.morto && noRaio(boss.x, boss.y - 14, BOSS_RAIO_HIT)) {
+      if (cena.id === CENA_BOSS && !boss.morto && noRaio(boss.x, boss.y - 14, BOSS_RAIO_HIT)) {
         const { dano, crit } = rolarDano(multDano);
         acertarBossLocal(dano, crit);
       }
-      outros.forEach((o, id) => {
-        if (o.cena !== cena.id || ehDoGrupo(id)) return;
-        if (noRaio(o.x, o.y - 8, 6)) {
-          const { dano, crit } = rolarDano(multDano);
-          enviarHit(id, o, dano, crit, empurrao, ox, oy);
-        }
-      });
+      if (!estaNaZonaSegura(cena.id)) {
+        outros.forEach((o, id) => {
+          if (o.cena !== cena.id || ehDoGrupo(id)) return;
+          if (noRaio(o.x, o.y - 8, 6)) {
+            const { dano, crit } = rolarDano(multDano);
+            enviarHit(id, o, dano, crit, empurrao, ox, oy);
+          }
+        });
+      }
     };
 
     const curarJogador = (pct: number, cor = '#4ade80') => {
@@ -1937,16 +2097,111 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       }
     };
 
+    let portalCidadePerto: PortalCidade | null = null;
+    let portalPertoAtual: PortalPertoHud | null = null;
+    let portaAtual: Predio | null = null;
+    let npcAtual: Npc | null = null;
+    let pertoTelaoAtual = false;
+    let ultimaRegiaoId: RegiaoId = obterRegiao(p.x, p.y).id;
+
+    const limparEfeitosCena = () => {
+      p.dashT = 0;
+      p.kbVx = 0;
+      p.kbVy = 0;
+      tiros.length = 0;
+      zonas.length = 0;
+      rajadas.length = 0;
+      efeitos.length = 0;
+      rastros.length = 0;
+      parts.length = 0;
+      portaAtual = null;
+      npcAtual = null;
+      portalCidadePerto = null;
+      portalPertoAtual = null;
+      pertoTelaoAtual = false;
+      setPorta(null);
+      setNpc(null);
+      setPortalPerto(null);
+      setPertoTelao(false);
+    };
+
+    const entrarEmLand = (landId: LandId, agora: number) => {
+      const land = LANDS[landId];
+      irPara(landId);
+      p.x = land.spawnEntrada.x;
+      p.y = land.spawnEntrada.y;
+      p.dir = land.spawnEntrada.dir;
+      trocaCenaCd = 0.7;
+      limparEfeitosCena();
+      obterEstadoLand(landId);
+      mostrarBannerRegiaoRef.current({
+        nome: `${land.nome} (${land.nivelTexto})`,
+        icone: land.icone,
+        cor: land.cor,
+      });
+      mostrarAvisoRef.current(
+        `⚔️ PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.temBoss ? ' · 👑 Boss aqui' : ''})`,
+      );
+      enviar(agora, true);
+      atualizarHudAgora();
+    };
+
+    const sairDeLandParaCidade = (origemLand: LandId, agora: number) => {
+      const ptCid = obterPortalCidadePara(origemLand);
+      irPara('vila');
+      p.x = ptCid.voltaX;
+      p.y = ptCid.voltaY;
+      p.dir = ptCid.voltaDir;
+      trocaCenaCd = 0.7;
+      limparEfeitosCena();
+      ultimaRegiaoId = obterRegiao(p.x, p.y).id;
+      mostrarBannerRegiaoRef.current({
+        nome: 'Cidade Segura · Vila',
+        icone: '🛡️',
+        cor: '#4ade80',
+      });
+      enviar(agora, true);
+      atualizarHudAgora();
+    };
+
+    const sairDeSalaParaCidade = (agora: number) => {
+      const pr = PREDIOS.find(q => q.id === cena.id);
+      const pt = pr ? portaDe(pr) : PRACA;
+      irPara('vila');
+      // Nasce 24px abaixo da porta (fora do raio de 20px) + 0,65s de proteção contra nova troca
+      p.x = pt.x;
+      p.y = pt.y + 24;
+      p.dir = 0;
+      trocaCenaCd = 0.65;
+      limparEfeitosCena();
+      ultimaRegiaoId = obterRegiao(p.x, p.y).id;
+      enviar(agora, true);
+      atualizarHudAgora();
+    };
+
     comandos.current = {
       entrar: (pr: Predio) => {
-        irPara(pr.id);
+        if (trocaCenaCd > 0) return;
         const s = SALAS[pr.id];
-        p.x = s.w * T / 2; p.y = (s.h - 2) * T + 8; p.dir = 2;
-        p.dashT = 0; p.kbVx = 0; p.kbVy = 0;
-        tiros.length = 0; zonas.length = 0; rajadas.length = 0; efeitos.length = 0; rastros.length = 0; parts.length = 0;
+        if (!s) return;
+        irPara(pr.id);
+        p.x = (s.w * T) / 2;
+        p.y = (s.h - 2) * T + 2;
+        p.dir = 2;
+        trocaCenaCd = 0.65;
+        limparEfeitosCena();
         dispararMissaoRef.current({ tipo: 'entrou_sala', salaId: pr.id });
         enviar(performance.now(), true);
         atualizarHudAgora();
+      },
+      usarPortal: () => {
+        if (trocaCenaCd > 0) return;
+        const agora = performance.now();
+        if (cena.id === 'vila' && portalCidadePerto) {
+          entrarEmLand(portalCidadePerto.destino, agora);
+        } else if (ehLand(cena.id)) {
+          sairDeLandParaCidade(cena.id, agora);
+        }
       },
       salvarPos,
       ganhar: (xp: number, coins: number) => {
@@ -2132,7 +2387,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const passo = passoTutorialAtual(missoesRef.current);
       if (!passo) return null;
       const naV = cena.id === 'vila';
-      const saida = () => ({ x: (cena.w / 2) * T, y: (cena.h - 1) * T });
+      const landT = obterLand(cena.id);
+      const saida = () =>
+        landT
+          ? { x: landT.portalVolta.tx * T, y: landT.portalVolta.ty * T }
+          : { x: (cena.w / 2) * T, y: (cena.h - 1) * T };
       if (passo.id === 'tut_praca') return naV ? { x: PRACA.x, y: PRACA.y } : saida();
       if (passo.id === 'tut_professor') {
         if (cena.id === 'escola') {
@@ -2144,9 +2403,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         return pr ? portaDe(pr) : null;
       }
       if (passo.id === 'tut_monstro') {
-        if (!naV) return saida();
+        if (!naV && !landT) return saida();
         let melhor: { x: number; y: number } | null = null, menor = Infinity;
-        monstros.forEach(m => {
+        obterMonstrosAtuais().forEach(m => {
           if (m.morto) return;
           const d = Math.hypot(m.x - p.x, m.y - p.y);
           if (d < menor) { menor = d; melhor = { x: m.x, y: m.y }; }
@@ -2163,9 +2422,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         return pr ? portaDe(pr) : null;
       }
       if (passo.id === 'tut_notas') {
-        if (!naV) return saida();
+        if (!naV && !landT) return saida();
         let melhor: { x: number; y: number } | null = null, menor = Infinity;
-        notas.forEach(nt => {
+        obterNotasAtuais().forEach(nt => {
           if (nt.respawn > 0) return;
           const d = Math.hypot(nt.x - p.x, nt.y - p.y);
           if (d < menor) { menor = d; melhor = { x: nt.x, y: nt.y }; }
@@ -2177,13 +2436,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
-    let portaAtual: Predio | null = null, npcAtual: Npc | null = null, pertoTelaoAtual = false;
-    let ultimaRegiaoId: RegiaoId = obterRegiao(p.x, p.y).id;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
       const ciclo = obterCicloDiaNoite();
       noiteAtual = ciclo.ehNoite;
-      const naVila = cena.id === 'vila';
+      trocaCenaCd = Math.max(0, trocaCenaCd - dt);
       const pausado = modalAbertoRef.current;
       const st = statusComArma();
       const kitAtual = kitRef.current;
@@ -2205,8 +2462,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       p.buffVel = Math.max(0, p.buffVel - dt);
       p.inv = Math.max(0, p.inv - dt);
 
-      // Dash (botão 💨 Dash ou Shift)
-      if (naVila && !pausado && (botoes.current.dash || k.Shift) && p.cdDash <= 0 && p.dashT <= 0) {
+      const emMapaAntes = cena.id === 'vila' || ehLand(cena.id);
+
+      // Dash (botão 💨 Dash ou Shift) — ativo na cidade e em todas as Lands
+      if (emMapaAntes && !pausado && (botoes.current.dash || k.Shift) && p.cdDash <= 0 && p.dashT <= 0) {
         const ddx = len > .15 ? mx / len : frente[0];
         const ddy = len > .15 ? my / len : frente[1];
         p.dashT = 0.15;
@@ -2263,20 +2522,39 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       distAndada += Math.hypot(p.x - antX, p.y - antY);
 
       // passo 1 do tutorial: chegar na praça andando
-      if (naVila && missoesRef.current.tutorial.tut_praca.prog < 1 && distAndada >= 20 && Math.hypot(p.x - PRACA.x, p.y - PRACA.y) < 58) {
+      if (cena.id === 'vila' && missoesRef.current.tutorial.tut_praca.prog < 1 && distAndada >= 20 && Math.hypot(p.x - PRACA.x, p.y - PRACA.y) < 58) {
         dispararMissaoRef.current({ tipo: 'chegou_praca' });
       }
-      // saiu pela porta da sala: volta para a vila em frente ao prédio
-      if (!naVila && p.y > (cena.h - 1) * T + 4) {
-        const pr = PREDIOS.find(q => q.id === cena.id)!;
-        const pt = portaDe(pr);
-        irPara('vila'); p.x = pt.x; p.y = pt.y + 10; p.dir = 0;
-        tiros.length = 0; zonas.length = 0; rajadas.length = 0; efeitos.length = 0; rastros.length = 0;
-        enviar(agora, true);
+      // Saiu pela porta da sala: volta instantaneamente para a vila fora da área da porta
+      if (cena.id !== 'vila' && !ehLand(cena.id) && trocaCenaCd <= 0 && p.y > (cena.h - 1) * T + 4) {
+        sairDeSalaParaCidade(agora);
+      }
+      // Passou andando por um portal (cidade <-> Land), protegido pelo cooldown trocaCenaCd
+      if (!pausado && trocaCenaCd <= 0) {
+        if (cena.id === 'vila') {
+          for (const pt of PORTAIS_CIDADE) {
+            if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 14) {
+              entrarEmLand(pt.destino, agora);
+              break;
+            }
+          }
+        } else if (ehLand(cena.id)) {
+          const lAtual = LANDS[cena.id];
+          if (Math.hypot(p.x - lAtual.portalVolta.tx * T, p.y - lAtual.portalVolta.ty * T) < 14) {
+            sairDeLandParaCidade(cena.id, agora);
+          }
+        }
       }
 
+      // Flags de cena sempre atualizadas APÓS qualquer troca de cena neste frame!
+      let naVila = cena.id === 'vila';
+      let landAtual = obterLand(cena.id);
+      let naLand = landAtual !== null;
+      let emMapaAberto = naVila || naLand;
+      let naBossCena = cena.id === CENA_BOSS;
+
       const frenteAtual = DIR_VETOR[p.dir] || DIR_VETOR[0];
-      if (naVila && !pausado) {
+      if (emMapaAberto && !pausado) {
         if ((botoes.current.atacar || k[' ']) && p.ataque <= 0) {
           const armaAtual = st.arma;
           const velArma = armaAtual?.velocidade || 1;
@@ -2297,19 +2575,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               vida: Math.max(0.32, alcance / velFlecha),
               dano,
               crit,
-              cor: armaAtual?.corDetalhe || '#fde68a',
+              cor: armaAtual?.cor || '#fde68a',
               empurrao: 10 + empExtra,
               estilo: 'flecha',
             });
-            enviarFx('ataque_arco', p.x, p.y, p.dir, armaAtual?.corDetalhe || '#fde68a', fx, fy);
+            enviarFx('ataque_arco', p.x, p.y, p.dir, armaAtual?.cor || '#fde68a', fx, fy);
           } else if (classeAtual === 'cajado') {
             p.ataque = Math.max(0.25, 0.44 / velArma);
             const velOrbe = 215 * (0.9 + velArma * 0.1);
             const alcance = armaAtual?.alcance || 100;
             const { dano, crit } = rolarDano(1.05);
+            // Bola de energia sai da cápsula do microfone/pedestal
             tiros.push({
-              x: p.x + fx * 6,
-              y: p.y - 10 + fy * 6,
+              x: p.x + fx * 7,
+              y: p.y - 14 + fy * 7,
               vx: fx * velOrbe,
               vy: fy * velOrbe,
               vida: Math.max(0.35, alcance / velOrbe),
@@ -2320,7 +2599,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               estilo: 'energia',
               explodeRaio: 20,
             });
-            enviarFx('ataque_cajado', p.x, p.y, p.dir, armaAtual?.cor || '#c084fc', fx, fy);
+            enviarFx('ataque_cajado', p.x, p.y - 4, p.dir, armaAtual?.cor || '#c084fc', fx, fy);
           } else if (classeAtual === 'martelo') {
             p.ataque = Math.max(0.38, 0.62 / velArma);
             const ax = p.x + fx * 18, ay = p.y - 8 + fy * 18;
@@ -2393,10 +2672,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       }
 
       // Projéteis
+      let monstrosAtivos = obterMonstrosAtuais();
       tiros.forEach(t => {
         t.x += t.vx * dt; t.y += t.vy * dt; t.vida -= dt;
         if (!livre(t.x, t.y + 8)) { t.vida = 0; estourar(t.x, t.y, t.cor, 4); return; }
-        monstros.forEach(m => {
+        monstrosAtivos.forEach(m => {
           if (t.vida <= 0 || m.morto) return;
           if (t.acertados?.has(m)) return;
           if (Math.hypot(m.x - t.x, m.y - 8 - t.y) < 13) {
@@ -2406,7 +2686,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             else t.vida = 0;
           }
         });
-        if (t.vida > 0 && naVila && !boss.morto && !t.acertados?.has('__boss__')) {
+        if (t.vida > 0 && naBossCena && !boss.morto && !t.acertados?.has('__boss__')) {
           if (Math.hypot(boss.x - t.x, boss.y - 14 - t.y) < BOSS_RAIO_HIT) {
             acertarBossLocal(t.dano, t.crit);
             if (t.explodeRaio) estourar(t.x, t.y, t.cor, 5);
@@ -2414,11 +2694,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             else t.vida = 0;
           }
         }
-        if (t.vida > 0 && naVila && !estaNaZonaSegura(cena.id, p.x, p.y)) {
+        if (t.vida > 0 && !estaNaZonaSegura(cena.id)) {
           outros.forEach((o, id) => {
-            if (t.vida <= 0 || o.cena !== 'vila') return;
+            if (t.vida <= 0 || o.cena !== cena.id) return;
             if (ehDoGrupo(id)) return;
-            if (estaNaZonaSegura(o.cena, o.x, o.y)) return;
+            if (estaNaZonaSegura(o.cena)) return;
             if (t.acertados?.has(id)) return;
             if (Math.hypot(o.x - t.x, o.y - 8 - t.y) < 14) {
               enviarHit(id, o, t.dano, t.crit, t.empurrao || 14, t.x - t.vx * 0.05, t.y - t.vy * 0.05);
@@ -2440,35 +2720,51 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (rastros[i].vida <= 0) rastros.splice(i, 1);
       }
 
-      // notas musicais douradas coletáveis
-      if (naVila) notas.forEach(nt => {
+      // notas musicais douradas coletáveis (na cidade e nas Lands)
+      let notasAtivas = obterNotasAtuais();
+      if (emMapaAberto) notasAtivas.forEach(nt => {
         if (nt.respawn > 0) {
           nt.respawn -= dt;
-          if (nt.respawn <= 0) { const pos = novaPosNota(); nt.x = pos.x; nt.y = pos.y; nt.respawn = 0; }
+          if (nt.respawn <= 0) {
+            const pos = landAtual ? sortearPosNaLand(landAtual.id, true) : novaPosNota();
+            nt.x = pos.x; nt.y = pos.y; nt.respawn = 0;
+          }
           return;
         }
         nt.fase += dt * 4;
         if (!pausado && Math.hypot(p.x - nt.x, p.y - nt.y) < 16) {
           nt.respawn = 25;
           estourar(nt.x, nt.y - 6, '#ffe066', 8);
-          ganhar(3, 2, nt.x, nt.y);
+          const xpN = landAtual ? Math.round(3 * landAtual.multXp) : 3;
+          const coinsN = landAtual ? Math.round(2 * landAtual.multCoins) : 2;
+          ganhar(xpN, coinsN, nt.x, nt.y);
           dispararMissaoRef.current({ tipo: 'coletou_nota' });
         }
       });
-      // baús musicais na vila (dão moedas + item de raid garantido)
-      if (naVila) baus.forEach(b => {
+      // baús musicais (na cidade e nas Lands: moedas + chance de item de raid)
+      let bausAtivos = obterBausAtuais();
+      if (emMapaAberto) bausAtivos.forEach(b => {
         if (b.respawn > 0) {
           b.respawn -= dt;
-          if (b.respawn <= 0) { const pos = novaPosBau(); b.x = pos.x; b.y = pos.y; b.respawn = 0; }
+          if (b.respawn <= 0) {
+            const pos = landAtual ? sortearPosNaLand(landAtual.id, true) : novaPosBau();
+            b.x = pos.x; b.y = pos.y; b.respawn = 0;
+          }
           return;
         }
         b.fase += dt * 3;
         if (!pausado && Math.hypot(p.x - b.x, p.y - b.y) < 18) {
-          b.respawn = 75;
-          const moedasBau = 10 + Math.floor(Math.random() * 7);
+          b.respawn = landAtual ? 55 : 75;
+          const minM = landAtual ? landAtual.moedasBauMin : 8;
+          const maxM = landAtual ? landAtual.moedasBauMax : 14;
+          const moedasBau = minM + Math.floor(Math.random() * (maxM - minM + 1));
+          const xpBau = landAtual ? Math.round(8 * landAtual.multXp) : 6;
           estourar(b.x, b.y - 6, '#facc15', 14);
-          ganhar(6, moedasBau, b.x, b.y);
-          ganharItemRaid(b.x, b.y, true);
+          ganhar(xpBau, moedasBau, b.x, b.y);
+          const chanceItem = landAtual ? landAtual.chanceRaidBau : 0.35;
+          if (Math.random() < chanceItem) {
+            ganharItemRaid(b.x, b.y, true);
+          }
         }
       });
 
@@ -2476,14 +2772,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const velPatrulha = ciclo.ehNoite ? 24 : 18;
       const visaoMonstro = ciclo.ehNoite ? 115 : 90;
       const danoMonstroBase = (6 + Math.floor(est.nivel / 2)) * (ciclo.ehNoite ? 1.35 : 1);
-      if (naVila && !pausado) {
-        for (let i = monstros.length - 1; i >= 0; i--) {
-          const m = monstros[i];
+      if (emMapaAberto && !pausado) {
+        for (let i = monstrosAtivos.length - 1; i >= 0; i--) {
+          const m = monstrosAtivos[i];
           if (m.morto) {
             m.morto -= dt;
             if (m.morto <= -4) {
-              if (m.invocadoBoss) monstros.splice(i, 1);
-              else monstros[i] = novoMonstro(ciclo.ehNoite, m.regiao);
+              if (m.invocadoBoss) monstrosAtivos.splice(i, 1);
+              else if (m.landId) monstrosAtivos[i] = novoMonstroLand(m.landId, ciclo.ehNoite);
+              else monstrosAtivos[i] = novoMonstroVila(ciclo.ehNoite, m.regiao);
             }
             continue;
           }
@@ -2496,8 +2793,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
           const fatorLento = m.lento > 0 ? 0.45 : 1;
           const d = Math.hypot(p.x - m.x, p.y - m.y);
-          const naPraca = estaNaZonaSegura(cena.id, p.x, p.y);
-          if (d < visaoMonstro && !naPraca) {
+          const protegidoNaPraca = naVila && estaNaPracaSegura(p.x, p.y);
+          if (d < visaoMonstro && !protegidoNaPraca) {
             m.vx = (p.x - m.x) / Math.max(1, d) * velPerseguir * fatorLento;
             m.vy = (p.y - m.y) / Math.max(1, d) * velPerseguir * fatorLento;
           } else if (m.t <= 0) {
@@ -2507,8 +2804,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             m.vy = Math.sin(a) * velPatrulha * fatorLento;
           }
           const nx = m.x + m.vx * dt, ny = m.y + m.vy * dt;
-          if (okVila(nx, m.y) && (m.invocadoBoss || !estaNaArenaBoss(nx, m.y, 6))) m.x = nx;
-          if (okVila(m.x, ny) && (m.invocadoBoss || !estaNaArenaBoss(m.x, ny, 6))) m.y = ny;
+          const bloqueioBoss = naBossCena && !m.invocadoBoss && estaNaArenaBossLand(nx, m.y, 6);
+          const bloqueioBossY = naBossCena && !m.invocadoBoss && estaNaArenaBossLand(m.x, ny, 6);
+          const bloqueioPracaX = naVila && estaNaPracaSegura(nx, m.y);
+          const bloqueioPracaY = naVila && estaNaPracaSegura(m.x, ny);
+          if (okCena(nx, m.y) && !bloqueioBoss && !bloqueioPracaX) m.x = nx;
+          if (okCena(m.x, ny) && !bloqueioBossY && !bloqueioPracaY) m.y = ny;
           if (d < 12 && p.inv <= 0 && p.dashT <= 0) {
             const danoReal = Math.max(1, Math.round(danoMonstroBase * m.danoMult));
             p.hp -= danoReal;
@@ -2518,11 +2819,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
       }
 
-      // ===== BOSS MUSICAL NAS RUÍNAS DO SILÊNCIO =====
-      const jogadoresArena = naVila ? obterJogadoresNaAreaBoss() : [];
+      // ===== BOSS MUSICAL NOS PICOS DO ECO (Land Nv 15+) =====
+      const jogadoresArena = naBossCena ? obterJogadoresNaAreaBoss() : [];
       const souDonoBoss = jogadoresArena.length > 0 && jogadoresArena[0].id === meuId;
       boss.hit = Math.max(0, boss.hit - dt);
-      if (naVila) {
+      if (naBossCena) {
         if (boss.morto) {
           if (souDonoBoss || jogadoresArena.length === 0) {
             boss.respawn = Math.max(0, boss.respawn - dt);
@@ -2530,7 +2831,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               renascerBoss(boss, boss.bossIdx, Math.max(1, jogadoresArena.length));
               if (souDonoBoss) {
                 enviarEstadoBoss(agora, true);
-                mostrarAvisoRef.current(`👑 ${obterBossDef(boss.bossIdx).nome} despertou nas Ruínas!`);
+                mostrarAvisoRef.current(`👑 ${obterBossDef(boss.bossIdx).nome} despertou nos Picos do Eco!`);
               }
             } else if (souDonoBoss) {
               enviarEstadoBoss(agora);
@@ -2539,7 +2840,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         } else {
           const defBoss = obterBossDef(boss.bossIdx);
           if (souDonoBoss) {
-            // Escala HP conforme mais jogadores entram na área do boss
             if (jogadoresArena.length > boss.escalaJogadores) {
               const antigoMax = Math.max(1, boss.hpMax);
               boss.escalaJogadores = jogadoresArena.length;
@@ -2547,7 +2847,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               boss.hp = Math.min(novoMax, Math.round(boss.hp * (novoMax / antigoMax)));
               boss.hpMax = novoMax;
             }
-            // Persegue suavemente o jogador mais próximo dentro da arena
             let alvoMaisPerto = jogadoresArena[0];
             let menorDist = Infinity;
             jogadoresArena.forEach(j => {
@@ -2558,7 +2857,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               const velB = defBoss.velocidade * (boss.fase === 2 ? 1.25 : 1);
               const nbx = boss.x + ((alvoMaisPerto.x - boss.x) / menorDist) * velB * dt;
               const nby = boss.y + ((alvoMaisPerto.y - boss.y) / menorDist) * velB * dt;
-              if (Math.hypot(nbx - ARENA_BOSS.x, nby - ARENA_BOSS.y) <= ARENA_BOSS.raioPx - 24) {
+              if (Math.hypot(nbx - ARENA_BOSS_LAND.x, nby - ARENA_BOSS_LAND.y) <= ARENA_BOSS_LAND.raioPx - 20) {
                 boss.x = nbx;
                 boss.y = nby;
               }
@@ -2576,7 +2875,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             }
             boss.cdAtaque -= dt;
             if (boss.cdAtaque <= 0 && jogadoresArena.length > 0) {
-              const invAtuais = monstros.filter(m => m.invocadoBoss && !m.morto).length;
+              const invAtuais = obterEstadoLand(CENA_BOSS).monstros.filter(m => m.invocadoBoss && !m.morto).length;
               const opcoes: BossAtaque[] = invAtuais < 4 ? ['circulo', 'ondas', 'invocar'] : ['circulo', 'ondas'];
               const escolha = opcoes[Math.floor(Math.random() * opcoes.length)];
               boss.ataque = escolha;
@@ -2590,8 +2889,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 });
                 while (alvos.length < limiteAlvos) {
                   const a = Math.random() * Math.PI * 2;
-                  const r = 35 + Math.random() * (ARENA_BOSS.raioPx - 65);
-                  alvos.push([Math.round(ARENA_BOSS.x + Math.cos(a) * r), Math.round(ARENA_BOSS.y + Math.sin(a) * r)]);
+                  const r = 30 + Math.random() * Math.max(24, ARENA_BOSS_LAND.raioPx - 50);
+                  alvos.push([Math.round(ARENA_BOSS_LAND.x + Math.cos(a) * r), Math.round(ARENA_BOSS_LAND.y + Math.sin(a) * r)]);
                 }
                 adicionarAvisosCirculoBoss(boss, alvos);
                 boss.ataqueTimer = 1.25;
@@ -2612,9 +2911,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             }
             enviarEstadoBoss(agora);
           } else if (jogadoresArena.length === 0) {
-            // Sem ninguém na arena: volta ao centro e recupera vida devagar
-            boss.x += (ARENA_BOSS.x - boss.x) * Math.min(1, dt * 2);
-            boss.y += (ARENA_BOSS.y - boss.y) * Math.min(1, dt * 2);
+            boss.x += (ARENA_BOSS_LAND.x - boss.x) * Math.min(1, dt * 2);
+            boss.y += (ARENA_BOSS_LAND.y - boss.y) * Math.min(1, dt * 2);
             boss.tx = boss.x; boss.ty = boss.y;
             if (boss.hp < boss.hpMax) {
               boss.hp = Math.min(boss.hpMax, boss.hp + dt * 35);
@@ -2627,12 +2925,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               }
             }
           } else {
-            // Cliente não-dono interpola posição suavemente
             boss.x += (boss.tx - boss.x) * Math.min(1, dt * 8);
             boss.y += (boss.ty - boss.y) * Math.min(1, dt * 8);
           }
 
-          // Atualiza círculos avisados do boss (para todos os jogadores)
           for (let i = boss.avisos.length - 1; i >= 0; i--) {
             const av = boss.avisos[i];
             av.t += dt;
@@ -2651,13 +2947,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             if (av.t >= av.duracao + 0.18) boss.avisos.splice(i, 1);
           }
 
-          // Atualiza ondas de notas do boss
           for (let i = boss.notas.length - 1; i >= 0; i--) {
             const nt = boss.notas[i];
             nt.x += nt.vx * dt;
             nt.y += nt.vy * dt;
             nt.vida -= dt;
-            if (!okVila(nt.x, nt.y)) { boss.notas.splice(i, 1); continue; }
+            if (!okLand(CENA_BOSS, nt.x, nt.y)) { boss.notas.splice(i, 1); continue; }
             if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - nt.x, p.y - 8 - nt.y) < 13) {
               p.hp -= nt.dano;
               p.inv = 0.65;
@@ -2668,7 +2963,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             if (nt.vida <= 0) boss.notas.splice(i, 1);
           }
 
-          // Contato físico direto com o corpo do boss
           if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - boss.x, p.y - boss.y) < 20) {
             const danoCont = Math.round(defBoss.danoBase * 0.75);
             p.hp -= danoCont;
@@ -2710,25 +3004,63 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         p.x = PRACA.x;
         p.y = PRACA.y;
         p.inv = 1.5;
-        p.dashT = 0;
-        p.kbVx = 0;
-        p.kbVy = 0;
-        textos.push({ x: p.x, y: p.y - 30, txt: 'De volta à praça', cor: '#fff', vida: 1.5 });
+        trocaCenaCd = 0.7;
+        limparEfeitosCena();
+        ultimaRegiaoId = obterRegiao(p.x, p.y).id;
+        naVila = true;
+        landAtual = null;
+        naLand = false;
+        emMapaAberto = true;
+        naBossCena = false;
+        monstrosAtivos = monstrosVila;
+        notasAtivas = notasVila;
+        bausAtivos = bausVila;
+        textos.push({ x: p.x, y: p.y - 30, txt: 'De volta à cidade segura', cor: '#4ade80', vida: 1.5 });
         enviar(agora, true);
+        atualizarHudAgora();
       }
       p.hp = Math.min(st.hpMax, p.hp + dt * st.regenHp);
       textos.forEach(t => { t.vida -= dt; t.y -= dt * 18; });
       for (let i = textos.length - 1; i >= 0; i--) if (textos[i].vida <= 0) textos.splice(i, 1);
       parts.forEach(q => { q.vida -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 160 * dt; });
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida <= 0) parts.splice(i, 1);
-      // porta / NPC / telão por perto
-      portaAtual = null; npcAtual = null; pertoTelaoAtual = false;
+      // porta / portal / NPC / telão por perto
+      portaAtual = null; npcAtual = null; pertoTelaoAtual = false; portalCidadePerto = null; portalPertoAtual = null;
       if (naVila) {
         PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
         if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
         pertoTelaoAtual = estaPertoDoTelao(p.x, p.y);
+        for (const pt of PORTAIS_CIDADE) {
+          if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 34) {
+            portalCidadePerto = pt;
+            const ld = LANDS[pt.destino];
+            portalPertoAtual = {
+              id: pt.id,
+              titulo: ld.nome,
+              subtitulo: `${ld.nivelTexto} · ⚔️ PVP`,
+              icone: ld.icone,
+              cor: ld.cor,
+            };
+            break;
+          }
+        }
+      } else if (landAtual) {
+        const pvX = landAtual.portalVolta.tx * T;
+        const pvY = landAtual.portalVolta.ty * T;
+        if (Math.hypot(p.x - pvX, p.y - pvY) < 34) {
+          portalPertoAtual = {
+            id: `volta_${landAtual.id}`,
+            titulo: 'Cidade Segura',
+            subtitulo: '🛡️ Sem PVP',
+            icone: '🛡️',
+            cor: '#4ade80',
+            ehVolta: true,
+          };
+        }
       } else {
-        SALAS[cena.id].npcs.forEach(n => { if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n; });
+        SALAS[cena.id]?.npcs.forEach(n => {
+          if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n;
+        });
       }
 
       const mapaW = cena.w * T, mapaH = cena.h * T;
@@ -2736,9 +3068,18 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const camY = mapaH <= VH ? (mapaH - VH) / 2 : Math.max(0, Math.min(mapaH - VH, p.y - VH / 2));
       // efeitos de ambiente
       const maxAmb = bonito ? 10 : 4;
-      if (naVila && ambiente.length < maxAmb && Math.random() < dt * (bonito ? 3 : 1.2)) ambiente.push({ x: camX + Math.random() * VW, y: camY + VH + 4, vx: (Math.random() - .5) * 8, vy: -14 - Math.random() * 8, vida: 6, cor: ['#ffffff', '#ffe066', '#ffd1e8'][Math.floor(Math.random() * 3)], tam: 1 });
+      if (emMapaAberto && ambiente.length < maxAmb && Math.random() < dt * (bonito ? 3 : 1.2)) {
+        const coresAmb = landAtual?.id === 'land_picos'
+          ? ['#ffffff', '#bae6fd', '#e0f2fe']
+          : landAtual?.id === 'land_pantano'
+            ? ['#a3e635', '#5eead4', '#d8b4fe']
+            : landAtual?.id === 'land_deserto'
+              ? ['#fde68a', '#fbbf24', '#fed7aa']
+              : ['#ffffff', '#ffe066', '#ffd1e8'];
+        ambiente.push({ x: camX + Math.random() * VW, y: camY + VH + 4, vx: (Math.random() - .5) * 8, vy: -14 - Math.random() * 8, vida: 6, cor: coresAmb[Math.floor(Math.random() * coresAmb.length)], tam: 1 });
+      }
       ambiente.forEach(q => { q.vida -= dt; q.x += q.vx * dt + Math.sin(agora / 600 + q.y) * .2; q.y += q.vy * dt; });
-      for (let i = ambiente.length - 1; i >= 0; i--) if (ambiente[i].vida <= 0 || !naVila) ambiente.splice(i, 1);
+      for (let i = ambiente.length - 1; i >= 0; i--) if (ambiente[i].vida <= 0 || !emMapaAberto) ambiente.splice(i, 1);
 
       // ===== desenho =====
       c.setTransform(E, 0, 0, E, 0, 0);
@@ -2791,6 +3132,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             c.fillText(pl.subtitulo, X, Y);
           }
         });
+      }
+      if (naBossCena) {
         desenharPedestalRespawnBoss(c, boss, agora);
         desenharAvisosBoss(c, boss, agora);
       }
@@ -2823,10 +3166,57 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       });
 
       const ents: { y: number; d: () => void }[] = [];
-      if (naVila) monstros.forEach(m => {
+      // Portais da Cidade -> Lands
+      if (naVila) {
+        PORTAIS_CIDADE.forEach(pt => {
+          const px = pt.tx * T, py = pt.ty * T;
+          if (px < camX - 48 || px > camX + VW + 48 || py < camY - 48 || py > camY + VH + 64) return;
+          const ld = LANDS[pt.destino];
+          const perto = portalCidadePerto?.id === pt.id;
+          ents.push({
+            y: py,
+            d: () =>
+              desenharPortal(
+                c,
+                px,
+                py,
+                ld.corPortal,
+                ld.corPortalClaro,
+                `${ld.icone} ${ld.nome}`,
+                `${ld.nivelTexto}${ld.temBoss ? ' · 👑 Boss' : ' · ⚔️ PVP'}`,
+                agora,
+                perto,
+              ),
+          });
+        });
+      }
+      // Portal de volta para a Cidade dentro de cada Land
+      if (landAtual) {
+        const px = landAtual.portalVolta.tx * T;
+        const py = landAtual.portalVolta.ty * T;
+        if (px >= camX - 48 && px <= camX + VW + 48 && py >= camY - 48 && py <= camY + VH + 64) {
+          const perto = Boolean(portalPertoAtual?.ehVolta);
+          ents.push({
+            y: py,
+            d: () =>
+              desenharPortal(
+                c,
+                px,
+                py,
+                '#10b981',
+                '#a7f3d0',
+                '🛡️ Cidade Segura',
+                'Voltar à Vila',
+                agora,
+                perto,
+              ),
+          });
+        }
+      }
+      if (emMapaAberto) monstrosAtivos.forEach(m => {
         if (m.morto || m.x < camX - 20 || m.x > camX + VW + 20 || m.y < camY - 20 || m.y > camY + VH + 20) return;
         ents.push({ y: m.y, d: () => {
-          const pal = MONSTROS[m.cor];
+          const pal = m.paletaLand || MONSTROS[m.cor];
           const sq = Math.sin(m.fase), mw = 14 + sq * 1.5, mh = 11 - sq * 1.5, pulo = Math.max(0, sq) * 3;
           const X = Math.round(m.x - mw / 2), Y = Math.round(m.y - mh - pulo);
           c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(m.x - 7, m.y - 1, 14, 3);
@@ -2838,10 +3228,22 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = m.hit > 0 ? '#ffffff' : (m.lento > 0 ? '#a855f7' : pal.cor); c.fillRect(X, Y + 1, mw, mh - 1); c.fillRect(X + 2, Y, mw - 4, 2);
           if (m.hit <= 0) { c.fillStyle = pal.escuro; c.fillRect(X, Y + mh - 3, mw, 2); c.fillStyle = pal.claro; c.fillRect(X + 2, Y + 2, 3, 2); }
           const oy = Y + Math.round(mh / 2) - 1;
-          c.fillStyle = ciclo.ehNoite ? '#ffe082' : '#fff'; c.fillRect(m.x - 5, oy, 4, 4); c.fillRect(m.x + 1, oy, 4, 4);
-          c.fillStyle = ciclo.ehNoite ? '#d50000' : '#1d120d'; c.fillRect(m.x - 3, oy + 1, 2, 3); c.fillRect(m.x + 3, oy + 1, 2, 3);
+          c.fillStyle = ciclo.ehNoite || m.landId === 'land_pantano' ? '#ffe082' : '#fff'; c.fillRect(m.x - 5, oy, 4, 4); c.fillRect(m.x + 1, oy, 4, 4);
+          c.fillStyle = ciclo.ehNoite || m.landId === 'land_deserto' ? '#d50000' : '#1d120d'; c.fillRect(m.x - 3, oy + 1, 2, 3); c.fillRect(m.x + 3, oy + 1, 2, 3);
           c.fillStyle = '#1d120d'; c.fillRect(m.x + 3, Y - 7, 1, 6); c.fillRect(m.x + 1, Y - 3, 3, 2);
-          if (m.regiao === 'ruinas' || m.invocadoBoss) {
+          if (m.paletaLand) {
+            // Adorno temático por Land (folha/chifre/cristal de gelo)
+            c.fillStyle = m.paletaLand.detalhe;
+            if (m.landId === 'land_picos') {
+              c.fillRect(m.x - 3, Y - 4, 2, 4); c.fillRect(m.x + 1, Y - 5, 2, 5);
+            } else if (m.landId === 'land_deserto') {
+              c.fillRect(m.x - 5, Y - 3, 2, 3); c.fillRect(m.x + 3, Y - 3, 2, 3);
+            } else if (m.landId === 'land_pantano') {
+              c.fillRect(m.x - 4, Y - 2, 3, 2); c.fillRect(m.x + 1, Y - 2, 3, 2);
+            } else {
+              c.fillRect(m.x - 2, Y - 4, 4, 3);
+            }
+          } else if (m.regiao === 'ruinas' || m.invocadoBoss) {
             c.fillStyle = m.invocadoBoss ? '#c084fc' : '#f87171';
             c.fillRect(m.x - 5, Y - 3, 2, 3); c.fillRect(m.x + 3, Y - 3, 2, 3);
           } else if (m.regiao === 'floresta' || m.regiao === 'lago') {
@@ -2857,7 +3259,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (m.hp < m.max) { c.fillStyle = '#1d120d'; c.fillRect(m.x - 8, Y - 10, 16, 3); c.fillStyle = '#ff5252'; c.fillRect(m.x - 7, Y - 9, 14 * Math.max(0, m.hp) / m.max, 1); }
         } });
       });
-      if (naVila) notas.forEach(nt => {
+      if (emMapaAberto) notasAtivas.forEach(nt => {
         if (nt.respawn > 0 || nt.x < camX - 16 || nt.x > camX + VW + 16 || nt.y < camY - 16 || nt.y > camY + VH + 16) return;
         ents.push({ y: nt.y, d: () => {
           const fl = Math.sin(nt.fase) * 2;
@@ -2872,7 +3274,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = '#fff9c4'; c.fillRect(nx - 3, ny - 1, 2, 1);
         } });
       });
-      if (naVila) baus.forEach(b => {
+      if (emMapaAberto) bausAtivos.forEach(b => {
         if (b.respawn > 0 || b.x < camX - 18 || b.x > camX + VW + 18 || b.y < camY - 18 || b.y > camY + VH + 18) return;
         ents.push({ y: b.y, d: () => {
           const bx = Math.round(b.x), by = Math.round(b.y);
@@ -2916,7 +3318,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           d: () => desenharTelaoNoMapa(c, telaoCv, agora, estaPerto),
         });
       }
-      if (!naVila) SALAS[cena.id].npcs.forEach(n => {
+      if (!emMapaAberto) SALAS[cena.id]?.npcs.forEach(n => {
         const nx = n.x * T + 8, ny = n.y * T + 14;
         ents.push({ y: ny, d: () => {
           desenharBoneco(c, n.visual, nx, ny, 0, 0);
@@ -2931,6 +3333,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       });
       ents.push({ y: p.y, d: () => {
         if (p.inv > 0 && p.dashT <= 0 && Math.floor(agora / 80) % 2) return;
+        const minhaAura = minhaAuraRef.current;
+        const offCoroa = minhaAura === 1 ? 5 : 0;
+        desenharAuraBaseTop5(c, minhaAura, p.x, p.y, agora);
         if (p.buffVel > 0) {
           c.strokeStyle = 'rgba(94,234,212,0.7)';
           c.lineWidth = 1.5;
@@ -2938,13 +3343,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
         const passoP = len > .15 ? p.passo : 0;
         desenharBoneco(c, salvo.visual, p.x, p.y, p.dir, passoP);
-        desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12);
+        desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12, 1, agora);
+        desenharAuraTopoTop5(c, minhaAura, p.x, p.y, agora);
         c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
         const tw = c.measureText(meuNome).width + 6;
-        c.fillStyle = 'rgba(29,18,13,.75)'; c.fillRect(p.x - tw / 2, p.y - 36, tw, 8);
-        c.fillStyle = '#fff'; c.fillText(meuNome, p.x, p.y - 30);
+        c.fillStyle = 'rgba(29,18,13,.75)'; c.fillRect(p.x - tw / 2, p.y - 36 - offCoroa, tw, 8);
+        c.fillStyle = minhaAura === 1 ? '#fef08a' : '#fff'; c.fillText(meuNome, p.x, p.y - 30 - offCoroa);
       } });
-      if (naVila && !boss.morto && boss.x >= camX - 48 && boss.x <= camX + VW + 48 && boss.y >= camY - 48 && boss.y <= camY + VH + 64) {
+      if (naBossCena && !boss.morto && boss.x >= camX - 48 && boss.x <= camX + VW + 48 && boss.y >= camY - 48 && boss.y <= camY + VH + 64) {
         ents.push({ y: boss.y, d: () => desenharBoss(c, boss, agora) });
       }
       desenharOutros(ents, agora, dt, camX, camY);
@@ -2952,7 +3358,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ents.sort((a, b) => a.y - b.y).forEach(e => e.d());
 
       efeitos.forEach(ef => desenharEfeitoVisual(c, ef));
-      if (naVila) desenharNotasBoss(c, boss);
+      if (naBossCena) desenharNotasBoss(c, boss);
 
       tiros.forEach(t => {
         if (t.estilo === 'raio') {
@@ -2966,14 +3372,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = t.cor; c.fillRect(t.x - 3, t.y - 4, 6, 8);
           c.fillStyle = '#1d120d'; c.fillRect(t.x - 1, t.y - 4, 2, 4);
         } else if (t.estilo === 'flecha') {
+          // Flecha-nota musical disparada pelo arco de cordas
           const ang = Math.atan2(t.vy, t.vx);
           c.save();
           c.translate(t.x, t.y);
           c.rotate(ang);
-          c.fillStyle = '#1d120d'; c.fillRect(-6, -2, 12, 4);
-          c.fillStyle = '#fef3c7'; c.fillRect(-5, -1, 8, 2);
-          c.fillStyle = t.cor; c.fillRect(2, -1.5, 4, 3);
-          c.fillStyle = '#f87171'; c.fillRect(-6, -1.5, 2, 3);
+          c.fillStyle = '#1d120d';
+          c.fillRect(-6, -2, 10, 4);
+          c.fillRect(1, -4, 6, 6);
+          c.fillRect(-6, -4, 3, 3);
+          c.fillStyle = t.cor;
+          c.fillRect(-5, -1, 8, 2);
+          c.fillRect(2, -3, 4, 4);
+          c.fillRect(-5, -3, 2, 2);
+          c.fillStyle = '#ffffff';
+          c.fillRect(3, -2, 1.5, 1.5);
           c.restore();
         } else if (t.estilo === 'energia') {
           c.fillStyle = 'rgba(192,132,252,.35)';
@@ -3000,16 +3413,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const a = Math.abs(Math.sin(b.f)) * 2 + .5;
           c.fillStyle = b.cor; c.fillRect(b.x - a - 1, b.y - 1, a, 2); c.fillRect(b.x + 1, b.y - 1, a, 2); c.fillStyle = '#1d120d'; c.fillRect(b.x, b.y - 1, 1, 3);
         });
+      }
+      if (emMapaAberto) {
         ambiente.forEach(q => { c.globalAlpha = Math.min(.8, q.vida / 2); c.fillStyle = q.cor; c.fillRect(q.x, q.y, 2, 2); c.fillRect(q.x + 1, q.y - 4, 1, 4); c.fillRect(q.x + 1, q.y - 4, 2, 1); });
         c.globalAlpha = 1;
+      }
+      if (naVila) {
         nuvens.forEach(n => {
           n.x += dt * 6; if (n.x > MW * T + n.r) n.x = -n.r;
           c.fillStyle = 'rgba(20,30,60,.10)';
           c.beginPath(); c.ellipse(n.x, n.y, n.r, n.r * .55, 0, 0, 6.28); c.ellipse(n.x + n.r * .6, n.y + 6, n.r * .7, n.r * .4, 0, 0, 6.28); c.fill();
         });
       }
-      // Ciclo de dia e noite + luzes à noite (somente na vila; dentro das salas não escurece)
-      if (naVila && ciclo.alphaOverlay > 0.005) {
+      // Ciclo de dia e noite + luzes à noite (na cidade e nas Lands; dentro das salas não escurece)
+      if (emMapaAberto && ciclo.alphaOverlay > 0.005) {
         c.fillStyle = ciclo.corOverlay;
         c.fillRect(Math.round(camX) - 2, Math.round(camY) - 2, VW + 4, VH + 4);
       }
@@ -3088,12 +3505,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       c.globalAlpha = 1;
       c.restore();
 
-      // Marcadores verdes na borda da tela para membros do grupo fora da câmera
-      if (naVila && grupoMembros.length > 1) {
+      // Marcadores verdes na borda da tela para membros do grupo na mesma cena
+      if (emMapaAberto && grupoMembros.length > 1) {
         grupoMembros.forEach(id => {
           if (id === meuId) return;
           const o = outros.get(id);
-          if (!o || o.cena !== 'vila') return;
+          if (!o || o.cena !== cena.id) return;
           const sxG = o.x - camX;
           const syG = o.y - camY;
           if (sxG >= 10 && sxG <= VW - 10 && syG >= 10 && syG <= VH - 10) return;
@@ -3134,10 +3551,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           sincronizarGrupoUI();
         }
         atualizarHudAgora();
-        setPorta(portaAtual); setNpc(npcAtual); setPertoTelao(pertoTelaoAtual); setOnline(1 + outros.size);
+        setPorta(portaAtual); setPortalPerto(portalPertoAtual); setNpc(npcAtual); setPertoTelao(pertoTelaoAtual); setOnline(1 + outros.size);
         const listaOnline: JogadorOnlineItem[] = [];
         outros.forEach((o, id) => {
-          const localNome = o.cena === 'vila' ? obterRegiao(o.x, o.y).nome : (SALAS[o.cena]?.nome || 'Sala');
+          const localNome = o.cena === 'vila'
+            ? obterRegiao(o.x, o.y).nome
+            : ehLand(o.cena)
+              ? `${LANDS[o.cena].icone} ${LANDS[o.cena].nome}`
+              : (SALAS[o.cena]?.nome || 'Sala');
           listaOnline.push({
             id,
             nome: o.nome,
@@ -3150,8 +3571,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           });
         });
         setJogadoresOnline(listaOnline);
-        const distBoss = naVila ? Math.hypot(p.x - ARENA_BOSS.x, p.y - ARENA_BOSS.y) : Infinity;
-        if (naVila && distBoss <= RAIO_AREA_BOSS + 40) {
+        const distBoss = naBossCena ? Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) : Infinity;
+        if (naBossCena && distBoss <= RAIO_AREA_BOSS + 60) {
           const defB = obterBossDef(boss.bossIdx);
           setBossHud({
             visivel: true,
@@ -3202,6 +3623,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       setConviteGrupo(null);
       setConvidadosRecentes([]);
       setJogadoresOnline([]);
+      setPortalPerto(null);
       setBossHud(null);
     };
   }, [criando, salvo, retrato, qualidade]);
@@ -3420,6 +3842,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         conviteGrupo={conviteGrupo}
         bossHud={bossHud}
         porta={porta}
+        portalPerto={portalPerto}
         npc={npc}
         pertoTelao={pertoTelao}
         bannerRegiao={bannerRegiao}
@@ -3438,6 +3861,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         onAbrirRanking={() => setAbrirRanking(true)}
         onSair={onSair}
         onEntrarPorta={pr => comandos.current?.entrar(pr)}
+        onUsarPortal={() => comandos.current?.usarPortal()}
         onFalarNpc={falarCom}
         onAceitarConvite={() => comandos.current?.aceitarConvite()}
         onRecusarConvite={() => comandos.current?.recusarConvite()}
@@ -3537,7 +3961,7 @@ function BonecoPreview({ visual, classe, armaId }: { visual: Visual; classe?: Cl
     const tick = (t: number) => {
       c.clearRect(0, 0, cv.width, cv.height);
       desenharBoneco(c, visual, 40, 72, 0, t / 170, 2.6);
-      desenharArmaNaMao(c, classe, armaId, 40, 72, 0, t / 170, false, 2.6);
+      desenharArmaNaMao(c, classe, armaId, 40, 72, 0, t / 170, false, 2.6, t);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

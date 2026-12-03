@@ -1,6 +1,7 @@
-// Sistema de Bosses musicais nas Ruínas do Silêncio + desenho leve em canvas.
+// Sistema de Bosses musicais nos Picos do Eco (Land Nv 15+) + desenho leve em canvas.
 
-import { ARENA_BOSS, bolha } from './desenho';
+import { bolha } from './desenho';
+import { ARENA_BOSS_LAND } from './lands';
 
 export type BossAtaque = 'idle' | 'circulo' | 'ondas' | 'invocar';
 
@@ -65,7 +66,7 @@ export const BOSSES_LISTA: BossDef[] = [
 ];
 
 export const BOSS_RESPAWN_SEG = 180; // 3 minutos
-export const RAIO_AREA_BOSS = 270;
+export const RAIO_AREA_BOSS = 210;
 export const BOSS_RAIO_HIT = 26;
 
 export type AvisoCirculoBoss = {
@@ -161,10 +162,10 @@ export function criarEstadoBoss(bossIdx = 0): BossEstado {
   const hpMax = calcularHpMaxBoss(bossIdx, 1);
   return {
     bossIdx,
-    x: ARENA_BOSS.x,
-    y: ARENA_BOSS.y,
-    tx: ARENA_BOSS.x,
-    ty: ARENA_BOSS.y,
+    x: ARENA_BOSS_LAND.x,
+    y: ARENA_BOSS_LAND.y,
+    tx: ARENA_BOSS_LAND.x,
+    ty: ARENA_BOSS_LAND.y,
     hp: hpMax,
     hpMax,
     escalaJogadores: 1,
@@ -190,10 +191,10 @@ export function renascerBoss(b: BossEstado, proximoIdx: number, jogadoresPerto =
   const escala = Math.max(1, jogadoresPerto);
   const hpMax = calcularHpMaxBoss(proximoIdx, escala);
   b.bossIdx = proximoIdx % BOSSES_LISTA.length;
-  b.x = ARENA_BOSS.x;
-  b.y = ARENA_BOSS.y;
-  b.tx = ARENA_BOSS.x;
-  b.ty = ARENA_BOSS.y;
+  b.x = ARENA_BOSS_LAND.x;
+  b.y = ARENA_BOSS_LAND.y;
+  b.tx = ARENA_BOSS_LAND.x;
+  b.ty = ARENA_BOSS_LAND.y;
   b.hp = hpMax;
   b.hpMax = hpMax;
   b.escalaJogadores = escala;
@@ -303,8 +304,8 @@ export function desenharNotasBoss(c: CanvasRenderingContext2D, b: BossEstado): v
 
 export function desenharPedestalRespawnBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: number): void {
   if (!b.morto) return;
-  const cx = Math.round(ARENA_BOSS.x);
-  const cy = Math.round(ARENA_BOSS.y);
+  const cx = Math.round(ARENA_BOSS_LAND.x);
+  const cy = Math.round(ARENA_BOSS_LAND.y);
   const pulso = 0.25 + Math.sin(agora / 350) * 0.1;
   c.save();
   c.strokeStyle = `rgba(192,132,252,${pulso.toFixed(2)})`;

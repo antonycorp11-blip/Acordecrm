@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { desenharIconeArma } from './armasDesenho';
 import {
   CLASSES_INFO,
   ITENS_RAID_LISTA,
@@ -17,6 +18,28 @@ import {
 import type { KitInstrumento } from './instrumentos';
 
 export type AbaSalaMagias = 'magias' | 'forja';
+
+function IconeArmaForja({ arma }: { arma: ArmaDef }) {
+  const ref = useRef<HTMLCanvasElement>(null);
+
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    desenharIconeArma(ctx, arma, cv.width, cv.height, 1200);
+  }, [arma]);
+
+  return (
+    <canvas
+      ref={ref}
+      width={44}
+      height={44}
+      className="w-full h-full block"
+      style={{ imageRendering: 'pixelated' }}
+    />
+  );
+}
 
 function ChipsCusto({
   nivel,
@@ -352,13 +375,22 @@ export function ModalSalaMagias({
                   >
                     <div className="flex items-start gap-2.5">
                       <div
-                        className="w-10 h-10 rounded-xl flex items-center justify-center text-xl shrink-0 border-2 shadow relative"
+                        className="w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border-2 shadow relative overflow-hidden p-0.5"
                         style={{
-                          background: `linear-gradient(135deg, ${arma.cor}, ${arma.corDetalhe})`,
-                          borderColor: arma.brilho || 'rgba(255,255,255,0.35)',
+                          background:
+                            arma.raridade === 'lendaria'
+                              ? 'radial-gradient(circle at 50% 40%, rgba(250,204,21,0.38), rgba(30,20,10,0.92))'
+                              : arma.raridade === 'epica'
+                                ? 'radial-gradient(circle at 50% 40%, rgba(192,132,252,0.34), rgba(24,14,38,0.92))'
+                                : arma.raridade === 'rara'
+                                  ? 'radial-gradient(circle at 50% 40%, rgba(56,189,248,0.32), rgba(12,24,42,0.92))'
+                                  : arma.raridade === 'incomum'
+                                    ? 'radial-gradient(circle at 50% 40%, rgba(74,222,128,0.28), rgba(12,30,20,0.92))'
+                                    : 'radial-gradient(circle at 50% 40%, rgba(148,163,184,0.25), rgba(20,22,28,0.92))',
+                          borderColor: arma.brilho || rar.cor,
                         }}
                       >
-                        <span>{classeInfo.icone}</span>
+                        <IconeArmaForja arma={arma} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-1">

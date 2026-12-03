@@ -260,6 +260,11 @@ export default function AreaAluno() {
 
   // Accord Land: os personagens abrem cada jogo direto; ao sair do jogo, volta para a vila
   const [voltarVila, setVoltarVila] = useState(false);
+  // Vinda da vila para as vídeo-aulas: abre a próxima aula direto e, ao fechar o vídeo, volta para a vila
+  const [aulaDaVila, setAulaDaVila] = useState<null | 'abrir' | 'assistindo'>(null);
+  useEffect(() => {
+    if (aulaDaVila === 'assistindo' && !selectedTrilhaAula) { setAulaDaVila(null); setShowAccordLand(true); }
+  }, [aulaDaVila, selectedTrilhaAula]);
   const [jogoDaVila, setJogoDaVila] = useState<string | null>(null);
   const [recompensaVila, setRecompensaVila] = useState<RecompensaVila | null>(null);
   const recompensaRegistrada = useRef(false);
@@ -280,7 +285,7 @@ export default function AreaAluno() {
       triadeninja: setIsPlayingTriadeNinja, acordegenius: setIsPlayingAcordeGenius, cifras: setIsPlayingCifrasMusicais, voicerush: setIsPlayingVoiceRush,
     };
     if (jogos[acao]) { setJogoDaVila(acao); setRecompensaVila(null); recompensaRegistrada.current = false; if (acao === 'acordegenius') startGeniusGame(); setSecaoInicio(null); setActiveTab('jogos'); jogos[acao](true); setVoltarVila(true); }
-    else { setSecaoInicio(null); setActiveTab('aulas'); }
+    else { setSecaoInicio(null); setActiveTab('aulas'); setAulaDaVila('abrir'); }
   };
   const algumJogoAberto = isPlayingAcordeGenius || isPlayingChordRush || isPlayingTriadeNinja || isPlayingRitmoPro || isPlayingVoiceRush || isPlayingMetronomeBird || isPlayingCifrasMusicais;
   useEffect(() => {
@@ -1711,6 +1716,9 @@ export default function AreaAluno() {
               setCurrentQuestionIdx(0);
               setTentativaResultado(null);
             };
+            if (aulaDaVila === 'abrir' && atual && !selectedTrilhaAula) {
+              window.setTimeout(() => { abrirAula(atual.aula, atual.concluida); setAulaDaVila('assistindo'); }, 0);
+            }
             return <div className="course-page">
               <div className="course-intro">
                 <span className="course-eyebrow"><BookOpen size={16} /> Studio Acorde • Vídeo-aulas</span>

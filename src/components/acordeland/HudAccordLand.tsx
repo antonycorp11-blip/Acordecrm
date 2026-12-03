@@ -4,6 +4,7 @@ import { formatarTempoRespawn, type BossHudEstado } from './boss';
 import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
 import { SALAS, desenharBoneco, type Npc, type Predio, type Visual } from './desenho';
 import type { KitInstrumento } from './instrumentos';
+import { obterLand } from './lands';
 import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
 import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
 
@@ -14,6 +15,15 @@ export type BannerRegiao = {
   nome: string;
   icone: string;
   cor: string;
+};
+
+export type PortalPertoHud = {
+  id: string;
+  titulo: string;
+  subtitulo: string;
+  icone: string;
+  cor: string;
+  ehVolta?: boolean;
 };
 
 export type SegurarAcaoFn = (k: 'atacar' | 'skill1' | 'skill2' | 'dash') => {
@@ -54,6 +64,7 @@ export type HudAccordLandProps = {
   conviteGrupo: ConviteGrupo | null;
   bossHud: BossHudEstado | null;
   porta: Predio | null;
+  portalPerto?: PortalPertoHud | null;
   npc: Npc | null;
   pertoTelao: boolean;
   bannerRegiao: BannerRegiao | null;
@@ -72,6 +83,7 @@ export type HudAccordLandProps = {
   onAbrirRanking: () => void;
   onSair: () => void;
   onEntrarPorta: (p: Predio) => void;
+  onUsarPortal?: () => void;
   onFalarNpc: (n: Npc) => void;
   onAceitarConvite: () => void;
   onRecusarConvite: () => void;
@@ -214,6 +226,7 @@ export function HudAccordLand({
   conviteGrupo,
   bossHud,
   porta,
+  portalPerto,
   npc,
   pertoTelao,
   bannerRegiao,
@@ -232,6 +245,7 @@ export function HudAccordLand({
   onAbrirRanking,
   onSair,
   onEntrarPorta,
+  onUsarPortal,
   onFalarNpc,
   onAceitarConvite,
   onRecusarConvite,
@@ -241,6 +255,9 @@ export function HudAccordLand({
   const objetivoTimerRef = useRef<number | null>(null);
 
   const naVila = cena === 'vila';
+  const landAtual = obterLand(cena);
+  const naSala = !naVila && !landAtual;
+  const emCombate = naVila || Boolean(landAtual);
   const hpPct = Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100));
   const xpPct = Math.max(0, Math.min(100, (xp / Math.max(1, xpMax)) * 100));
 
@@ -307,7 +324,7 @@ export function HudAccordLand({
   const corAtaque = classeInfo?.cor || '#ff7a1a';
   const corAtaqueEscura = classeInfo?.corEscura || '#8a3000';
   const temAlertaMenu = pontosLivres > 0 || conviteGrupo !== null;
-  const mostrarBossBar = naVila && Boolean(bossHud?.visivel) && !modalAberto;
+  const mostrarBossBar = Boolean(bossHud?.visivel) && !modalAberto;
 
   return (
     <>
@@ -418,11 +435,24 @@ export function HudAccordLand({
           )}
         </div>
 
-        {/* Título discreto da sala quando dentro de um prédio */}
+        {/* Título discreto da Land ou da sala quando fora da cidade */}
         {!naVila && !modalAberto && (
-          <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
-            <span className="truncate">{SALAS[cena]?.nome || 'Sala'}</span>
-          </div>
+          landAtual ? (
+            <div
+              className="bg-[#140e0b]/82 backdrop-blur-md border rounded-full px-3 h-8 flex items-center gap-1.5 text-[11px] font-extrabold text-white/95 shadow max-w-[240px]"
+              style={{ borderColor: `${landAtual.cor}80` }}
+            >
+              <span>{landAtual.icone}</span>
+              <span className="truncate">{landAtual.nome}</span>
+              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-rose-600/85 text-white shrink-0">
+                ⚔️ PVP
+              </span>
+            </div>
+          ) : (
+            <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
+              <span className="truncate">{SALAS[cena]?.nome || 'Sala'}</span>
+            </div>
+          )
         )}
 
         {/* Canto superior direito: só 2 botões redondos (Missões e Menu) */}
@@ -628,6 +658,24 @@ export function HudAccordLand({
                 <span>{npc.rotulo}</span>
               </button>
             </>
+          ) : portalPerto && onUsarPortal ? (
+            <button
+              type="button"
+              onClick={onUsarPortal}
+              style={{
+                borderColor: portalPerto.cor,
+                background: portalPerto.ehVolta
+                  ? 'linear-gradient(180deg, #10b981 0%, #047857 100%)'
+                  : 'linear-gradient(180deg, #7c3aed 0%, #4c1d95 100%)',
+              }}
+              className="pointer-events-auto px-4 h-10 rounded-full border-2 text-white font-black text-xs shadow-[0_4px_16px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
+            >
+              <span>{portalPerto.icone}</span>
+              <span>{portalPerto.ehVolta ? 'Voltar à Cidade' : `Portal: ${portalPerto.titulo}`}</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-black/35 text-[9.5px] font-black text-[#fef08a]">
+                {portalPerto.subtitulo}
+              </span>
+            </button>
           ) : porta && naVila ? (
             <button
               type="button"
@@ -646,7 +694,7 @@ export function HudAccordLand({
               <span>🏆</span>
               <span>Ver ranking</span>
             </button>
-          ) : !naVila ? (
+          ) : naSala ? (
             <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
               Fale com os personagens · saia pela porta de baixo
             </div>
@@ -655,7 +703,7 @@ export function HudAccordLand({
       )}
 
       {/* Canto inferior direito: botões de ação em leque organizado (sem sobreposição) */}
-      {naVila && (
+      {emCombate && (
         <div
           className="absolute z-20 pointer-events-none"
           style={{
@@ -807,7 +855,7 @@ export function HudAccordLand({
                     <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
                     <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
                     <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
-                    <p><b className="text-white">🛡️ / ⚔️:</b> praça é segura; fora dela há monstros e PVP</p>
+                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade é segura (sem PVP); entre nos portais das bordas para Lands com PVP e Boss</p>
                   </div>
                 </div>
               </div>

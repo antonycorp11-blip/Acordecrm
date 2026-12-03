@@ -83,6 +83,34 @@ export function encontrarIndiceJogador(lista: AlunoRanking[], nomeJogador?: stri
   return -1;
 }
 
+export function calcularPosicaoTop5(
+  lista: AlunoRanking[],
+  nomeJogador?: string,
+  nomeAlternativo?: string,
+): number {
+  if (!lista || lista.length === 0) return 0;
+  const top5 = lista.slice(0, 5);
+  const candidatos = [nomeJogador, nomeAlternativo]
+    .map(n => (n || '').trim())
+    .filter(Boolean);
+  if (candidatos.length === 0) return 0;
+
+  for (const cand of candidatos) {
+    const idxGeral = encontrarIndiceJogador(lista, cand);
+    if (idxGeral >= 0 && idxGeral < 5) return idxGeral + 1;
+
+    const curtoCand = normalizarNome(formatarNomeCurto(cand));
+    if (!curtoCand) continue;
+    const idxCurto = top5.findIndex(a => {
+      const curtoRank = normalizarNome(formatarNomeCurto(a.nome));
+      return curtoRank === curtoCand;
+    });
+    if (idxCurto >= 0) return idxCurto + 1;
+  }
+
+  return 0;
+}
+
 function obterToken(): string | null {
   try {
     return localStorage.getItem('acorde_token');

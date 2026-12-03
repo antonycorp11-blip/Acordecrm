@@ -58,7 +58,9 @@
         try {
           const token = localStorage.getItem('acorde_token');
           if (token) {
-            const payload = JSON.parse(atob(token.split('.')[1]));
+            // JWT usa base64url (- e _): converte antes do atob
+            const b64 = (token.split('.')[1] || '').replace(/-/g, '+').replace(/_/g, '/');
+            const payload = JSON.parse(atob(b64 + '==='.slice((b64.length + 3) % 4)));
             const role = payload?.role;
             let iconUrl = '/aluno-icon.png';
             if (role === 'professor') {
