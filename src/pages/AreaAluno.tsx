@@ -3111,6 +3111,7 @@ export default function AreaAluno() {
           {showAccordLand && (
             <AccordLand
               nomeJogador={String(alunoData?.nome || user?.nome || '').split(' ')[0]}
+              instrumento={alunoData?.matriculas?.[0]?.cursos?.nome || ''}
               onSair={() => setShowAccordLand(false)}
               onAbrir={abrirDaVila}
             />

@@ -1,0 +1,161 @@
+// Sistema de atributos do personagem da Accord Land.
+// Cada nível ganho (a partir do nível 2) concede 3 pontos livres para distribuir.
+
+export type Atributos = {
+  forca: number;
+  agilidade: number;
+  vida: number;
+  ritmo: number;
+};
+
+export type ChaveAtributo = keyof Atributos;
+
+export type StatusCalculados = {
+  danoBase: number;
+  velocidade: number;
+  cdDash: number;
+  hpMax: number;
+  regenHp: number;
+  fatorRecarga: number; // multiplicador de recarga das skills (ex.: 0.85 = -15%)
+  reducaoRecargaPct: number; // 0..50
+  chanceCrit: number; // 0.05..0.55
+  chanceCritPct: number; // 5..55
+};
+
+export type InfoAtributo = {
+  chave: ChaveAtributo;
+  nome: string;
+  icone: string;
+  cor: string;
+  resumo: string;
+};
+
+export const ATRIBUTOS_BASE: Atributos = {
+  forca: 1,
+  agilidade: 1,
+  vida: 1,
+  ritmo: 1,
+};
+
+export const PONTOS_POR_NIVEL = 3;
+
+export const INFO_ATRIBUTOS: InfoAtributo[] = [
+  {
+    chave: 'forca',
+    nome: 'Força',
+    icone: '💪',
+    cor: '#ff7043',
+    resumo: 'Aumenta o dano dos ataques e skills',
+  },
+  {
+    chave: 'agilidade',
+    nome: 'Agilidade',
+    icone: '⚡',
+    cor: '#38bdf8',
+    resumo: 'Mais velocidade ao andar e menos recarga no Dash',
+  },
+  {
+    chave: 'vida',
+    nome: 'Vida',
+    icone: '❤️',
+    cor: '#f43f5e',
+    resumo: 'Aumenta a vida máxima e a recuperação',
+  },
+  {
+    chave: 'ritmo',
+    nome: 'Ritmo',
+    icone: '🎵',
+    cor: '#facc15',
+    resumo: 'Reduz recarga das skills e aumenta chance de crítico',
+  },
+];
+
+function inteiroSeguro(v: unknown, min: number): number {
+  const n = typeof v === 'number' && Number.isFinite(v) ? Math.floor(v) : min;
+  return Math.max(min, n);
+}
+
+export function totalPontosPorNivel(nivel: number): number {
+  const n = inteiroSeguro(nivel, 1);
+  return Math.max(0, (n - 1) * PONTOS_POR_NIVEL);
+}
+
+export function pontosGastos(a: Atributos): number {
+  return (
+    Math.max(0, a.forca - ATRIBUTOS_BASE.forca) +
+    Math.max(0, a.agilidade - ATRIBUTOS_BASE.agilidade) +
+    Math.max(0, a.vida - ATRIBUTOS_BASE.vida) +
+    Math.max(0, a.ritmo - ATRIBUTOS_BASE.ritmo)
+  );
+}
+
+// Normaliza atributos salvos e calcula pontos retroativos para jogadores que já tinham nível.
+export function normalizarAtributos(
+  nivel: number,
+  atributosSalvos?: Partial<Atributos> | null,
+  pontosLivresSalvos?: number,
+): { atributos: Atributos; pontosLivres: number } {
+  const atributos: Atributos = {
+    forca: inteiroSeguro(atributosSalvos?.forca, ATRIBUTOS_BASE.forca),
+    agilidade: inteiroSeguro(atributosSalvos?.agilidade, ATRIBUTOS_BASE.agilidade),
+    vida: inteiroSeguro(atributosSalvos?.vida, ATRIBUTOS_BASE.vida),
+    ritmo: inteiroSeguro(atributosSalvos?.ritmo, ATRIBUTOS_BASE.ritmo),
+  };
+
+  const totalEsperado = totalPontosPorNivel(nivel);
+  const gastos = pontosGastos(atributos);
+  const faltandoRetroativo = Math.max(0, totalEsperado - gastos);
+
+  if (typeof pontosLivresSalvos !== 'number' || !Number.isFinite(pontosLivresSalvos)) {
+    return { atributos, pontosLivres: faltandoRetroativo };
+  }
+
+  const livres = Math.max(0, Math.floor(pontosLivresSalvos));
+  return {
+    atributos,
+    pontosLivres: Math.max(livres, faltandoRetroativo),
+  };
+}
+
+export function calcularStatus(nivel: number, a: Atributos): StatusCalculados {
+  const n = inteiroSeguro(nivel, 1);
+  const ef = Math.max(0, a.forca - ATRIBUTOS_BASE.forca);
+  const ea = Math.max(0, a.agilidade - ATRIBUTOS_BASE.agilidade);
+  const ev = Math.max(0, a.vida - ATRIBUTOS_BASE.vida);
+  const er = Math.max(0, a.ritmo - ATRIBUTOS_BASE.ritmo);
+
+  const danoBase = 8 + n * 2 + ef * 2;
+  const velocidade = Math.min(155, Math.round(88 + ea * 3.5));
+  const cdDash = Math.max(0.75, Number((2.0 - ea * 0.08).toFixed(2)));
+  const hpMax = 100 + ev * 15;
+  const regenHp = 2 + ev * 0.25;
+  const fatorRecarga = Math.max(0.5, Number((1 - er * 0.03).toFixed(2)));
+  const reducaoRecargaPct = Math.round((1 - fatorRecarga) * 100);
+  const chanceCrit = Math.min(0.55, Number((0.05 + er * 0.03).toFixed(2)));
+  const chanceCritPct = Math.round(chanceCrit * 100);
+
+  return {
+    danoBase,
+    velocidade,
+    cdDash,
+    hpMax,
+    regenHp,
+    fatorRecarga,
+    reducaoRecargaPct,
+    chanceCrit,
+    chanceCritPct,
+  };
+}
+
+export function textoEfeitoAtributo(chave: ChaveAtributo, st: StatusCalculados): string {
+  switch (chave) {
+    case 'forca':
+      return `Dano base: ${st.danoBase}`;
+    case 'agilidade':
+      return `Vel: ${st.velocidade} · Dash: ${st.cdDash.toFixed(1)}s`;
+    case 'vida':
+      return `HP máx: ${st.hpMax}`;
+    case 'ritmo':
+      return `Recarga: -${st.reducaoRecargaPct}% · Crít: ${st.chanceCritPct}%`;
+  }
+}

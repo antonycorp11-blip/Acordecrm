@@ -1,0 +1,307 @@
+// Skills exclusivas por instrumento na Accord Land.
+// Detecção flexível por texto (minúsculo e sem acento).
+
+export type InstrumentoId =
+  | 'violao'
+  | 'guitarra'
+  | 'baixo'
+  | 'teclado'
+  | 'canto'
+  | 'bateria'
+  | 'ukulele'
+  | 'padrao';
+
+export type SkillId =
+  | 'arpejo'
+  | 'batida_forte'
+  | 'solo_rasgado'
+  | 'distorcao'
+  | 'slap'
+  | 'grave_profundo'
+  | 'escala_ascendente'
+  | 'acorde_maior'
+  | 'agudo'
+  | 'vibrato'
+  | 'rufo'
+  | 'prato'
+  | 'dedilhado'
+  | 'luau'
+  | 'nota'
+  | 'onda';
+
+export type SkillDef = {
+  id: SkillId;
+  nome: string;
+  nomeCurto: string;
+  icone: string;
+  cor: string;
+  corClaro: string;
+  corEscura: string;
+  textoEscuro?: boolean;
+  recarga: number; // segundos base (reduzido por Ritmo)
+  descricao: string;
+};
+
+export type KitInstrumento = {
+  id: InstrumentoId;
+  nome: string;
+  icone: string;
+  cor: string;
+  skill1: SkillDef;
+  skill2: SkillDef;
+};
+
+const KITS: Record<InstrumentoId, KitInstrumento> = {
+  violao: {
+    id: 'violao',
+    nome: 'Violão',
+    icone: '🎸',
+    cor: '#f59e0b',
+    skill1: {
+      id: 'arpejo',
+      nome: 'Arpejo',
+      nomeCurto: 'Arpejo',
+      icone: '🎼',
+      cor: '#f59e0b',
+      corClaro: '#fde68a',
+      corEscura: '#92400e',
+      textoEscuro: true,
+      recarga: 1.4,
+      descricao: 'Dispara 3 notas em leque à frente',
+    },
+    skill2: {
+      id: 'batida_forte',
+      nome: 'Batida Forte',
+      nomeCurto: 'Batida',
+      icone: '💥',
+      cor: '#ea580c',
+      corClaro: '#fdba74',
+      corEscura: '#7c2d12',
+      recarga: 3.8,
+      descricao: 'Cone sonoro que causa dano e empurra inimigos',
+    },
+  },
+  guitarra: {
+    id: 'guitarra',
+    nome: 'Guitarra',
+    icone: '⚡',
+    cor: '#ef4444',
+    skill1: {
+      id: 'solo_rasgado',
+      nome: 'Solo Rasgado',
+      nomeCurto: 'Solo',
+      icone: '⚡',
+      cor: '#f43f5e',
+      corClaro: '#fda4af',
+      corEscura: '#881337',
+      recarga: 1.5,
+      descricao: 'Projétil elétrico rápido que atravessa inimigos',
+    },
+    skill2: {
+      id: 'distorcao',
+      nome: 'Distorção',
+      nomeCurto: 'Distorção',
+      icone: '🔥',
+      cor: '#dc2626',
+      corClaro: '#f87171',
+      corEscura: '#7f1d1d',
+      recarga: 4.8,
+      descricao: 'Cria área elétrica que causa dano contínuo',
+    },
+  },
+  baixo: {
+    id: 'baixo',
+    nome: 'Contrabaixo',
+    icone: '🔊',
+    cor: '#6366f1',
+    skill1: {
+      id: 'slap',
+      nome: 'Slap',
+      nomeCurto: 'Slap',
+      icone: '✋',
+      cor: '#6366f1',
+      corClaro: '#a5b4fc',
+      corEscura: '#312e81',
+      recarga: 2.0,
+      descricao: 'Golpe curto potente que atordoa inimigos',
+    },
+    skill2: {
+      id: 'grave_profundo',
+      nome: 'Grave Profundo',
+      nomeCurto: 'Grave',
+      icone: '🌊',
+      cor: '#4338ca',
+      corClaro: '#818cf8',
+      corEscura: '#1e1b4b',
+      recarga: 4.5,
+      descricao: 'Grande onda de choque que empurra todos ao redor',
+    },
+  },
+  teclado: {
+    id: 'teclado',
+    nome: 'Teclado',
+    icone: '🎹',
+    cor: '#38bdf8',
+    skill1: {
+      id: 'escala_ascendente',
+      nome: 'Escala Ascendente',
+      nomeCurto: 'Escala',
+      icone: '🎹',
+      cor: '#0284c7',
+      corClaro: '#7dd3fc',
+      corEscura: '#0c4a6e',
+      recarga: 1.8,
+      descricao: 'Fileira de 4 notas em linha reta',
+    },
+    skill2: {
+      id: 'acorde_maior',
+      nome: 'Acorde Maior',
+      nomeCurto: 'Acorde',
+      icone: '✨',
+      cor: '#16a34a',
+      corClaro: '#86efac',
+      corEscura: '#14532d',
+      recarga: 5.0,
+      descricao: 'Área luminosa que causa dano e cura você',
+    },
+  },
+  canto: {
+    id: 'canto',
+    nome: 'Canto',
+    icone: '🎤',
+    cor: '#ec4899',
+    skill1: {
+      id: 'agudo',
+      nome: 'Agudo',
+      nomeCurto: 'Agudo',
+      icone: '🎤',
+      cor: '#db2777',
+      corClaro: '#f9a8d4',
+      corEscura: '#831843',
+      recarga: 1.9,
+      descricao: 'Raio vocal longo que atravessa inimigos',
+    },
+    skill2: {
+      id: 'vibrato',
+      nome: 'Vibrato',
+      nomeCurto: 'Vibrato',
+      icone: '〰️',
+      cor: '#9333ea',
+      corClaro: '#d8b4fe',
+      corEscura: '#581c87',
+      recarga: 4.5,
+      descricao: 'Aura vibrante que deixa inimigos lentos',
+    },
+  },
+  bateria: {
+    id: 'bateria',
+    nome: 'Bateria',
+    icone: '🥁',
+    cor: '#f97316',
+    skill1: {
+      id: 'rufo',
+      nome: 'Rufo',
+      nomeCurto: 'Rufo',
+      icone: '🥁',
+      cor: '#ea580c',
+      corClaro: '#fdba74',
+      corEscura: '#7c2d12',
+      recarga: 2.2,
+      descricao: 'Sequência de 4 golpes rápidos à frente',
+    },
+    skill2: {
+      id: 'prato',
+      nome: 'Prato!',
+      nomeCurto: 'Prato!',
+      icone: '🌟',
+      cor: '#ca8a04',
+      corClaro: '#fef08a',
+      corEscura: '#713f12',
+      textoEscuro: true,
+      recarga: 4.6,
+      descricao: 'Explosão em área que atordoa inimigos',
+    },
+  },
+  ukulele: {
+    id: 'ukulele',
+    nome: 'Ukulele',
+    icone: '🌴',
+    cor: '#14b8a6',
+    skill1: {
+      id: 'dedilhado',
+      nome: 'Dedilhado',
+      nomeCurto: 'Dedilhado',
+      icone: '🎶',
+      cor: '#0d9488',
+      corClaro: '#5eead4',
+      corEscura: '#134e4a',
+      recarga: 1.5,
+      descricao: 'Rajada rápida de 3 notas velozes',
+    },
+    skill2: {
+      id: 'luau',
+      nome: 'Luau',
+      nomeCurto: 'Luau',
+      icone: '🌺',
+      cor: '#10b981',
+      corClaro: '#6ee7b7',
+      corEscura: '#065f46',
+      recarga: 5.5,
+      descricao: 'Cura você e aumenta sua velocidade',
+    },
+  },
+  padrao: {
+    id: 'padrao',
+    nome: 'Musicalização',
+    icone: '🎵',
+    cor: '#ffcc22',
+    skill1: {
+      id: 'nota',
+      nome: 'Nota',
+      nomeCurto: 'Nota',
+      icone: '🎵',
+      cor: '#f9a825',
+      corClaro: '#ffe066',
+      corEscura: '#9a6b00',
+      textoEscuro: true,
+      recarga: 1.2,
+      descricao: 'Dispara uma nota musical à frente',
+    },
+    skill2: {
+      id: 'onda',
+      nome: 'Onda',
+      nomeCurto: 'Onda',
+      icone: '🔊',
+      cor: '#6a2fe0',
+      corClaro: '#a375ff',
+      corEscura: '#3d1690',
+      recarga: 4.0,
+      descricao: 'Onda sonora ao redor do personagem',
+    },
+  },
+};
+
+function normalizarTexto(txt?: string): string {
+  return (txt || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .trim();
+}
+
+export function obterKitInstrumento(instrumento?: string): KitInstrumento {
+  const limpo = normalizarTexto(instrumento);
+  if (!limpo) return { ...KITS.padrao, nome: 'Músico' };
+
+  if (limpo.includes('violao')) return KITS.violao;
+  if (limpo.includes('guitarra')) return KITS.guitarra;
+  if (limpo.includes('baixo')) return KITS.baixo;
+  if (limpo.includes('piano')) return { ...KITS.teclado, nome: 'Piano' };
+  if (limpo.includes('teclado')) return KITS.teclado;
+  if (limpo.includes('canto') || limpo.includes('voz') || limpo.includes('vocal')) return KITS.canto;
+  if (limpo.includes('bateria') || limpo.includes('percussao')) return KITS.bateria;
+  if (limpo.includes('ukulele') || limpo.includes('ukelele')) return KITS.ukulele;
+
+  const nomeBonito = instrumento?.trim() || 'Músico';
+  return { ...KITS.padrao, nome: nomeBonito };
+}
