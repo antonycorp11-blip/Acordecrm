@@ -327,6 +327,7 @@ export function HudAccordLand({
 }: HudAccordLandProps) {
   const [mostrarAjuda, setMostrarAjuda] = useState(false);
   const [mostrarBosses, setMostrarBosses] = useState(false);
+  const [mostrarCreditos, setMostrarCreditos] = useState(false);
   const [objetivoVisivel, setObjetivoVisivel] = useState(true);
   const objetivoTimerRef = useRef<number | null>(null);
   const totalEstrelas = totalEstrelasBoss(estrelasBoss);
@@ -411,6 +412,7 @@ export function HudAccordLand({
     if (!abrirMenu) {
       setMostrarAjuda(false);
       setMostrarBosses(false);
+      setMostrarCreditos(false);
     }
   }, [abrirMenu]);
 
@@ -1061,7 +1063,17 @@ export function HudAccordLand({
 
           {/* Lista de opções (rolável para caber com folga em 360px de altura) */}
           <div className="flex-1 overflow-y-auto space-y-1.5 pr-0.5">
-            {mostrarAjuda ? (
+            {mostrarCreditos ? (
+              <div className="space-y-2 text-xs text-white/85">
+                <button type="button" onClick={() => setMostrarCreditos(false)} className="w-full px-3 py-2 rounded-xl bg-white/10 text-left font-bold text-white">Voltar ao menu</button>
+                <div className="rounded-xl bg-white/5 border border-white/10 p-3 space-y-2 leading-relaxed">
+                  <p className="font-black text-[#ffe066]">Créditos LPC</p>
+                  <p>Os personagens usam peças do Universal LPC Spritesheet Character Generator, com licenças CC-BY-SA 3.0, GPL 3.0, OGA-BY 3.0 e outras indicadas no arquivo completo.</p>
+                  <p><b>Autores e colaboradores:</b> bluecarrot16, JaidynReiman, ElizaWy, Benjamin K. Smith, Matthew Krohn, Johannes Sjölund, Michael Whitlock, Stephen Challener, Nila122, Evert, TheraHedwig, Durrani, MuffinElZangano, Manuel Riecke, Radomir Dopieralski, Pierre Vigier, Sander Frenken e demais autores listados no arquivo.</p>
+                  <a href="/accordland/lpc/CREDITS-LPC.md" target="_blank" rel="noopener noreferrer" className="block text-sky-300 underline">Ver autores, peças, fontes e licenças completas</a>
+                </div>
+              </div>
+            ) : mostrarAjuda ? (
               <div className="space-y-2">
                 <button
                   type="button"
@@ -1356,6 +1368,10 @@ export function HudAccordLand({
                     <span className="font-bold text-xs text-white">Ajuda rápida dos controles</span>
                   </span>
                   <span className="text-white/45 text-xs">›</span>
+                </button>
+
+                <button type="button" onClick={() => setMostrarCreditos(true)} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-white/[0.06] border border-white/10 text-left text-xs font-bold text-white">
+                  <Icone n="livro" tam={16} /> Créditos dos personagens
                 </button>
 
                 <div className="pt-1.5 mt-1 border-t border-white/10">

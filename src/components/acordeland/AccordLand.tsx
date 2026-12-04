@@ -208,6 +208,7 @@ import { ModalArena } from './ModalArena';
 import { CHAVE_APELIDO, ModalNovoNome, buscarApelidoServidor, lerApelidoLocal } from './ModalNovoNome';
 import { registrarPerfilArena, type FotoArena } from './arena';
 import { HudAccordLand, type BannerRegiao, type LotePertoHud, type PortalPertoHud } from './HudAccordLand';
+import { desenharPersonagemLpc } from './personagemLpc';
 import {
   RECURSOS_MAPA,
   RECURSOS_VAZIO,
@@ -2915,7 +2916,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           const offCoroa = o.aura === 1 ? 5 : 0;
           desenharAuraBaseTop5(c, o.aura, o.x, o.y, agora);
           desenharMontaria(c, o.montaria, o.x, o.y, o.dir, o.passo);
-          desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
+          if (!desenharPersonagemLpc(c, o.visual, o.classe, o.x, o.y, o.dir, passoO)) desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
           desenharArmaNaMao(c, o.classe, o.arma, o.x, o.y, o.dir, passoO, false, 1, agora);
           desenharAuraTopoTop5(c, o.aura, o.x, o.y, agora);
           // barrinha de vida acima do nome
@@ -5715,7 +5716,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         }
         const passoP = len > .15 ? p.passo : 0;
         desenharMontaria(c, montariaAtivaRef.current, p.x, p.y, p.dir, passoP);
-        desenharBoneco(c, visualRuntime, p.x, p.y, p.dir, passoP);
+        if (!desenharPersonagemLpc(c, visualRuntime, est.classe, p.x, p.y, p.dir, passoP, p.ataque > 0.12)) desenharBoneco(c, visualRuntime, p.x, p.y, p.dir, passoP);
         desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12, 1, agora);
         desenharAuraTopoTop5(c, minhaAura, p.x, p.y, agora);
         c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
@@ -6835,7 +6836,7 @@ function BonecoPreview({ visual, classe, armaId, dir = 0 }: { visual: Visual; cl
     let raf = 0;
     const tick = (t: number) => {
       c.clearRect(0, 0, cv.width, cv.height);
-      desenharBoneco(c, visual, 52, 78, dir, t / 170, 2.5);
+      if (!desenharPersonagemLpc(c, visual, classe, 52, 78, dir, t / 170, false, 2.5)) desenharBoneco(c, visual, 52, 78, dir, t / 170, 2.5);
       desenharArmaNaMao(c, classe, armaId, 52, 78, dir, t / 170, false, 2.5, t);
       raf = requestAnimationFrame(tick);
     };

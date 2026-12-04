@@ -2,6 +2,7 @@
 // Cada painel mostra o top 5 e o boneco do 1º colocado. Tudo desenhado em código.
 
 import { desenharBoneco, type Visual } from './desenho';
+import { aguardarPersonagensLpc, desenharPersonagemLpc } from './personagemLpc';
 import { desenharIcone } from './icones';
 import { TELOES } from './telao';
 import type { AbaRanking, ItemRanking, RankingsAccordLand } from './ranking';
@@ -52,7 +53,7 @@ function painel(c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
   if (top[0]) {
     c.imageSmoothingEnabled = false;
     const v = visualValido((top[0] as ItemRanking & { visual?: unknown }).visual);
-    desenharBoneco(c, v, ax + 110, ay + 210, 0, 0, 6);
+    if (!desenharPersonagemLpc(c, v, undefined, ax + 110, ay + 210, 0, 0, false, 6)) desenharBoneco(c, v, ax + 110, ay + 210, 0, 0, 6);
     desenharIcone(c, 'coroa', ax + 85, ay + 12, 50);
     c.textAlign = 'left';
     c.fillStyle = '#fde047'; c.font = '900 26px Arial, sans-serif';
@@ -85,6 +86,7 @@ function painel(c: CanvasRenderingContext2D, x: number, y: number, w: number, h:
 }
 
 export async function gerarImagemRanking(rankings: RankingsAccordLand): Promise<Blob> {
+  await aguardarPersonagensLpc((['xp', 'poder', 'kills', 'pvp'] as AbaRanking[]).map(aba => visualValido(rankings[aba]?.[0]?.visual)));
   const cv = document.createElement('canvas');
   cv.width = W; cv.height = H;
   const c = cv.getContext('2d')!;

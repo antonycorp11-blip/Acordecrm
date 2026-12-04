@@ -3,6 +3,7 @@ import { calcularStatus } from './atributos';
 import { obterArma, obterSkillPorId, type ClasseId } from './classes';
 import { obterArmaduraPorId, type ArmadurasEquipadas } from './armaduras';
 import { desenharArmaNaMao, desenharBoneco } from './desenho';
+import { desenharPersonagemLpc } from './personagemLpc';
 import { criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
 import { Icone } from './Icone';
 import type { JogadorArena } from './arena';
@@ -90,7 +91,7 @@ function desenhar(c: CanvasRenderingContext2D, e: Estado) {
   for (const z of e.zonas) { c.fillStyle = z.cor; c.fillRect(z.x - z.raio, z.y - 2, z.raio * 2, 2); c.fillRect(z.x - z.raio, z.y + z.raio / 3, z.raio * 2, 2); }
   for (const l of [e.a, e.b]) {
     const v = { ...l.perfil.visual, armadura: l.perfil.armaduras };
-    desenharBoneco(c, v, l.x, l.y, l.dir, e.tempo * 8, 1.7);
+    if (!desenharPersonagemLpc(c, v, l.perfil.classe as ClasseId, l.x, l.y, l.dir, e.tempo * 8, l.ataque > 0, 1.7)) desenharBoneco(c, v, l.x, l.y, l.dir, e.tempo * 8, 1.7);
     desenharArmaNaMao(c, l.perfil.classe as ClasseId, l.perfil.arma, l.x, l.y, l.dir, e.tempo * 8, l.ataque > 0, 1.7);
   }
   for (const efeito of e.visuais) desenharEfeitoVisual(c, efeito);
