@@ -12,7 +12,7 @@ type Lutador = { x: number; y: number; hp: number; max: number; ataque: number; 
 type Zona = { dono: Lutador; alvo: Lutador; x: number; y: number; raio: number; vida: number; tick: number; intervalo: number; mult: number; segue: boolean; cor: string };
 type Estado = { a: Lutador; b: Lutador; tempo: number; fim: boolean; efeitos: { x: number; y: number; t: number; cor: string }[]; visuais: EfeitoVisual[]; zonas: Zona[] };
 const limitar = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n));
-function defesa(p: JogadorArena) {
+export function defesa(p: JogadorArena) {
   let soma = 0, conjunto = '' , iguais = 0, base = 0;
   for (const peca of ['capacete', 'peito', 'botas']) {
     const id = p.armaduras[peca], a = obterArmaduraPorId(id);
@@ -22,7 +22,7 @@ function defesa(p: JogadorArena) {
   }
   return soma + (iguais === 3 ? Math.round(base * .2) : 0);
 }
-function status(p: JogadorArena) {
+export function status(p: JogadorArena) {
   const base = calcularStatus(p.nivel, p.atributos);
   const arma = obterArma(p.arma, p.classe as ClasseId);
   return { ...base, arma, hpMax: base.hpMax + (arma?.bonus.vidaMax || 0), danoBase: base.danoBase + (arma?.dano || 0),

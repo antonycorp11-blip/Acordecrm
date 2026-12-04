@@ -123,6 +123,7 @@ export type HudAccordLandProps = {
   onAlternarQualidade: () => void;
   onAbrirRanking: (aba?: AbaRanking) => void;
   onTrocarNome?: () => void;
+  onEventos?: () => void;
   onSair: () => void;
   onEntrarPorta: (p: Predio) => void;
   onUsarPortal?: () => void;
@@ -311,6 +312,7 @@ export function HudAccordLand({
   onAlternarQualidade,
   onAbrirRanking,
   onTrocarNome,
+  onEventos,
   onSair,
   onEntrarPorta,
   onUsarPortal,
@@ -1311,6 +1313,20 @@ export function HudAccordLand({
                     <span className="font-bold text-xs text-white">Ranking completo</span>
                   </span>
                 </button>
+
+                {onEventos && (
+                  <button
+                    type="button"
+                    onClick={() => { onFecharMenu(); onEventos(); }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-yellow-500/15 hover:bg-yellow-500/25 border border-yellow-400/40 text-left active:scale-[0.99] transition"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span className="text-base"><Icone n="moeda" /></span>
+                      <span className="font-bold text-xs text-yellow-100">Eventos · Gold Land</span>
+                    </span>
+                    <span className="text-[10px] font-black text-yellow-300">10 por dia</span>
+                  </button>
+                )}
 
                 {onTrocarNome && (
                   <button

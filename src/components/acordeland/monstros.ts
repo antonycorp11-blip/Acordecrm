@@ -73,6 +73,7 @@ export type Monstro = {
   guardaBoss?: boolean;
   runBoss?: number;
   cofreMaestro?: boolean;
+  dourado?: boolean; // Gold Land: mesma forma, cores de ouro
   alertaBossT?: number;
   // Estados de comportamento (tiro, investida, explosão)
   cdAcao: number;
@@ -517,10 +518,11 @@ export function desenharMonstro(
 ): void {
   const def = TIPOS_MONSTRO[m.tipo] || TIPOS_MONSTRO.slime_nota;
   const s = m.escala;
-  const cor = m.hit > 0 ? '#ffffff' : m.lento > 0 ? '#a855f7' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.cor : def.corBase);
-  const claro = m.hit > 0 ? '#ffffff' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.claro : def.corClaro);
-  const escuro = m.hit > 0 ? '#e2e8f0' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.escuro : def.corEscuro);
-  const det = m.hit > 0 ? '#ffffff' : def.corDetalhe;
+  let cor = m.hit > 0 ? '#ffffff' : m.lento > 0 ? '#a855f7' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.cor : def.corBase);
+  let claro = m.hit > 0 ? '#ffffff' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.claro : def.corClaro);
+  let escuro = m.hit > 0 ? '#e2e8f0' : (m.paletaLand && m.tipo === 'slime_nota' ? m.paletaLand.escuro : def.corEscuro);
+  let det = m.hit > 0 ? '#ffffff' : def.corDetalhe;
+  if (m.dourado && m.hit <= 0) { cor = '#f59e0b'; claro = '#fde68a'; escuro = '#92400e'; det = '#fff7cc'; }
 
   const mx = Math.round(m.x);
   const my = Math.round(m.y);

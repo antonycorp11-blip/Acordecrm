@@ -167,6 +167,15 @@ export const MAESTRO_QUIZ: Npc = {
   x: 41,
   y: 33,
 };
+export const NPC_EVENTOS: Npc = {
+  nome: 'Arauto dos Eventos',
+  fala: 'A Gold Land abriu! Monstros dourados que só soltam moedas. Você tem 10 entradas por dia.',
+  acao: 'eventos',
+  rotulo: 'Ver eventos',
+  visual: npcV('#c68642', 2, '#1f1308', '#b45309', '#3f2a12'),
+  x: 48,
+  y: 33,
+};
 export const SALAS: Record<string, Sala> = {
   ritmo: { id: 'ritmo', nome: 'Casa do Ritmo', w: 16, h: 11, piso: '#c98b55', parede: '#f6dcc0', npcs: [
     { nome: 'Mestre Batuque', fala: 'BPM mede batidas por minuto! No samba 2/4, o surdo responde no tempo 2. Bora treinar?', acao: 'metrobird', rotulo: 'Jogar MetroBird', visual: npcV('#c68642', 1, '#2b2118', '#e8590c'), x: 5, y: 5 },

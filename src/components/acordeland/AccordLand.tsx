@@ -8,6 +8,7 @@ import {
   SALAS,
   POSTES,
   MAESTRO_QUIZ,
+  NPC_EVENTOS,
   PLACAS_REGIOES,
   portaDe,
   janelasDe,
@@ -106,6 +107,7 @@ import { criarCanalOnline } from './online';
 import { MONTARIAS, concederMontaria, desenharMontaria, ehMontariaId, type MontariaId } from './montarias';
 import { obterAgendaMusical } from './eventos';
 import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
+import { ModalEventos } from './GoldLand';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
@@ -597,6 +599,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abrirArena, setAbrirArena] = useState(false);
+  const [abrirEventos, setAbrirEventos] = useState(false);
   const [montarias, setMontarias] = useState<MontariaId[]>(() => (lerJSON<Salvo>(CHAVE)?.montarias || []).filter(ehMontariaId));
   const [montariaAtiva, setMontariaAtiva] = useState<MontariaId | null>(() => {
     const s = lerJSON<Salvo>(CHAVE);
@@ -699,7 +702,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   historiaRef.current = historia;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -1257,7 +1260,6 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       const mapaLand = montarLandCached(id);
       const arena = obterArenaBoss(id);
       const monstrosInit: Monstro[] = Array.from({ length: land.maxMonstros }, () => novoMonstroLand(id, noiteAtual));
-      if (id === 'land_pantano') monstrosInit.push(criarCofreMaestro(sortearPosNaLand(id, false)));
       if (land.temBoss) {
         const runAtualBoss = bossesPorLand[id]?.run || 1;
         monstrosInit.push(...criarGuardasArenaBoss(id, runAtualBoss));
@@ -4082,6 +4084,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     };
 
     const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
+    const evX = NPC_EVENTOS.x * T + 8, evY = NPC_EVENTOS.y * T + 14;
     mostrarTransicaoRef.current('Accord Land · Vila Musical', '#ffcc22');
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
     const loop = (agora: number) => {
@@ -5100,6 +5103,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         }
         PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
         if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
+        else if (Math.hypot(p.x - evX, p.y - evY) < 26) npcAtual = NPC_EVENTOS;
         if (!npcAtual) {
           const histAtiva = obterMissaoHistoriaAtiva(historiaRef.current);
           let menorDistNh = 28;
@@ -5503,6 +5507,17 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           const tw = c.measureText(MAESTRO_QUIZ.nome).width + 6;
           c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(mqX - tw / 2, mqY + 2, tw, 8);
           c.fillStyle = '#ffe066'; c.fillText(MAESTRO_QUIZ.nome, mqX, mqY + 8);
+        } });
+      }
+      if (naVila && evX >= camX - 24 && evX <= camX + VW + 24 && evY >= camY - 40 && evY <= camY + VH + 24) {
+        ents.push({ y: evY, d: () => {
+          desenharBoneco(c, NPC_EVENTOS.visual, evX, evY, 0, 0);
+          const pulo = Math.sin(agora / 250) * 1.5;
+          desenharIcone(c, npcAtual === NPC_EVENTOS ? 'balao' : 'moeda', evX - 6, evY - 40 + pulo, 12);
+          c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
+          const tw = c.measureText(NPC_EVENTOS.nome).width + 6;
+          c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(evX - tw / 2, evY + 2, tw, 8);
+          c.fillStyle = '#fde047'; c.fillText(NPC_EVENTOS.nome, evX, evY + 8);
         } });
       }
       if (naVila) {
@@ -6124,6 +6139,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     }
     if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
     if (n.acao === 'arena') { setAbrirArena(true); return; }
+    if (n.acao === 'eventos') { setAbrirEventos(true); return; }
     if (n.acao === 'moveis') { setAbrirMoveis('loja'); return; }
     if (n.acao === 'loja_visual') {
       setAbrirLojaVisual(true);
@@ -6350,7 +6366,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const perfilArenaJson = JSON.stringify(perfilArena);
   // (sem hook aqui: este trecho vem depois de um return antecipado; o envio é feito pelo intervalo lá em cima)
   perfilArenaRef.current = salvo && meuIdArena ? { json: perfilArenaJson, id: meuIdArena } : null;
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -6468,6 +6484,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         onAbrirVisual={() => setCriando(true)}
         onAlternarQualidade={alternarQualidade}
         onTrocarNome={!apelido && apelidoConferido ? () => setAbrirNovoNome(true) : undefined}
+        onEventos={() => setAbrirEventos(true)}
         onAbrirRanking={(aba) => {
           setAbaRanking(aba || 'xp');
           setAbrirRanking(true);
@@ -6584,6 +6601,12 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           setSalvo(prev => (prev ? { ...prev, nome: novo } : prev));
         }}
         onFechar={() => setAbrirNovoNome(false)}
+      />}
+      {abrirEventos && <ModalEventos
+        perfil={perfilArena}
+        nome={nomeJogador || salvo?.nome || 'Músico'}
+        onMoedas={q => comandos.current?.ganhar(0, q)}
+        onFechar={() => setAbrirEventos(false)}
       />}
       {abrirArena && <ModalArena
         ranking={rankings.poder}
