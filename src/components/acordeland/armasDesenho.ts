@@ -42,15 +42,16 @@ function brilhoRaridade(
   );
   c.restore();
 
-  // Partículas leves douradas para armas lendárias
-  if (raridade === 'lendaria') {
+  // Faíscas discretas em armas raras ou melhores; ouro pulsa mais forte.
+  if (raridade === 'rara' || raridade === 'epica' || raridade === 'lendaria') {
     const t = agora / 240;
     const tam = Math.max(1, Math.round(1.4 * s));
-    for (let i = 0; i < 3; i++) {
+    const qtd = raridade === 'lendaria' ? 3 : raridade === 'epica' ? 2 : 1;
+    for (let i = 0; i < qtd; i++) {
       const a = t + i * 2.1;
       const px = mx + (cxOff + larg * 0.5 + Math.cos(a) * (larg * 0.55)) * s;
       const py = my + (cyOff + alt * 0.5 + Math.sin(a * 1.3) * (alt * 0.55)) * s;
-      c.fillStyle = i % 2 === 0 ? '#fef9c3' : '#facc15';
+      c.fillStyle = i % 2 === 0 ? pal.claro : pal.principal;
       c.fillRect(Math.round(px), Math.round(py), tam, tam);
     }
   }

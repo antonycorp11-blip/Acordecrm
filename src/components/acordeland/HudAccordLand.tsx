@@ -7,6 +7,8 @@ import type { KitInstrumento } from './instrumentos';
 import { obterLand } from './lands';
 import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
 import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
+import { formatarXpCompacto, type AbaRanking } from './ranking';
+import type { TelaoDef } from './telao';
 
 export type QualidadeGrafica = 'leve' | 'bonito';
 
@@ -37,6 +39,7 @@ export type HudAccordLandProps = {
   nomeJogador: string;
   visual: Visual;
   nivel: number;
+  poder: number;
   xp: number;
   xpMax: number;
   coins: number;
@@ -68,7 +71,7 @@ export type HudAccordLandProps = {
   porta: Predio | null;
   portalPerto?: PortalPertoHud | null;
   npc: Npc | null;
-  pertoTelao: boolean;
+  telaoPerto: TelaoDef | null;
   bannerRegiao: BannerRegiao | null;
   toastMissao: string;
   aviso: string;
@@ -82,7 +85,7 @@ export type HudAccordLandProps = {
   onAbrirAtributos: () => void;
   onAbrirVisual: () => void;
   onAlternarQualidade: () => void;
-  onAbrirRanking: () => void;
+  onAbrirRanking: (aba?: AbaRanking) => void;
   onSair: () => void;
   onEntrarPorta: (p: Predio) => void;
   onUsarPortal?: () => void;
@@ -208,6 +211,7 @@ export function HudAccordLand({
   nomeJogador,
   visual,
   nivel,
+  poder,
   xp,
   xpMax,
   coins,
@@ -239,7 +243,7 @@ export function HudAccordLand({
   porta,
   portalPerto,
   npc,
-  pertoTelao,
+  telaoPerto,
   bannerRegiao,
   toastMissao,
   aviso,
@@ -388,9 +392,18 @@ export function HudAccordLand({
               </div>
 
               <div className="flex items-center justify-between gap-1 pt-[1px] leading-none">
-                <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#fde047] tabular-nums">
-                  <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
-                  <span>{coins}</span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#fde047] tabular-nums">
+                    <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
+                    <span>{coins}</span>
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-0.5 text-[9.5px] font-extrabold text-sky-300 tabular-nums"
+                    title={`Nível de Poder: ${poder.toLocaleString('pt-BR')}`}
+                  >
+                    <span>💪</span>
+                    <span>{formatarXpCompacto(poder)}</span>
+                  </span>
                 </span>
                 {buffVel > 0 && (
                   <span className="text-[9px] font-black text-teal-300 tabular-nums">
@@ -711,14 +724,17 @@ export function HudAccordLand({
               <span>{porta.icone}</span>
               <span>Entrar: {porta.nome}</span>
             </button>
-          ) : pertoTelao && naVila ? (
+          ) : telaoPerto && naVila ? (
             <button
               type="button"
-              onClick={onAbrirRanking}
+              onClick={() => onAbrirRanking(telaoPerto.id)}
               className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#f59e0b] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>🏆</span>
-              <span>Ver ranking</span>
+              <span>{telaoPerto.icone}</span>
+              <span>Ver ranking completo</span>
+              <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9.5px] font-black">
+                {telaoPerto.tituloCurto}
+              </span>
             </button>
           ) : naSala ? (
             <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
@@ -844,8 +860,12 @@ export function HudAccordLand({
           {/* Cabeçalho da gaveta com nome, classe e arma */}
           <div className="flex items-center justify-between gap-2 pb-2.5 mb-2 border-b border-white/10 shrink-0">
             <div className="min-w-0">
-              <p className="font-black text-sm text-white truncate leading-tight">
-                {nomeJogador} <span className="text-[#ffe066] text-xs">Nv.{nivel}</span>
+              <p className="font-black text-sm text-white truncate leading-tight flex items-center gap-1.5">
+                <span className="truncate">{nomeJogador}</span>
+                <span className="text-[#ffe066] text-xs shrink-0">Nv.{nivel}</span>
+                <span className="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black shrink-0 tabular-nums">
+                  💪 {poder.toLocaleString('pt-BR')}
+                </span>
               </p>
               <p className="text-[11px] text-white/70 truncate mt-0.5">
                 {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
@@ -932,7 +952,7 @@ export function HudAccordLand({
                     <span className="min-w-0">
                       <span className="block font-bold text-xs text-white leading-tight">Atributos</span>
                       <span className="block text-[10px] text-white/55 truncate">
-                        {classeInfo ? `${classeInfo.nome}` : kit.nome}
+                        💪 Poder {poder.toLocaleString('pt-BR')}
                         {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
                       </span>
                     </span>
@@ -982,7 +1002,7 @@ export function HudAccordLand({
                   type="button"
                   onClick={() => {
                     onFecharMenu();
-                    onAbrirRanking();
+                    onAbrirRanking('xp');
                   }}
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >

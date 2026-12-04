@@ -1,4 +1,5 @@
 import type { Visual } from '../components/acordeland/desenho';
+import { acumularProgresso } from '../components/acordeland/ranking';
 
 export const VISUAL_PADRAO: Visual = {
   pele: '#c68642', cabelo: 1, corCabelo: '#2b2118',
@@ -22,6 +23,7 @@ export function registrarJogo(jogo: string, pontos: number): { xp: number; coins
     jogador.xp = Math.max(0, Number(jogador.xp) || 0) + xp;
     jogador.coins = Math.max(0, Number(jogador.coins) || 0) + coins;
     localStorage.setItem('accordland_v1', JSON.stringify(jogador));
+    acumularProgresso({ xp });
     const antigo = JSON.parse(localStorage.getItem('accordland_historico') || '[]');
     const historico = Array.isArray(antigo) ? antigo : [];
     historico.push({ jogo, pontos: valor, em: new Date().toISOString() });

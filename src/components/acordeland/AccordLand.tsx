@@ -103,7 +103,13 @@ import {
   normalizarAtributos,
   type Atributos,
 } from './atributos';
-import { PainelAtributos } from './PainelAtributos';
+import { PainelAtributosPoder } from './PainelAtributosPoder';
+import {
+  ARMADURAS,
+  adicionarArmadura,
+  defesaTotal,
+  sortearArmadura,
+} from './armaduras';
 import { obterKitInstrumento, type KitInstrumento } from './instrumentos';
 import {
   CLASSES_INFO,
@@ -126,24 +132,27 @@ import { ModalEscolhaClasse } from './ModalEscolhaClasse';
 import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
 import {
-  acumularXpVila,
-  buscarRanking,
+  RANKINGS_VAZIO,
+  acumularProgresso,
+  buscarRankings,
+  calcularPoder,
   calcularPosicaoTop5,
-  enviarLoteXp,
-  lerXpPendente,
-  type AlunoRanking,
+  enviarProgresso,
+  temProgressoPendente,
+  type AbaRanking,
+  type EquipArmaduras,
+  type RankingsAccordLand,
 } from './ranking';
 import {
   TELAO_H,
-  TELAO_PE_Y,
   TELAO_W,
-  TELAO_X,
-  TELAO_Y,
+  TELOES,
   atualizarCanvasTelao,
   criarCanvasTelao,
   desenharBrilhoTelaoNoite,
   desenharTelaoNoMapa,
-  estaPertoDoTelao,
+  encontrarTelaoPerto,
+  type TelaoDef,
 } from './telao';
 import { ModalRanking } from './ModalRanking';
 import { HudAccordLand, type BannerRegiao, type PortalPertoHud } from './HudAccordLand';
@@ -152,9 +161,11 @@ import { HudAccordLand, type BannerRegiao, type PortalPertoHud } from './HudAcco
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
 // (dobro de resolução, nuvens, borboletas, mais partículas).
 
+type VisualComArmadura = Visual & { armadura?: EquipArmaduras };
+
 type Salvo = {
   nome: string;
-  visual: Visual;
+  visual: VisualComArmadura;
   nivel: number;
   xp: number;
   coins: number;
@@ -166,6 +177,8 @@ type Salvo = {
   skillsDesbloqueadas?: string[];
   skillsEquipadas?: [string, string];
   itensRaid?: InventarioRaid;
+  armadurasDesbloqueadas?: string[];
+  armadurasEquipadas?: EquipArmaduras;
 };
 
 type Tiro = {
@@ -297,6 +310,15 @@ function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstr
     skillsDesbloqueadas: prog.skillsDesbloqueadas,
     skillsEquipadas: prog.skillsEquipadas,
     itensRaid: prog.itensRaid,
+    armadurasDesbloqueadas: Array.isArray(raw.armadurasDesbloqueadas)
+      ? [...raw.armadurasDesbloqueadas]
+      : [],
+    armadurasEquipadas:
+      raw.armadurasEquipadas && typeof raw.armadurasEquipadas === 'object'
+        ? { ...raw.armadurasEquipadas }
+        : raw.visual?.armadura
+          ? { ...raw.visual.armadura }
+          : {},
   };
 }
 
@@ -327,7 +349,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
   const [salvo, setSalvo] = useState<Salvo | null>(() => normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit));
   const [criando, setCriando] = useState<boolean>(() => !lerJSON<Salvo>(CHAVE));
-  const [visual, setVisual] = useState<Visual>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
+  const [visual, setVisual] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
+  const [visualEquip, setVisualEquip] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
+  const [armadurasEquipadasHud, setArmadurasEquipadasHud] = useState<EquipArmaduras>(() => {
+    const s = lerJSON<Salvo>(CHAVE);
+    return s?.armadurasEquipadas || s?.visual?.armadura || {};
+  });
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
   const [online, setOnline] = useState(1);
   const [hud, setHud] = useState<HudEstado>(() => {
@@ -369,11 +396,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [porta, setPorta] = useState<Predio | null>(null);
   const [portalPerto, setPortalPerto] = useState<PortalPertoHud | null>(null);
   const [npc, setNpc] = useState<Npc | null>(null);
-  const [pertoTelao, setPertoTelao] = useState(false);
-  const [ranking, setRanking] = useState<AlunoRanking[]>([]);
+  const [telaoPerto, setTelaoPerto] = useState<TelaoDef | null>(null);
+  const [rankings, setRankings] = useState<RankingsAccordLand>(RANKINGS_VAZIO);
   const minhaAuraRef = useRef<number>(0);
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
+  const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
   const [abrirGrupo, setAbrirGrupo] = useState(false);
   const [meuIdHud, setMeuIdHud] = useState('');
@@ -417,8 +445,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
   modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
-  const telaoCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
+  const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
+  const poderAtual = calcularPoder({
+    nivel: hud.nivel,
+    atributos: hud.atributos,
+    arma: armaEquipadaAtual,
+    armadurasEquipadas: armadurasEquipadasHud,
+  });
+  const poderNivelRef = useRef<{ poder: number; nivel: number }>({
+    poder: poderAtual,
+    nivel: hud.nivel,
+  });
+  poderNivelRef.current = { poder: poderAtual, nivel: hud.nivel };
+  const ultimoSyncRef = useRef<{ poder: number; nivel: number }>({ poder: -1, nivel: -1 });
   const quizRecentes = useRef<number[]>([]);
   const avisoTimer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
@@ -460,55 +501,106 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const atualizarRanking = async () => {
     if (!ativoMontadoRef.current) return;
     setCarregandoRanking(true);
-    const lista = await buscarRanking();
+    const dados = await buscarRankings();
     if (!ativoMontadoRef.current) return;
-    if (lista) setRanking(lista);
+    if (dados) setRankings(dados);
     setCarregandoRanking(false);
   };
 
   useEffect(() => {
-    if (!telaoCanvasRef.current) telaoCanvasRef.current = criarCanvasTelao();
-    atualizarCanvasTelao(telaoCanvasRef.current, ranking, carregandoRanking);
-  }, [ranking, carregandoRanking]);
+    for (const telao of TELOES) {
+      let cv = telaoCanvasesRef.current[telao.id];
+      if (!cv) {
+        cv = criarCanvasTelao();
+        telaoCanvasesRef.current[telao.id] = cv;
+      }
+      atualizarCanvasTelao(cv, telao, rankings[telao.id], carregandoRanking);
+    }
+  }, [rankings, carregandoRanking]);
 
   useEffect(() => {
-    minhaAuraRef.current = calcularPosicaoTop5(ranking, nomeJogador, salvo?.nome);
-  }, [ranking, nomeJogador, salvo?.nome]);
+    minhaAuraRef.current = calcularPosicaoTop5(rankings.xp, nomeJogador, salvo?.nome);
+  }, [rankings.xp, nomeJogador, salvo?.nome]);
+
+  useEffect(() => {
+    const recarregarEquip = () => {
+      const fresh = lerJSON<Salvo>(CHAVE);
+      if (!fresh) return;
+      if (fresh.visual && typeof fresh.visual.pele === 'string') {
+        setVisualEquip({ ...fresh.visual });
+        setVisual(prev => ({ ...prev, ...fresh.visual }));
+      }
+      const eq = fresh.armadurasEquipadas || fresh.visual?.armadura || {};
+      setArmadurasEquipadasHud({ ...eq });
+    };
+    window.addEventListener('accordland_equip', recarregarEquip);
+    return () => window.removeEventListener('accordland_equip', recarregarEquip);
+  }, []);
 
   useEffect(() => {
     ativoMontadoRef.current = true;
     const carregar = async () => {
       if (!ativoMontadoRef.current) return;
       setCarregandoRanking(true);
-      const lista = await buscarRanking();
+      const dados = await buscarRankings();
       if (!ativoMontadoRef.current) return;
-      if (lista) setRanking(lista);
+      if (dados) setRankings(dados);
       setCarregandoRanking(false);
     };
 
-    void carregar();
+    const tentarEnviar = async (keepalive = false): Promise<boolean> => {
+      const { poder, nivel } = poderNivelRef.current;
+      const mudouEstado =
+        poder !== ultimoSyncRef.current.poder || nivel !== ultimoSyncRef.current.nivel;
+      const temPend = temProgressoPendente();
+      if (!temPend && !mudouEstado) return false;
+      const enviou = await enviarProgresso({
+        poder,
+        nivel,
+        keepalive,
+        forcar: mudouEstado,
+      });
+      if (enviou) {
+        ultimoSyncRef.current = { poder, nivel };
+      }
+      return enviou;
+    };
+
+    void tentarEnviar(false).then(() => {
+      if (ativoMontadoRef.current) void carregar();
+    });
+
     const timerRanking = window.setInterval(() => {
       void carregar();
     }, 60_000);
 
-    const timerXp = window.setInterval(() => {
-      if (lerXpPendente() <= 0) return;
-      void enviarLoteXp().then(enviou => {
+    const timerProgresso = window.setInterval(() => {
+      void tentarEnviar(false).then(enviou => {
         if (enviou && ativoMontadoRef.current) void carregar();
       });
     }, 30_000);
 
     const aoSairPagina = () => {
-      if (lerXpPendente() > 0) void enviarLoteXp({ keepalive: true });
+      const { poder, nivel } = poderNivelRef.current;
+      const mudou =
+        poder !== ultimoSyncRef.current.poder || nivel !== ultimoSyncRef.current.nivel;
+      if (temProgressoPendente() || mudou) {
+        void enviarProgresso({ poder, nivel, keepalive: true, forcar: mudou });
+      }
     };
     window.addEventListener('pagehide', aoSairPagina);
 
     return () => {
       ativoMontadoRef.current = false;
       window.clearInterval(timerRanking);
-      window.clearInterval(timerXp);
+      window.clearInterval(timerProgresso);
       window.removeEventListener('pagehide', aoSairPagina);
-      if (lerXpPendente() > 0) void enviarLoteXp({ keepalive: true });
+      const { poder, nivel } = poderNivelRef.current;
+      const mudou =
+        poder !== ultimoSyncRef.current.poder || nivel !== ultimoSyncRef.current.nivel;
+      if (temProgressoPendente() || mudou) {
+        void enviarProgresso({ poder, nivel, keepalive: true, forcar: mudou });
+      }
     };
   }, []);
 
@@ -599,6 +691,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const salvoAtual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo, instrumento, kitRef.current) || salvo;
     const attrInit = normalizarAtributos(salvoAtual.nivel, salvoAtual.atributos, salvoAtual.pontosLivres);
     const progInit = normalizarProgressoCombate(salvoAtual, instrumento, kitRef.current);
+    let visualRuntime: VisualComArmadura = { ...salvoAtual.visual };
     const est = {
       nivel: salvoAtual.nivel,
       xp: salvoAtual.xp,
@@ -611,6 +704,30 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       skillsDesbloqueadas: [...progInit.skillsDesbloqueadas],
       skillsEquipadas: progInit.skillsEquipadas ? ([...progInit.skillsEquipadas] as [string, string]) : undefined,
       itensRaid: { ...progInit.itensRaid },
+      armadurasDesbloqueadas: Array.isArray(salvoAtual.armadurasDesbloqueadas)
+        ? [...salvoAtual.armadurasDesbloqueadas]
+        : [],
+      armadurasEquipadas: salvoAtual.armadurasEquipadas
+        ? { ...salvoAtual.armadurasEquipadas }
+        : salvoAtual.visual?.armadura
+          ? { ...salvoAtual.visual.armadura }
+          : ({} as EquipArmaduras),
+    };
+    const atualizarPoderRef = () => {
+      poderNivelRef.current = {
+        poder: calcularPoder({
+          nivel: est.nivel,
+          atributos: est.atributos,
+          arma: obterArma(est.armaEquipada, est.classe),
+          armadurasEquipadas: est.armadurasEquipadas,
+        }),
+        nivel: est.nivel,
+      };
+    };
+    atualizarPoderRef();
+    const aplicarDefesa = (danoBruto: number): number => {
+      const fator = 1 - Math.min(0.6, defesaTotal(est.armadurasEquipadas) / 200);
+      return Math.max(1, Math.round(danoBruto * fator));
     };
     const meuNome = salvo.nome || 'Músico';
     const statusComArma = () => {
@@ -816,20 +933,37 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const MAX_PARTS = bonito ? 140 : 50;
     const MAX_EFEITOS = bonito ? 32 : 20;
 
-    const salvar = () => localStorage.setItem(CHAVE, JSON.stringify({
-      ...salvo,
-      nivel: est.nivel,
-      xp: est.xp,
-      coins: est.coins,
-      atributos: est.atributos,
-      pontosLivres: est.pontosLivres,
-      classe: est.classe,
-      armaEquipada: est.armaEquipada,
-      armasDesbloqueadas: est.armasDesbloqueadas,
-      skillsDesbloqueadas: est.skillsDesbloqueadas,
-      skillsEquipadas: est.skillsEquipadas,
-      itensRaid: est.itensRaid,
-    }));
+    const salvar = () => {
+      const atualLs = lerJSON<Salvo>(CHAVE);
+      const armDesb = Array.from(new Set([
+        ...(atualLs?.armadurasDesbloqueadas || []),
+        ...est.armadurasDesbloqueadas,
+      ]));
+      const armEq = atualLs?.armadurasEquipadas ?? est.armadurasEquipadas;
+      const visSalvar: VisualComArmadura = {
+        ...visualRuntime,
+        ...(atualLs?.visual?.armadura ? { armadura: atualLs.visual.armadura } : {}),
+      };
+      atualizarPoderRef();
+      localStorage.setItem(CHAVE, JSON.stringify({
+        ...atualLs,
+        ...salvo,
+        visual: visSalvar,
+        nivel: est.nivel,
+        xp: est.xp,
+        coins: est.coins,
+        atributos: est.atributos,
+        pontosLivres: est.pontosLivres,
+        classe: est.classe,
+        armaEquipada: est.armaEquipada,
+        armasDesbloqueadas: est.armasDesbloqueadas,
+        skillsDesbloqueadas: est.skillsDesbloqueadas,
+        skillsEquipadas: est.skillsEquipadas,
+        itensRaid: est.itensRaid,
+        armadurasDesbloqueadas: armDesb,
+        armadurasEquipadas: armEq,
+      }));
+    };
     const salvarPos = () => localStorage.setItem(CHAVE_POS, JSON.stringify({ cena: cena.id, x: p.x, y: p.y }));
     // garante persistência imediata de pontos retroativos e migração para jogadores antigos
     salvar();
@@ -881,7 +1015,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const ganhar = (xp: number, coins: number, x: number, y: number, sufixo = '') => {
       est.xp += xp; est.coins += coins;
-      acumularXpVila(xp);
+      acumularProgresso({ xp });
       const txtCoins = coins > 0 ? `  +${coins}` : '';
       textos.push({ x, y: y - 20, txt: `+${xp} XP${txtCoins}${sufixo}`, cor: sufixo ? '#4ade80' : '#ffe066', vida: 1.05 });
       while (est.xp >= xpParaNivel(est.nivel)) {
@@ -956,7 +1090,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const hpMaxInt = Math.round(st.hpMax);
       const rx = Math.round(p.x), ry = Math.round(p.y);
       const auraAtual = minhaAuraRef.current;
-      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}`;
+      const armChave = visualRuntime.armadura
+        ? `${visualRuntime.armadura.capacete || ''},${visualRuntime.armadura.peito || ''},${visualRuntime.armadura.botas || ''}`
+        : '';
+      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}|${armChave}`;
       const mudou = chave !== ultimaPos;
       if (!forcar) {
         if (mudou && agora - ultimoEnvio < 220) return;
@@ -970,7 +1107,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         payload: {
           id: meuId,
           nome: meuNome,
-          visual: salvo.visual,
+          visual: visualRuntime,
           cena: cena.id,
           x: rx,
           y: ry,
@@ -1142,7 +1279,26 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       return `💎 ${arma.nome} repetida → +${bonusCoins} 🪙 e +1 ${infoItem.nomeCurto}`;
     };
 
-    const concederRecompensaBoss = (landId: LandId, bossNome: string) => {
+    const tentarDroparArmadura = (
+      nivelInimigo: number,
+      x: number,
+      y: number,
+      mostrarAvisoDireto: boolean,
+    ): string | null => {
+      const idArmadura = sortearArmadura(nivelInimigo);
+      if (!idArmadura) return null;
+      adicionarArmadura(idArmadura);
+      const armObj = ARMADURAS.find(a => a.id === idArmadura);
+      const nomeArmadura = armObj?.nome || idArmadura;
+      textos.push({ x, y: y - 44, txt: `🛡️ ${nomeArmadura}!`, cor: '#7dd3fc', vida: 2.1 });
+      estourar(x, y - 12, '#7dd3fc', 14);
+      if (mostrarAvisoDireto) {
+        mostrarAvisoRef.current(`Você encontrou: ${nomeArmadura}`);
+      }
+      return nomeArmadura;
+    };
+
+    const concederRecompensaBoss = (landId: LandId, bossNome: string, bossNivel?: number) => {
       const b = bossesPorLand[landId];
       const rec = calcularRecompensaBaseBoss(landId, est.nivel);
       const ganhos: string[] = [];
@@ -1155,12 +1311,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       }
       const armaDrop = sortearDropArmaBoss(landId, est.classe);
       const txtArma = armaDrop ? ` · ${concederArmaDropada(armaDrop, p.x, p.y)}` : '';
+      acumularProgresso({ kills: 1 });
       ganhar(rec.xp, rec.coins, p.x, p.y);
       enviarXpGrupo(Math.round(rec.xp * 0.3), Math.round(rec.coins * 0.2), ARENA_BOSS_LAND.x, ARENA_BOSS_LAND.y);
       estourar(b.x, b.y - 16, '#facc15', 22);
       dispararMissaoRef.current({ tipo: 'matou_monstro' });
-      mostrarAvisoRef.current(`👑 ${bossNome} derrotado! +${rec.xp} XP, +${rec.coins} 🪙, ${ganhos.join(', ')}${txtArma}`);
       salvar();
+      const nivelBoss = bossNivel || obterBossDefPorLand(landId, b.bossIdx).nivel || LANDS[landId].nivelMax;
+      const nomeArmadura = tentarDroparArmadura(nivelBoss, p.x, p.y, false);
+      const txtArmadura = nomeArmadura ? ` · Você encontrou: ${nomeArmadura}` : '';
+      mostrarAvisoRef.current(`👑 ${bossNome} derrotado! +${rec.xp} XP, +${rec.coins} 🪙, ${ganhos.join(', ')}${txtArma}${txtArmadura}`);
       atualizarHudAgora();
     };
 
@@ -1195,12 +1355,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             participantes: listaPart,
             bossId: defMorto.id,
             bossNome: defMorto.nome,
+            bossNivel: defMorto.nivel,
             proximoIdx,
           },
         });
         enviarEstadoBoss(b, performance.now(), true);
         if (listaPart.includes(meuId)) {
-          concederRecompensaBoss(b.landId, defMorto.nome);
+          concederRecompensaBoss(b.landId, defMorto.nome, defMorto.nivel);
         } else {
           mostrarAvisoRef.current(`👑 ${defMorto.nome} foi derrotado!`);
         }
@@ -1288,7 +1449,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (ehDoGrupo(String(payload.de || ''))) return; // Sem dano entre membros do grupo
         if (estaNaZonaSegura(cena.id)) return;
         if (p.inv > 0 || p.dashT > 0) return;
-        const dano = Math.max(1, Math.min(250, Math.round(Number(payload.dano) || 0)));
+        const danoBruto = Math.max(1, Math.min(250, Math.round(Number(payload.dano) || 0)));
+        const dano = aplicarDefesa(danoBruto);
         const ex = Number(payload.empurraoX) || 0;
         const ey = Number(payload.empurraoY) || 0;
         p.hp -= dano;
@@ -1307,6 +1469,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const nomeDerrotado = payload.alvo === meuId ? meuNome : String(payload.alvoNome || outros.get(payload.alvo)?.nome || 'Músico');
         mostrarAvisoRef.current(`⚔️ ${nomeVencedor} derrotou ${nomeDerrotado}`);
         if (payload.de === meuId) {
+          if (payload.alvo !== meuId) acumularProgresso({ pvpWins: 1 });
           ganhar(25 + est.nivel * 3, 15, p.x, p.y);
           atualizarHudAgora();
         }
@@ -1476,9 +1639,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         limparInvocadosBoss(landAlvo);
         estourar(b.x, b.y - 16, '#facc15', 20);
         const nomeBoss = String(payload.bossNome || 'Boss');
+        const nivelBoss = Number(payload.bossNivel) || obterBossDefPorLand(landAlvo, b.bossIdx).nivel;
         const partsLista: string[] = Array.isArray(payload.participantes) ? payload.participantes : [];
         if (partsLista.includes(meuId)) {
-          concederRecompensaBoss(landAlvo, nomeBoss);
+          concederRecompensaBoss(landAlvo, nomeBoss, nivelBoss);
         } else if (cena.id === landAlvo && Math.hypot(p.x - ARENA_BOSS_LAND.x, p.y - ARENA_BOSS_LAND.y) < RAIO_AREA_BOSS + 120) {
           mostrarAvisoRef.current(`👑 ${nomeBoss} foi derrotado!`);
         }
@@ -1563,7 +1727,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (p.inv <= 0 && p.dashT <= 0) {
         const dist = Math.hypot(p.x - m.x, p.y - m.y);
         if (dist <= 34) {
-          const danoExp = Math.max(4, Math.round(m.danoBase * 1.18));
+          const danoExp = aplicarDefesa(Math.max(4, Math.round(m.danoBase * 1.18)));
           p.hp -= danoExp;
           p.inv = 0.75;
           p.lento = Math.max(p.lento, 1.4);
@@ -1610,6 +1774,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         estourar(m.x, m.y - 8, m.elite ? '#facc15' : corBase, m.elite ? 20 : 14);
         const xpGanho = m.xpBase;
         const coinsGanho = Math.max(1, Math.round(m.coinsBase * (0.9 + Math.random() * 0.25)));
+        acumularProgresso({ kills: 1 });
         ganhar(xpGanho, coinsGanho, m.x, m.y, m.elite ? ' ★' : '');
         enviarXpGrupo(Math.round(xpGanho * 0.7), Math.round(coinsGanho * 0.5), m.x, m.y);
         const chance = m.chanceRaid + (noiteAtual ? 0.08 : 0);
@@ -1625,6 +1790,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             atualizarHudAgora();
           }
         }
+        tentarDroparArmadura(m.nivel, m.x, m.y, true);
         dispararMissaoRef.current({ tipo: 'matou_monstro' });
       }
     };
@@ -2148,7 +2314,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     let portalPertoAtual: PortalPertoHud | null = null;
     let portaAtual: Predio | null = null;
     let npcAtual: Npc | null = null;
-    let pertoTelaoAtual = false;
+    let telaoPertoAtual: TelaoDef | null = null;
     let ultimaRegiaoId: RegiaoId = obterRegiao(p.x, p.y).id;
 
     const limparEfeitosCena = () => {
@@ -2168,11 +2334,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       npcAtual = null;
       portalCidadePerto = null;
       portalPertoAtual = null;
-      pertoTelaoAtual = false;
+      telaoPertoAtual = null;
       setPorta(null);
       setNpc(null);
       setPortalPerto(null);
-      setPertoTelao(false);
+      setTelaoPerto(null);
     };
 
     const entrarEmLand = (landId: LandId, agora: number) => {
@@ -2964,7 +3130,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const raioHitM = 11 * m.escala;
           if (d < raioHitM && p.inv <= 0 && p.dashT <= 0 && !protegidoNaPraca) {
             const multInv = m.investidaT > 0 ? 1.25 : 1;
-            const danoReal = Math.max(1, Math.round(m.danoBase * multInv));
+            const danoReal = aplicarDefesa(Math.max(1, Math.round(m.danoBase * multInv)));
             p.hp -= danoReal;
             p.inv = .8;
             textos.push({ x: p.x, y: p.y - 30, txt: `-${danoReal}`, cor: '#ff6b6b', vida: .6 });
@@ -2982,14 +3148,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             continue;
           }
           if (!protegidoNaPraca && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - tm.x, p.y - 8 - tm.y) < 12) {
-            p.hp -= tm.dano;
+            const danoTiro = aplicarDefesa(tm.dano);
+            p.hp -= danoTiro;
             p.inv = 0.65;
             if (tm.aplicaLento) {
               p.lento = Math.max(p.lento, 1.5);
               textos.push({ x: p.x, y: p.y - 40, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.75 });
             }
             estourar(p.x, p.y - 8, tm.cor, 5);
-            textos.push({ x: p.x, y: p.y - 30, txt: `-${tm.dano}`, cor: '#ff6b6b', vida: 0.65 });
+            textos.push({ x: p.x, y: p.y - 30, txt: `-${danoTiro}`, cor: '#ff6b6b', vida: 0.65 });
             tirosMonstro.splice(i, 1);
             continue;
           }
@@ -3150,12 +3317,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 adicionarPocaBoss(b, av.x, av.y, av.raio, Math.max(4, Math.round(av.dano * 0.3)));
               }
               if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - av.x, p.y - av.y) <= av.raio) {
-                p.hp -= av.dano;
+                const danoAv = aplicarDefesa(av.dano);
+                p.hp -= danoAv;
                 p.inv = 0.72;
                 const d = Math.hypot(p.x - av.x, p.y - av.y) || 1;
                 p.kbVx = ((p.x - av.x) / d) * 105;
                 p.kbVy = ((p.y - av.y) / d) * 105;
-                textos.push({ x: p.x, y: p.y - 30, txt: `-${av.dano}`, cor: '#ef4444', vida: 0.8 });
+                textos.push({ x: p.x, y: p.y - 30, txt: `-${danoAv}`, cor: '#ef4444', vida: 0.8 });
                 if (av.tipo === 'silencio') {
                   p.silenciado = Math.max(p.silenciado, 2.0);
                   textos.push({ x: p.x, y: p.y - 44, txt: '🔇 SILENCIADO 2s!', cor: '#fbbf24', vida: 1.1 });
@@ -3177,8 +3345,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               p.lento = Math.max(p.lento, 1.3);
               if (pc.tick <= 0 && p.inv <= 0 && p.dashT <= 0) {
                 pc.tick = 0.85;
-                p.hp -= pc.danoTick;
-                textos.push({ x: p.x, y: p.y - 26, txt: `-${pc.danoTick}`, cor: '#a3e635', vida: 0.65 });
+                const danoPoca = aplicarDefesa(pc.danoTick);
+                p.hp -= danoPoca;
+                textos.push({ x: p.x, y: p.y - 26, txt: `-${danoPoca}`, cor: '#a3e635', vida: 0.65 });
               }
             }
             if (pc.vida <= 0) b.pocas.splice(i, 1);
@@ -3199,11 +3368,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                   const angAlvo = Math.atan2(dy, dx);
                   const diffAng = Math.atan2(Math.sin(angAlvo - cn.ang), Math.cos(angAlvo - cn.ang));
                   if (dist < 14 || Math.abs(diffAng) <= cn.abertura) {
-                    p.hp -= cn.dano;
+                    const danoCone = aplicarDefesa(cn.dano);
+                    p.hp -= danoCone;
                     p.inv = 0.72;
                     p.kbVx = Math.cos(cn.ang) * 135;
                     p.kbVy = Math.sin(cn.ang) * 135;
-                    textos.push({ x: p.x, y: p.y - 30, txt: `-${cn.dano}`, cor: cn.ehEco ? '#facc15' : '#38bdf8', vida: 0.85 });
+                    textos.push({ x: p.x, y: p.y - 30, txt: `-${danoCone}`, cor: cn.ehEco ? '#facc15' : '#38bdf8', vida: 0.85 });
                   }
                 }
               }
@@ -3219,7 +3389,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             nt.vida -= dt;
             if (!okLand(bLand, nt.x, nt.y)) { b.notas.splice(i, 1); continue; }
             if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - nt.x, p.y - 8 - nt.y) < 13) {
-              p.hp -= nt.dano;
+              const danoNota = aplicarDefesa(nt.dano);
+              p.hp -= danoNota;
               p.inv = 0.65;
               if (nt.aplicaLento) {
                 p.lento = Math.max(p.lento, 1.6);
@@ -3227,14 +3398,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               }
               nt.vida = 0;
               estourar(p.x, p.y - 8, nt.cor, 6);
-              textos.push({ x: p.x, y: p.y - 30, txt: `-${nt.dano}`, cor: '#ef4444', vida: 0.75 });
+              textos.push({ x: p.x, y: p.y - 30, txt: `-${danoNota}`, cor: '#ef4444', vida: 0.75 });
             }
             if (nt.vida <= 0) b.notas.splice(i, 1);
           }
 
           // Dano de contato com o corpo do Boss
           if (!pausado && p.inv <= 0 && p.dashT <= 0 && Math.hypot(p.x - b.x, p.y - b.y) < 22) {
-            const danoCont = Math.round(defBoss.danoBase * 0.75);
+            const danoCont = aplicarDefesa(Math.round(defBoss.danoBase * 0.75));
             p.hp -= danoCont;
             p.inv = 0.75;
             const d = Math.hypot(p.x - b.x, p.y - b.y) || 1;
@@ -3294,12 +3465,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       for (let i = textos.length - 1; i >= 0; i--) if (textos[i].vida <= 0) textos.splice(i, 1);
       parts.forEach(q => { q.vida -= dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += 160 * dt; });
       for (let i = parts.length - 1; i >= 0; i--) if (parts[i].vida <= 0) parts.splice(i, 1);
-      // porta / portal / NPC / telão por perto
-      portaAtual = null; npcAtual = null; pertoTelaoAtual = false; portalCidadePerto = null; portalPertoAtual = null;
+      // porta / portal / NPC / telões por perto
+      portaAtual = null; npcAtual = null; telaoPertoAtual = null; portalCidadePerto = null; portalPertoAtual = null;
       if (naVila) {
         PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
         if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
-        pertoTelaoAtual = estaPertoDoTelao(p.x, p.y);
+        telaoPertoAtual = encontrarTelaoPerto(p.x, p.y);
         for (const pt of PORTAIS_CIDADE) {
           if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 34) {
             portalCidadePerto = pt;
@@ -3575,20 +3746,24 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = '#ffe066'; c.fillText(MAESTRO_QUIZ.nome, mqX, mqY + 8);
         } });
       }
-      const telaoCv = telaoCanvasRef.current;
-      const telaoVisivel =
-        naVila &&
-        telaoCv !== null &&
-        TELAO_X + TELAO_W >= camX - 16 &&
-        TELAO_X <= camX + VW + 16 &&
-        TELAO_Y + TELAO_H >= camY - 16 &&
-        TELAO_Y <= camY + VH + 16;
-      if (telaoVisivel && telaoCv) {
-        const estaPerto = pertoTelaoAtual;
-        ents.push({
-          y: TELAO_PE_Y,
-          d: () => desenharTelaoNoMapa(c, telaoCv, agora, estaPerto),
-        });
+      const teloesVisiveis: { telao: TelaoDef; cv: HTMLCanvasElement }[] = [];
+      if (naVila) {
+        for (const telao of TELOES) {
+          const cvT = telaoCanvasesRef.current[telao.id];
+          if (!cvT) continue;
+          const visivel =
+            telao.x + TELAO_W >= camX - 16 &&
+            telao.x <= camX + VW + 16 &&
+            telao.y + TELAO_H >= camY - 16 &&
+            telao.y <= camY + VH + 16;
+          if (!visivel) continue;
+          teloesVisiveis.push({ telao, cv: cvT });
+          const estaPerto = telaoPertoAtual?.id === telao.id;
+          ents.push({
+            y: telao.peY,
+            d: () => desenharTelaoNoMapa(c, cvT, telao, agora, estaPerto),
+          });
+        }
       }
       if (!emMapaAberto) SALAS[cena.id]?.npcs.forEach(n => {
         const nx = n.x * T + 8, ny = n.y * T + 14;
@@ -3618,7 +3793,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillRect(p.x - 8, p.y - 2, 16, 4);
         }
         const passoP = len > .15 ? p.passo : 0;
-        desenharBoneco(c, salvo.visual, p.x, p.y, p.dir, passoP);
+        desenharBoneco(c, visualRuntime, p.x, p.y, p.dir, passoP);
         desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12, 1, agora);
         desenharAuraTopoTop5(c, minhaAura, p.x, p.y, agora);
         c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
@@ -3751,8 +3926,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             c.fillRect(j.x, j.y, 12, 10);
           });
         }
-        if (telaoVisivel && telaoCv) {
-          desenharBrilhoTelaoNoite(c, telaoCv, fl, bonito);
+        for (const tv of teloesVisiveis) {
+          desenharBrilhoTelaoNoite(c, tv.cv, tv.telao, fl, bonito);
         }
       }
       // Seta/indicador do tutorial apontando o destino
@@ -3834,7 +4009,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           sincronizarGrupoUI();
         }
         atualizarHudAgora();
-        setPorta(portaAtual); setPortalPerto(portalPertoAtual); setNpc(npcAtual); setPertoTelao(pertoTelaoAtual); setOnline(1 + outros.size);
+        setPorta(portaAtual); setPortalPerto(portalPertoAtual); setNpc(npcAtual); setTelaoPerto(telaoPertoAtual); setOnline(1 + outros.size);
         const listaOnline: JogadorOnlineItem[] = [];
         outros.forEach((o, id) => {
           const localNome = o.cena === 'vila'
@@ -3884,9 +4059,28 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const kd = (e: KeyboardEvent) => { teclas.current[normalizarTecla(e.key)] = true; };
     const ku = (e: KeyboardEvent) => { teclas.current[normalizarTecla(e.key)] = false; };
     const limparTeclas = () => { teclas.current = {}; };
+    const aoEquipar = () => {
+      const fresh = lerJSON<Salvo>(CHAVE);
+      if (!fresh) return;
+      if (fresh.visual && typeof fresh.visual.pele === 'string') {
+        visualRuntime = { ...visualRuntime, ...fresh.visual };
+      }
+      if (fresh.armadurasEquipadas && typeof fresh.armadurasEquipadas === 'object') {
+        est.armadurasEquipadas = { ...fresh.armadurasEquipadas };
+      } else if (fresh.visual?.armadura) {
+        est.armadurasEquipadas = { ...fresh.visual.armadura };
+      }
+      if (Array.isArray(fresh.armadurasDesbloqueadas)) {
+        est.armadurasDesbloqueadas = [...fresh.armadurasDesbloqueadas];
+      }
+      atualizarPoderRef();
+      enviar(performance.now(), true);
+      atualizarHudAgora();
+    };
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
     window.addEventListener('blur', limparTeclas);
+    window.addEventListener('accordland_equip', aoEquipar);
     return () => {
       try {
         if (grupoId && grupoMembros.length > 1) {
@@ -3901,6 +4095,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       window.removeEventListener('keydown', kd);
       window.removeEventListener('keyup', ku);
       window.removeEventListener('blur', limparTeclas);
+      window.removeEventListener('accordland_equip', aoEquipar);
       salvar();
       salvarPos();
       comandos.current = null;
@@ -4013,9 +4208,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               const nivel = atual?.nivel || 1;
               const attr = normalizarAtributos(nivel, atual?.atributos, atual?.pontosLivres);
               const prog = normalizarProgressoCombate(atual, instrumento, kit);
+              const visualComArm: VisualComArmadura = {
+                ...visual,
+                ...(atual?.visual?.armadura ? { armadura: atual.visual.armadura } : {}),
+              };
               const novo: Salvo = {
                 nome: nomeJogador || atual?.nome || 'Músico',
-                visual,
+                visual: visualComArm,
                 nivel,
                 xp: atual?.xp || 0,
                 coins: atual?.coins || 0,
@@ -4027,8 +4226,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 skillsDesbloqueadas: prog.skillsDesbloqueadas,
                 skillsEquipadas: prog.skillsEquipadas,
                 itensRaid: prog.itensRaid,
+                armadurasDesbloqueadas: atual?.armadurasDesbloqueadas || [],
+                armadurasEquipadas: atual?.armadurasEquipadas || atual?.visual?.armadura || {},
               };
               localStorage.setItem(CHAVE, JSON.stringify(novo));
+              setVisualEquip(visualComArm);
               setSalvo(novo);
               setHud(h => ({
                 ...h,
@@ -4098,8 +4300,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
       <HudAccordLand
         nomeJogador={salvo?.nome || nomeJogador || 'Músico'}
-        visual={salvo?.visual || visual}
+        visual={visualEquip}
         nivel={hud.nivel}
+        poder={poderAtual}
         xp={hud.xp}
         xpMax={xpMax}
         coins={hud.coins}
@@ -4131,7 +4334,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         porta={porta}
         portalPerto={portalPerto}
         npc={npc}
-        pertoTelao={pertoTelao}
+        telaoPerto={telaoPerto}
         bannerRegiao={bannerRegiao}
         toastMissao={toastMissao}
         aviso={aviso}
@@ -4145,7 +4348,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         onAbrirAtributos={() => setAbrirAtributos(true)}
         onAbrirVisual={() => setCriando(true)}
         onAlternarQualidade={alternarQualidade}
-        onAbrirRanking={() => setAbrirRanking(true)}
+        onAbrirRanking={(aba) => {
+          setAbaRanking(aba || 'xp');
+          setAbrirRanking(true);
+        }}
         onSair={onSair}
         onEntrarPorta={pr => comandos.current?.entrar(pr)}
         onUsarPortal={() => comandos.current?.usarPortal()}
@@ -4155,13 +4361,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       />
 
       {abrirAtributos && (
-        <PainelAtributos
+        <PainelAtributosPoder
           nivel={hud.nivel}
           atributos={hud.atributos}
           pontosLivres={hud.pontosLivres}
           kit={kit}
           classeInfo={classeInfo}
           arma={armaEquipadaDef}
+          armadurasEquipadas={armadurasEquipadasHud}
           skillsEquipadas={skillsEquipadasDef}
           onConfirmar={handleConfirmarAtributos}
           onFechar={() => setAbrirAtributos(false)}
@@ -4185,9 +4392,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       )}
       {abrirRanking && (
         <ModalRanking
-          ranking={ranking}
+          rankings={rankings}
+          abaInicial={abaRanking}
           carregando={carregandoRanking}
           nomeJogador={nomeJogador}
+          nomeAlternativo={salvo?.nome}
           onAtualizar={() => { void atualizarRanking(); }}
           onFechar={() => setAbrirRanking(false)}
         />

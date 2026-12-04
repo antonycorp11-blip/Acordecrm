@@ -1,22 +1,54 @@
-import { encontrarIndiceJogador, type AlunoRanking } from './ranking';
+import { useEffect, useState } from 'react';
+import {
+  encontrarIndiceJogador,
+  type AbaRanking,
+  type ItemRanking,
+  type RankingsAccordLand,
+} from './ranking';
 
 const MEDALHAS_TOP = ['🥇', '🥈', '🥉'];
 
+const ABAS: { id: AbaRanking; icone: string; rotulo: string; titulo: string }[] = [
+  { id: 'xp', icone: '⭐', rotulo: 'XP', titulo: 'XP da Accord Land' },
+  { id: 'kills', icone: '⚔️', rotulo: 'Monstros', titulo: 'Monstros abatidos' },
+  { id: 'pvp', icone: '🏆', rotulo: 'PVP', titulo: 'Vitórias PVP' },
+  { id: 'poder', icone: '💪', rotulo: 'Poder', titulo: 'Nível de poder' },
+];
+
+function formatarMetrica(aba: AbaRanking, item: ItemRanking): string {
+  if (aba === 'xp') return `${item.xp.toLocaleString('pt-BR')} XP`;
+  if (aba === 'kills') return `${item.kills.toLocaleString('pt-BR')} ⚔️`;
+  if (aba === 'pvp') return `${item.pvp.toLocaleString('pt-BR')} 🏆`;
+  return `${item.poder.toLocaleString('pt-BR')} 💪`;
+}
+
 export function ModalRanking({
-  ranking,
+  rankings,
+  abaInicial = 'xp',
   carregando,
   nomeJogador,
+  nomeAlternativo,
   onAtualizar,
   onFechar,
 }: {
-  ranking: AlunoRanking[];
+  rankings: RankingsAccordLand;
+  abaInicial?: AbaRanking;
   carregando: boolean;
   nomeJogador?: string;
+  nomeAlternativo?: string;
   onAtualizar: () => void;
   onFechar: () => void;
 }) {
-  const meuIndice = encontrarIndiceJogador(ranking, nomeJogador);
-  const meuItem = meuIndice >= 0 ? ranking[meuIndice] : null;
+  const [aba, setAba] = useState<AbaRanking>(abaInicial);
+
+  useEffect(() => {
+    setAba(abaInicial);
+  }, [abaInicial]);
+
+  const lista = rankings[aba] || [];
+  const meuIndice = encontrarIndiceJogador(lista, nomeJogador, nomeAlternativo);
+  const meuItem = meuIndice >= 0 ? lista[meuIndice] : null;
+  const infoAba = ABAS.find(a => a.id === aba) || ABAS[0];
 
   return (
     <div
@@ -29,11 +61,11 @@ export function ModalRanking({
       >
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#2a1b12] border-b border-white/10 shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">🏆</span>
-            <h2 className="font-black text-sm sm:text-base truncate">Ranking da Escola</h2>
-            {ranking.length > 0 && (
+            <span className="text-lg">{infoAba.icone}</span>
+            <h2 className="font-black text-sm sm:text-base truncate">Ranking Accord Land</h2>
+            {lista.length > 0 && (
               <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[10px] font-bold text-white/80 shrink-0">
-                {ranking.length} {ranking.length === 1 ? 'aluno' : 'alunos'}
+                {lista.length} {lista.length === 1 ? 'jogador' : 'jogadores'}
               </span>
             )}
           </div>
@@ -58,16 +90,40 @@ export function ModalRanking({
           </div>
         </div>
 
+        {/* 4 Abas: XP / Monstros / PVP / Poder */}
+        <div className="grid grid-cols-4 gap-1 px-3 py-2 bg-[#23160f] border-b border-white/10 shrink-0">
+          {ABAS.map(a => {
+            const ativa = aba === a.id;
+            return (
+              <button
+                key={a.id}
+                type="button"
+                onClick={() => setAba(a.id)}
+                className={`h-8 rounded-xl px-1.5 text-[11px] font-black flex items-center justify-center gap-1 transition active:scale-95 ${
+                  ativa
+                    ? 'bg-gradient-to-b from-[#ffe066] to-[#f59e0b] text-[#2b1a00] shadow'
+                    : 'bg-white/5 text-white/75 hover:bg-white/10'
+                }`}
+              >
+                <span>{a.icone}</span>
+                <span className="truncate">{a.rotulo}</span>
+              </button>
+            );
+          })}
+        </div>
+
         {meuItem && (
           <div className="px-4 py-2 bg-[#3b2310] border-b border-[#ffcc22]/35 flex items-center justify-between gap-2 text-xs shrink-0">
             <div className="flex items-center gap-2 min-w-0">
               <span className="px-2 py-0.5 rounded-lg bg-[#ffcc22] text-[#2b1a00] font-black text-[11px] shrink-0">
                 {meuIndice + 1}º lugar
               </span>
-              <span className="font-black text-[#ffe066] truncate">Você · {meuItem.nome}</span>
+              <span className="font-black text-[#ffe066] truncate">
+                Você · {meuItem.tipo === 'professor' ? '🎓 ' : ''}{meuItem.nome}
+              </span>
             </div>
             <span className="font-black text-white tabular-nums shrink-0">
-              {meuItem.xp.toLocaleString('pt-BR')} XP
+              {formatarMetrica(aba, meuItem)}
             </span>
           </div>
         )}
@@ -76,17 +132,18 @@ export function ModalRanking({
           className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1.5"
           style={{ touchAction: 'pan-y' }}
         >
-          {carregando && ranking.length === 0 ? (
+          {carregando && lista.length === 0 ? (
             <div className="py-10 text-center text-white/70 text-sm font-bold">
               Carregando ranking...
             </div>
-          ) : ranking.length === 0 ? (
+          ) : lista.length === 0 ? (
             <div className="py-10 text-center text-white/70 text-sm font-bold">
-              Nenhum aluno encontrado no ranking ainda.
+              Ninguém em {infoAba.titulo} ainda.
             </div>
           ) : (
-            ranking.map((aluno, idx) => {
+            lista.map((item, idx) => {
               const ehVoce = idx === meuIndice;
+              const ehProf = item.tipo === 'professor';
               const posTxt = idx < 3 ? MEDALHAS_TOP[idx] : `${idx + 1}º`;
               const estiloLinha = ehVoce
                 ? 'bg-[#42260f] border-[#ffcc22] shadow'
@@ -100,7 +157,7 @@ export function ModalRanking({
 
               return (
                 <div
-                  key={`${aluno.id}-${idx}`}
+                  key={`${aba}-${item.tipo}-${item.id}-${idx}`}
                   className={`rounded-2xl px-3 py-2 border flex items-center justify-between gap-2.5 ${estiloLinha}`}
                 >
                   <div className="flex items-center gap-2.5 min-w-0 flex-1">
@@ -113,13 +170,21 @@ export function ModalRanking({
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
+                        {ehProf && (
+                          <span title="Professor" className="text-xs shrink-0">
+                            🎓
+                          </span>
+                        )}
                         <p
                           className={`text-xs sm:text-sm truncate ${
                             ehVoce || idx === 0 ? 'font-black text-[#ffe066]' : 'font-bold text-white'
                           }`}
                         >
-                          {aluno.nome}
+                          {item.nome}
                         </p>
+                        <span className="px-1.5 py-0.5 rounded-md bg-white/10 text-white/75 text-[9.5px] font-extrabold shrink-0 tabular-nums">
+                          Nv.{item.nivel}
+                        </span>
                         {ehVoce && (
                           <span className="px-1.5 py-0.5 rounded-md bg-[#ff6b00] text-white text-[9px] font-black uppercase shrink-0">
                             Você
@@ -133,7 +198,7 @@ export function ModalRanking({
                       idx === 0 || ehVoce ? 'text-[#ffe066]' : 'text-[#80d8ff]'
                     }`}
                   >
-                    {aluno.xp.toLocaleString('pt-BR')} XP
+                    {formatarMetrica(aba, item)}
                   </span>
                 </div>
               );

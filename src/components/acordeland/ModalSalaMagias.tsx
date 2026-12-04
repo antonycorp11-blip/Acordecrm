@@ -16,8 +16,40 @@ import {
   type SkillCatalogo,
 } from './classes';
 import type { KitInstrumento } from './instrumentos';
+import { ARMADURAS, adicionarArmadura, equiparArmadura, defesaTotal, type Armadura, type ArmadurasEquipadas, type RaridadeArmadura } from './armaduras';
 
-export type AbaSalaMagias = 'magias' | 'forja';
+export type AbaSalaMagias = 'magias' | 'forja' | 'armaduras';
+
+const ARMADURA_RARIDADE: Record<RaridadeArmadura, { nome: string; cor: string; fundo: string; nivel: number; preco: number }> = {
+  comum: { nome: 'Comum', cor: '#cbd5e1', fundo: '#334155', nivel: 1, preco: 90 },
+  rara: { nome: 'Rara', cor: '#93c5fd', fundo: '#1e3a8a', nivel: 6, preco: 450 },
+  epica: { nome: 'Épica', cor: '#e9d5ff', fundo: '#6b21a8', nivel: 15, preco: 1800 },
+  lendaria: { nome: 'Lendária', cor: '#fef08a', fundo: '#a16207', nivel: 25, preco: 0 },
+};
+
+function lerArmaduras() {
+  try {
+    const salvo = JSON.parse(localStorage.getItem('accordland_v1') || '{}') as {
+      armadurasDesbloqueadas?: string[]; armadurasEquipadas?: ArmadurasEquipadas; coins?: number;
+    };
+    return { ids: salvo.armadurasDesbloqueadas || [], equipadas: salvo.armadurasEquipadas || {}, coins: salvo.coins };
+  } catch { return { ids: [], equipadas: {}, coins: undefined }; }
+}
+
+function comprarArmadura(a: Armadura, nivel: number, moedas: number): boolean {
+  const regra = ARMADURA_RARIDADE[a.raridade];
+  if (a.raridade === 'lendaria' || nivel < regra.nivel || moedas < regra.preco) return false;
+  try {
+    const salvo = JSON.parse(localStorage.getItem('accordland_v1') || '{}') as Record<string, unknown>;
+    if (Array.isArray(salvo.armadurasDesbloqueadas) && salvo.armadurasDesbloqueadas.includes(a.id)) return false;
+    const atual = Number(salvo.coins);
+    if (!Number.isFinite(atual) || atual < regra.preco) return false;
+    salvo.coins = atual - regra.preco;
+    localStorage.setItem('accordland_v1', JSON.stringify(salvo));
+    adicionarArmadura(a.id);
+    return true;
+  } catch { return false; }
+}
 
 function IconeArmaForja({ arma }: { arma: ArmaDef }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -129,6 +161,12 @@ export function ModalSalaMagias({
   onFechar: () => void;
 }) {
   const [aba, setAba] = useState<AbaSalaMagias>(abaInicial);
+  const [inventarioArmaduras, setInventarioArmaduras] = useState(lerArmaduras);
+  useEffect(() => {
+    const atualizar = () => setInventarioArmaduras(lerArmaduras());
+    window.addEventListener('accordland_equip', atualizar);
+    return () => window.removeEventListener('accordland_equip', atualizar);
+  }, []);
   const classeInfo = CLASSES_INFO[classe];
   const skills = obterSkillsDaClasse(classe, kit);
   const armas = armasDaClasse(classe);
@@ -147,10 +185,10 @@ export function ModalSalaMagias({
         {/* Cabeçalho */}
         <div className="px-3.5 py-2 bg-[#281838] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">{aba === 'magias' ? '🔮' : '⚒️'}</span>
+            <span className="text-lg">{aba === 'magias' ? '🔮' : aba === 'forja' ? '⚒️' : '🛡️'}</span>
             <div className="min-w-0">
               <h2 className="font-black text-sm sm:text-base leading-tight truncate">
-                {aba === 'magias' ? 'Arquimaga Clave · Magias' : 'Ferreiro Bemol · Forja'}
+                {aba === 'magias' ? 'Arquimaga Clave · Magias' : aba === 'forja' ? 'Ferreiro Bemol · Forja' : 'Ferreiro Bemol · Armaduras'}
               </h2>
               <p className="text-[10px] text-white/75 truncate">
                 {classeInfo.icone} {classeInfo.nome} ({classeInfo.armaNome}) · Nível {nivel}
@@ -178,6 +216,13 @@ export function ModalSalaMagias({
               >
                 ⚒️ Forja
               </button>
+              <button
+                type="button"
+                onClick={() => setAba('armaduras')}
+                className={`px-2.5 h-7 rounded-lg text-xs font-black ${aba === 'armaduras' ? 'bg-[#2563eb] text-white' : 'text-white/70'}`}
+              >
+                🛡️ Armaduras
+              </button>
             </div>
             <button
               type="button"
@@ -194,7 +239,7 @@ export function ModalSalaMagias({
         <div className="px-3.5 py-1.5 bg-black/30 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-400/40 text-[#ffe066] font-black">
-              🪙 {moedas}
+              🪙 {aba === 'armaduras' ? Math.min(moedas, inventarioArmaduras.coins ?? moedas) : moedas}
             </span>
             {ITENS_RAID_LISTA.map(it => (
               <span
@@ -349,7 +394,7 @@ export function ModalSalaMagias({
                 })}
               </div>
             </div>
-          ) : (
+          ) : aba === 'forja' ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
               {armas.map(arma => {
                 const desbloqueada = setArmasDesb.has(arma.id);
@@ -462,6 +507,41 @@ export function ModalSalaMagias({
                   </div>
                 );
               })}
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              <div className="rounded-xl bg-blue-950/60 border border-blue-400/30 px-3 py-2 text-xs font-bold flex flex-wrap justify-between gap-1">
+                <span>🛡️ Defesa equipada: {defesaTotal(inventarioArmaduras.equipadas)}</span>
+                <span className="text-white/70">Capacete · peito · botas</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {ARMADURAS.map(a => {
+                  const rar = ARMADURA_RARIDADE[a.raridade];
+                  const tenho = inventarioArmaduras.ids.includes(a.id);
+                  const equipada = inventarioArmaduras.equipadas[a.peca] === a.id;
+                  const saldo = Math.min(moedas, inventarioArmaduras.coins ?? moedas);
+                  const podeComprar = a.raridade !== 'lendaria' && nivel >= rar.nivel && saldo >= rar.preco;
+                  const tema = a.id.split('_')[1];
+                  const icone = a.peca === 'capacete' ? '🪖' : a.peca === 'peito' ? '🦺' : '🥾';
+                  return (
+                    <div key={a.id} className="rounded-2xl border p-2.5 flex flex-col gap-2" style={{ borderColor: equipada ? '#facc15' : rar.cor, background: `linear-gradient(135deg, ${rar.fundo}88, #1b1224)` }}>
+                      <div className="flex gap-2.5 items-start">
+                        <div className="w-11 h-11 rounded-xl border-2 border-white/30 bg-black/35 flex items-center justify-center text-2xl shrink-0" style={{ color: rar.cor }} title={tema}>{icone}</div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex justify-between items-start gap-1"><strong className="text-xs leading-tight">{a.nome}</strong><span className="text-[9px] font-black uppercase shrink-0" style={{ color: rar.cor }}>{rar.nome}</span></div>
+                          <p className="text-[10px] text-white/75 mt-1">{a.descricao}</p>
+                          <p className="text-[11px] font-black mt-1" style={{ color: rar.cor }}>🛡️ +{a.defesa} defesa · {a.peca === 'capacete' ? 'Cabeça' : a.peca === 'peito' ? 'Peito' : 'Pés'}</p>
+                        </div>
+                      </div>
+                      <div className="border-t border-white/15 pt-1.5 flex items-center justify-between gap-2">
+                        <span className="text-[10px] text-white/75 font-bold">{tenho ? equipada ? '✅ Equipada' : '🎒 No inventário' : a.raridade === 'lendaria' ? '👑 Só por drop' : `Nv ${rar.nivel} · 🪙 ${rar.preco}`}</span>
+                        {tenho ? <button type="button" disabled={equipada} onClick={() => { equiparArmadura(a.id); setInventarioArmaduras(lerArmaduras()); }} className={`px-3 h-8 rounded-lg text-xs font-black ${equipada ? 'bg-[#facc15] text-[#2b1a00]' : 'bg-blue-600 text-white'}`}>{equipada ? 'Equipada' : 'Equipar'}</button>
+                          : a.raridade !== 'lendaria' && <button type="button" disabled={!podeComprar} onClick={() => { if (comprarArmadura(a, nivel, saldo)) setInventarioArmaduras(lerArmaduras()); }} className={`px-3 h-8 rounded-lg text-xs font-black ${podeComprar ? 'bg-amber-400 text-[#2b1a00]' : 'bg-white/10 text-white/40'}`}>Comprar</button>}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>

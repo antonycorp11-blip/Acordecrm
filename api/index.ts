@@ -5679,6 +5679,59 @@ async function startServer() {
             res.status(500).json({ error: 'Erro ao salvar progresso' });
         }
     });
+    // ===== LOTES RESIDENCIAIS (Bosque das Cordas) =====
+    // Moedas ficam no aparelho do aluno: o app desconta ao comprar/expandir; aqui só registra dono, tamanho e construções.
+    const TOTAL_LOTES = 24, TAMANHO_MAX = 4;
+    app.get('/api/accordland/lotes', async (_req: any, res) => {
+        try {
+            const { data } = await supabase.from('accordland_lotes').select('land, lote_idx, dono_tipo, dono_id, dono_nome, tamanho, construcoes').eq('land', 'bosque');
+            res.json({ total: TOTAL_LOTES, lotes: (data || []).map((l: any) => ({ ...l, dono: l.dono_id ? `${l.dono_tipo === 'aluno' ? 'a' : 'p'}${l.dono_id}` : null })) });
+        } catch (e: any) { res.status(500).json({ error: 'Erro ao listar lotes' }); }
+    });
+    app.post('/api/accordland/lotes/comprar', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const idx = Math.floor(Number(req.body?.lote));
+            if (!Number.isInteger(idx) || idx < 0 || idx >= TOTAL_LOTES) return res.status(400).json({ error: 'Lote inválido' });
+            const { data: meu } = await supabase.from('accordland_lotes').select('lote_idx').eq('dono_tipo', eu.tipo).eq('dono_id', eu.id).maybeSingle();
+            if (meu) return res.status(409).json({ error: 'Você já tem um lote', lote: meu.lote_idx });
+            const { data: existe } = await supabase.from('accordland_lotes').select('dono_id').eq('land', 'bosque').eq('lote_idx', idx).maybeSingle();
+            if (existe?.dono_id) return res.status(409).json({ error: 'Este lote já tem dono' });
+            const novo = { land: 'bosque', lote_idx: idx, dono_tipo: eu.tipo, dono_id: eu.id, dono_nome: eu.nome, tamanho: 1, construcoes: [], comprado_em: new Date().toISOString(), updated_at: new Date().toISOString() };
+            const { error } = await supabase.from('accordland_lotes').upsert(novo, { onConflict: 'land,lote_idx' });
+            if (error) throw error;
+            res.json({ success: true, lote: { ...novo, dono: `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}` } });
+        } catch (e: any) { console.error('Erro comprar lote:', e); res.status(500).json({ error: 'Erro ao comprar lote' }); }
+    });
+    const meuLote = async (req: any) => {
+        const eu = await quemSouAccord(req);
+        if (!eu) return { eu: null, lote: null };
+        const { data: lote } = await supabase.from('accordland_lotes').select('*').eq('dono_tipo', eu.tipo).eq('dono_id', eu.id).maybeSingle();
+        return { eu, lote };
+    };
+    app.post('/api/accordland/lotes/expandir', async (req: any, res) => {
+        try {
+            const { lote } = await meuLote(req);
+            if (!lote) return res.status(404).json({ error: 'Você ainda não tem lote' });
+            if (lote.tamanho >= TAMANHO_MAX) return res.status(400).json({ error: 'Lote já está no tamanho máximo' });
+            const { error } = await supabase.from('accordland_lotes').update({ tamanho: lote.tamanho + 1, updated_at: new Date().toISOString() }).eq('id', lote.id);
+            if (error) throw error;
+            res.json({ success: true, tamanho: lote.tamanho + 1 });
+        } catch (e: any) { res.status(500).json({ error: 'Erro ao expandir' }); }
+    });
+    app.post('/api/accordland/lotes/construir', async (req: any, res) => {
+        try {
+            const { lote } = await meuLote(req);
+            if (!lote) return res.status(404).json({ error: 'Você ainda não tem lote' });
+            const construcoes = Array.isArray(req.body?.construcoes) ? req.body.construcoes.slice(0, 400) : null;
+            if (!construcoes || JSON.stringify(construcoes).length > 40000) return res.status(400).json({ error: 'Construções inválidas' });
+            const { error } = await supabase.from('accordland_lotes').update({ construcoes, updated_at: new Date().toISOString() }).eq('id', lote.id);
+            if (error) throw error;
+            res.json({ success: true });
+        } catch (e: any) { res.status(500).json({ error: 'Erro ao construir' }); }
+    });
+
     // Rankings da Accord Land: xp, monstros abatidos, vitórias PVP e poder (alunos arquivados e professores inativos ficam de fora)
     app.get('/api/accordland/rankings', async (_req: any, res) => {
         try {

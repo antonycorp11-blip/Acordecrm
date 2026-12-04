@@ -108,6 +108,25 @@ const COR_EFEITO: Record<string, string> = {
   terremoto_compasso: '#facc15',
 };
 
+let ultimaLeituraModo = 0;
+let modoBonito = false;
+function quantidadeParticulas(): number {
+  const agora = performance.now();
+  if (agora - ultimaLeituraModo > 1800) {
+    ultimaLeituraModo = agora;
+    try { modoBonito = localStorage.getItem('accordland_qualidade') === 'bonito'; }
+    catch { modoBonito = false; }
+  }
+  return modoBonito ? 5 : 2;
+}
+
+function desenharNota(c: CanvasRenderingContext2D, x: number, y: number, tam: number, cor: string) {
+  c.fillStyle = cor;
+  c.beginPath(); c.ellipse(x, y, tam, tam * 0.7, -0.4, 0, Math.PI * 2); c.fill();
+  c.fillRect(x + tam * 0.55, y - tam * 2.7, Math.max(1, tam * 0.38), tam * 2.6);
+  c.fillRect(x + tam * 0.7, y - tam * 2.7, tam * 1.1, Math.max(1, tam * 0.4));
+}
+
 export function criarEfeitoVisual(
   tipo: string,
   x: number,
@@ -166,6 +185,10 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
       c.moveTo(px - ef.dx * 10, py - ef.dy * 10);
       c.lineTo(px + ef.dx * 4, py + ef.dy * 4);
       c.stroke();
+      // Flecha em forma de nota, com duas marcas de rastro.
+      c.fillStyle = '#fff7cc';
+      for (let i = 1; i <= 2; i++) c.fillRect(px - ef.dx * (7 + i * 7) - 1, py - ef.dy * (7 + i * 7) - 1, 2, 2);
+      desenharNota(c, px, py, 3.2, '#fff7cc');
       break;
     }
 
@@ -178,6 +201,11 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
       c.fillRect(px - 4, py - 4, 8, 8);
       c.fillStyle = '#ffffff';
       c.fillRect(px - 2, py - 2, 4, 4);
+      c.strokeStyle = ef.cor;
+      c.lineWidth = 1.5;
+      c.beginPath(); c.arc(px, py, 6 + inv * 3, 0, Math.PI * 2); c.stroke();
+      c.fillStyle = '#f5d0fe';
+      for (let i = 1; i <= 2; i++) c.fillRect(px - ef.dx * i * 8, py - ef.dy * i * 8, 2, 2);
       break;
     }
 
@@ -197,6 +225,9 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
       c.beginPath();
       c.arc(cx, cy, r, 0, 6.28);
       c.stroke();
+      c.strokeStyle = ef.cor;
+      c.lineWidth = 1.5;
+      c.beginPath(); c.ellipse(cx, cy + 4, r * 1.25, r * 0.4, 0, 0, 6.28); c.stroke();
       break;
     }
 
@@ -544,6 +575,30 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
       c.arc(ef.x, ef.y - 8, r * 0.7, 0, 6.28);
       c.stroke();
       break;
+    }
+  }
+  // Acabamento compartilhado: pequenas notas e faíscas seguem a direção da
+  // skill. A contagem é limitada para preservar celulares Android fracos.
+  if (ef.tipo !== 'dash' && p > 0.03) {
+    const qtd = quantidadeParticulas();
+    const frente = ef.tipo.startsWith('ataque') || ef.tipo === 'nota' || ef.tipo.includes('flecha') || ef.tipo.includes('orbe');
+    const centroX = ef.x + (frente ? ef.dx * (12 + inv * 38) : 0);
+    const centroY = ef.y - 9 + (frente ? ef.dy * (12 + inv * 38) : 0);
+    c.globalAlpha = Math.min(0.9, p * 1.3);
+    for (let i = 0; i < qtd; i++) {
+      const fase = i * 2.399 + inv * 5;
+      const raio = 7 + inv * (8 + (i % 3) * 4);
+      const sx = centroX + Math.cos(fase) * raio;
+      const sy = centroY + Math.sin(fase) * raio * 0.7 - inv * 5;
+      if (i === 0 || (modoBonito && i === 3)) desenharNota(c, sx, sy, 1.7, '#ffffff');
+      else { c.fillStyle = i % 2 ? ef.cor : '#fff7cc'; c.fillRect(sx, sy, 2, 2); }
+    }
+    if (!frente && inv < 0.34) {
+      // Anel inicial indica com clareza a área antes do impacto maior.
+      c.globalAlpha = (0.34 - inv) * 1.5;
+      c.strokeStyle = ef.cor;
+      c.lineWidth = 1.4;
+      c.beginPath(); c.arc(ef.x, ef.y - 8, 8 + inv * 19, 0, 6.28); c.stroke();
     }
   }
   c.restore();

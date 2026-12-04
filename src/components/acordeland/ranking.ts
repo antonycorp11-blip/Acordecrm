@@ -1,14 +1,96 @@
-// Ranking da escola + sincronização em lotes do XP ganho na Accord Land.
+// Rankings próprios da Accord Land, cálculo de Nível de Poder e envio em lotes de progresso.
 
-export type AlunoRanking = {
-  id: number | string;
-  nome: string;
-  xp: number;
-  foto_url?: string | null;
+import { defesaTotal } from './armaduras';
+import type { Atributos } from './atributos';
+import type { ArmaDef } from './classes';
+
+export type AbaRanking = 'xp' | 'kills' | 'pvp' | 'poder';
+
+export type EquipArmaduras = {
+  capacete?: string;
+  peito?: string;
+  botas?: string;
 };
 
-export const CHAVE_XP_PENDENTE = 'accordland_xp_pendente';
-const MAX_LOTE_XP = 300;
+export type ItemRanking = {
+  id: number | string;
+  nome: string;
+  tipo: 'aluno' | 'professor';
+  xp: number;
+  kills: number;
+  pvp: number;
+  poder: number;
+  nivel: number;
+};
+
+export type AlunoRanking = ItemRanking;
+
+export type RankingsAccordLand = {
+  xp: ItemRanking[];
+  kills: ItemRanking[];
+  pvp: ItemRanking[];
+  poder: ItemRanking[];
+};
+
+export const RANKINGS_VAZIO: RankingsAccordLand = {
+  xp: [],
+  kills: [],
+  pvp: [],
+  poder: [],
+};
+
+export type ProgressoPendente = {
+  xp: number;
+  kills: number;
+  pvpWins: number;
+};
+
+export const CHAVE_PENDENTE = 'accordland_pendente';
+const MAX_LOTE_XP = 3000;
+const MAX_LOTE_KILLS = 300;
+const MAX_LOTE_PVP_WINS = 30;
+
+const BONUS_RARIDADE_ARMA: Record<string, number> = {
+  comum: 2,
+  incomum: 5,
+  rara: 10,
+  epica: 18,
+  lendaria: 30,
+};
+
+export function calcularPoder(params: {
+  nivel: number;
+  atributos: Atributos;
+  arma?: ArmaDef | null;
+  armadurasEquipadas?: EquipArmaduras;
+}): number {
+  const nivel = Math.max(1, Math.floor(Number(params.nivel) || 1));
+  const a = params.atributos;
+  const forca = Math.max(1, Math.floor(Number(a?.forca) || 1));
+  const agilidade = Math.max(1, Math.floor(Number(a?.agilidade) || 1));
+  const vida = Math.max(1, Math.floor(Number(a?.vida) || 1));
+  const ritmo = Math.max(1, Math.floor(Number(a?.ritmo) || 1));
+
+  const pontosNivel = nivel * 4;
+  const pontosAtributos = forca * 3 + vida * 2.5 + agilidade * 2.5 + ritmo * 2.5;
+
+  let pontosArma = 0;
+  if (params.arma) {
+    const b = params.arma.bonus;
+    pontosArma =
+      Math.max(0, Number(params.arma.dano) || 0) * 2.2 +
+      (b?.critPct || 0) * 0.6 +
+      (b?.vidaMax || 0) * 0.15 +
+      (b?.recargaPct || 0) * 0.6 +
+      (b?.empurrao || 0) * 0.2 +
+      (BONUS_RARIDADE_ARMA[params.arma.raridade] || 0);
+  }
+
+  const defesa = defesaTotal(params.armadurasEquipadas);
+  const pontosArmadura = defesa * 2.5;
+
+  return Math.max(0, Math.round((pontosNivel + pontosAtributos + pontosArma + pontosArmadura) * 10));
+}
 
 const PREPOSICOES = new Set(['de', 'da', 'do', 'dos', 'das', 'e']);
 
@@ -19,7 +101,7 @@ function capitalizar(palavra: string): string {
 
 export function formatarNomeCurto(nome?: string | null): string {
   const limpo = (nome || '').trim().replace(/\s+/g, ' ');
-  if (!limpo) return 'Aluno';
+  if (!limpo) return 'Jogador';
   const partes = limpo.split(' ');
   const primeiro = capitalizar(partes[0]);
   if (partes.length === 1) return primeiro;
@@ -36,8 +118,8 @@ export function formatarNomeCurto(nome?: string | null): string {
   return inicial ? `${primeiro} ${inicial}.` : primeiro;
 }
 
-export function formatarXpCompacto(xp: number): string {
-  const n = Math.max(0, Math.round(Number(xp) || 0));
+export function formatarXpCompacto(valor: number): string {
+  const n = Math.max(0, Math.round(Number(valor) || 0));
   if (n >= 1_000_000) {
     return `${(n / 1_000_000).toFixed(1).replace('.', ',').replace(/,0$/, '')}M`;
   }
@@ -60,31 +142,40 @@ export function normalizarNome(nome?: string | null): string {
     .replace(/\s+/g, ' ');
 }
 
-export function encontrarIndiceJogador(lista: AlunoRanking[], nomeJogador?: string): number {
-  const alvo = normalizarNome(nomeJogador);
-  if (!alvo || lista.length === 0) return -1;
+export function encontrarIndiceJogador(
+  lista: ItemRanking[],
+  nomeJogador?: string,
+  nomeAlternativo?: string,
+): number {
+  if (!lista || lista.length === 0) return -1;
+  const candidatos = [nomeJogador, nomeAlternativo]
+    .map(n => normalizarNome(n))
+    .filter(Boolean);
+  if (candidatos.length === 0) return -1;
 
-  const exato = lista.findIndex(a => normalizarNome(a.nome) === alvo);
-  if (exato !== -1) return exato;
+  for (const alvo of candidatos) {
+    const exato = lista.findIndex(a => normalizarNome(a.nome) === alvo);
+    if (exato !== -1) return exato;
 
-  const partesAlvo = alvo.split(' ');
-  if (partesAlvo.length >= 2) {
-    const prefixos = lista
-      .map((a, idx) => ({ idx, n: normalizarNome(a.nome) }))
-      .filter(it => it.n.startsWith(`${alvo} `) || alvo.startsWith(`${it.n} `));
-    if (prefixos.length === 1) return prefixos[0].idx;
-  } else {
-    const primeiroIgual = lista
-      .map((a, idx) => ({ idx, p: normalizarNome(a.nome).split(' ')[0] }))
-      .filter(it => it.p === alvo);
-    if (primeiroIgual.length === 1) return primeiroIgual[0].idx;
+    const partesAlvo = alvo.split(' ');
+    if (partesAlvo.length >= 2) {
+      const prefixos = lista
+        .map((a, idx) => ({ idx, n: normalizarNome(a.nome) }))
+        .filter(it => it.n.startsWith(`${alvo} `) || alvo.startsWith(`${it.n} `));
+      if (prefixos.length === 1) return prefixos[0].idx;
+    } else {
+      const primeiroIgual = lista
+        .map((a, idx) => ({ idx, p: normalizarNome(a.nome).split(' ')[0] }))
+        .filter(it => it.p === alvo);
+      if (primeiroIgual.length === 1) return primeiroIgual[0].idx;
+    }
   }
 
   return -1;
 }
 
 export function calcularPosicaoTop5(
-  lista: AlunoRanking[],
+  lista: ItemRanking[],
   nomeJogador?: string,
   nomeAlternativo?: string,
 ): number {
@@ -119,93 +210,164 @@ function obterToken(): string | null {
   }
 }
 
-export async function buscarRanking(): Promise<AlunoRanking[] | null> {
+function normalizarListaRanking(raw: unknown): ItemRanking[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.map((item, idx) => {
+    const reg = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
+    return {
+      id: typeof reg.id === 'number' || typeof reg.id === 'string' ? reg.id : idx,
+      nome: typeof reg.nome === 'string' && reg.nome.trim() ? reg.nome : 'Jogador',
+      tipo: reg.tipo === 'professor' ? 'professor' : 'aluno',
+      xp: Math.max(0, Math.round(Number(reg.xp) || 0)),
+      kills: Math.max(0, Math.round(Number(reg.kills) || 0)),
+      pvp: Math.max(0, Math.round(Number(reg.pvp) || 0)),
+      poder: Math.max(0, Math.round(Number(reg.poder) || 0)),
+      nivel: Math.max(1, Math.round(Number(reg.nivel) || 1)),
+    };
+  });
+}
+
+export async function buscarRankings(): Promise<RankingsAccordLand | null> {
   try {
     const token = obterToken();
     const headers: Record<string, string> = {};
     if (token) headers.Authorization = `Bearer ${token}`;
 
-    const res = await fetch('/api/gamificacao/ranking', { headers });
+    const res = await fetch('/api/accordland/rankings', { headers });
     if (!res.ok) return null;
     const data: unknown = await res.json();
-    if (!Array.isArray(data)) return null;
+    if (!data || typeof data !== 'object' || Array.isArray(data)) return null;
+    const obj = data as Record<string, unknown>;
 
-    return data.map((item, idx) => {
-      const reg = (item && typeof item === 'object' ? item : {}) as Record<string, unknown>;
-      return {
-        id: typeof reg.id === 'number' || typeof reg.id === 'string' ? reg.id : idx,
-        nome: typeof reg.nome === 'string' ? reg.nome : 'Aluno',
-        xp: Math.max(0, Number(reg.xp) || 0),
-        foto_url: typeof reg.foto_url === 'string' ? reg.foto_url : null,
-      };
-    });
+    return {
+      xp: normalizarListaRanking(obj.xp),
+      kills: normalizarListaRanking(obj.kills),
+      pvp: normalizarListaRanking(obj.pvp),
+      poder: normalizarListaRanking(obj.poder),
+    };
   } catch {
     return null;
   }
 }
 
-// ===== Sincronização de XP da vila =====
-let enviandoXp = false;
+// ===== Sincronização em lotes do progresso da Accord Land =====
+let enviandoProgresso = false;
 
-export function lerXpPendente(): number {
+function inteiroNaoNegativo(v: unknown): number {
+  const n = Math.floor(Number(v) || 0);
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+export function lerProgressoPendente(): ProgressoPendente {
   try {
-    const raw = localStorage.getItem(CHAVE_XP_PENDENTE);
-    if (!raw) return 0;
-    const n = Math.floor(Number(raw));
-    return Number.isFinite(n) && n > 0 ? n : 0;
+    const raw = localStorage.getItem(CHAVE_PENDENTE);
+    if (!raw) return { xp: 0, kills: 0, pvpWins: 0 };
+    const parsed = JSON.parse(raw) as Record<string, unknown> | null;
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return { xp: 0, kills: 0, pvpWins: 0 };
+    }
+    return {
+      xp: inteiroNaoNegativo(parsed.xp),
+      kills: inteiroNaoNegativo(parsed.kills),
+      pvpWins: inteiroNaoNegativo(parsed.pvpWins),
+    };
   } catch {
-    return 0;
+    return { xp: 0, kills: 0, pvpWins: 0 };
   }
 }
 
-function salvarXpPendente(valor: number): void {
-  const limpo = Math.max(0, Math.floor(Number.isFinite(valor) ? valor : 0));
+function salvarProgressoPendente(p: ProgressoPendente): void {
+  const limpo: ProgressoPendente = {
+    xp: inteiroNaoNegativo(p.xp),
+    kills: inteiroNaoNegativo(p.kills),
+    pvpWins: inteiroNaoNegativo(p.pvpWins),
+  };
   try {
-    if (limpo > 0) localStorage.setItem(CHAVE_XP_PENDENTE, String(limpo));
-    else localStorage.removeItem(CHAVE_XP_PENDENTE);
+    if (limpo.xp > 0 || limpo.kills > 0 || limpo.pvpWins > 0) {
+      localStorage.setItem(CHAVE_PENDENTE, JSON.stringify(limpo));
+    } else {
+      localStorage.removeItem(CHAVE_PENDENTE);
+    }
   } catch {
     /* sem espaço ou modo privado */
   }
 }
 
-export function acumularXpVila(xp: number): void {
-  const ganho = Math.floor(Number(xp) || 0);
-  if (!Number.isFinite(ganho) || ganho <= 0) return;
-  salvarXpPendente(lerXpPendente() + ganho);
+export function temProgressoPendente(): boolean {
+  const p = lerProgressoPendente();
+  return p.xp > 0 || p.kills > 0 || p.pvpWins > 0;
 }
 
-export async function enviarLoteXp(opcoes?: { keepalive?: boolean }): Promise<boolean> {
-  if (enviandoXp) return false;
-  const total = lerXpPendente();
-  if (total <= 0) return false;
+export function acumularProgresso(delta: Partial<ProgressoPendente>): void {
+  const dXp = inteiroNaoNegativo(delta.xp);
+  const dKills = inteiroNaoNegativo(delta.kills);
+  const dPvp = inteiroNaoNegativo(delta.pvpWins);
+  if (dXp <= 0 && dKills <= 0 && dPvp <= 0) return;
+  const atual = lerProgressoPendente();
+  salvarProgressoPendente({
+    xp: atual.xp + dXp,
+    kills: atual.kills + dKills,
+    pvpWins: atual.pvpWins + dPvp,
+  });
+}
+
+export async function enviarProgresso(opcoes: {
+  poder: number;
+  nivel: number;
+  keepalive?: boolean;
+  forcar?: boolean;
+}): Promise<boolean> {
+  if (enviandoProgresso) return false;
+  const pend = lerProgressoPendente();
+  const temIncremento = pend.xp > 0 || pend.kills > 0 || pend.pvpWins > 0;
+  if (!temIncremento && !opcoes.forcar) return false;
 
   const token = obterToken();
   if (!token) return false;
 
-  const lote = Math.min(MAX_LOTE_XP, total);
-  enviandoXp = true;
-  // Subtrai o lote antes do fetch para não perder XP ganho durante a requisição
-  salvarXpPendente(total - lote);
+  const loteXp = Math.min(MAX_LOTE_XP, pend.xp);
+  const loteKills = Math.min(MAX_LOTE_KILLS, pend.kills);
+  const lotePvpWins = Math.min(MAX_LOTE_PVP_WINS, pend.pvpWins);
+
+  enviandoProgresso = true;
+  // Subtrai o lote antes do fetch para não perder nada ganho durante a requisição
+  if (temIncremento) {
+    salvarProgressoPendente({
+      xp: pend.xp - loteXp,
+      kills: pend.kills - loteKills,
+      pvpWins: pend.pvpWins - lotePvpWins,
+    });
+  }
 
   try {
-    const res = await fetch('/api/gamificacao/add-xp', {
+    const res = await fetch('/api/accordland/progresso', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${token}`,
       },
-      body: JSON.stringify({ pontos: lote, jogo: 'accord-land' }),
-      keepalive: Boolean(opcoes?.keepalive),
+      body: JSON.stringify({
+        xp: loteXp,
+        kills: loteKills,
+        pvpWins: lotePvpWins,
+        poder: Math.max(0, Math.round(Number(opcoes.poder) || 0)),
+        nivel: Math.max(1, Math.round(Number(opcoes.nivel) || 1)),
+      }),
+      keepalive: Boolean(opcoes.keepalive),
     });
     if (!res.ok) {
-      salvarXpPendente(lerXpPendente() + lote);
+      if (loteXp > 0 || loteKills > 0 || lotePvpWins > 0) {
+        acumularProgresso({ xp: loteXp, kills: loteKills, pvpWins: lotePvpWins });
+      }
       return false;
     }
     return true;
   } catch {
-    salvarXpPendente(lerXpPendente() + lote);
+    if (loteXp > 0 || loteKills > 0 || lotePvpWins > 0) {
+      acumularProgresso({ xp: loteXp, kills: loteKills, pvpWins: lotePvpWins });
+    }
     return false;
   } finally {
-    enviandoXp = false;
+    enviandoProgresso = false;
   }
 }

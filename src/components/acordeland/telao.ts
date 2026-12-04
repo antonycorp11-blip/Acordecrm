@@ -1,15 +1,111 @@
-// Telão de LED estilo estádio na praça principal da Accord Land.
-// O conteúdo (moldura, pés, título e TOP 5) é desenhado num canvas fora da tela
-// e só é redesenhado quando os dados do ranking mudam, mantendo o jogo leve.
+// 4 Telões de LED estilo estádio ao redor da praça principal da Accord Land:
+// XP (SE), Monstros abatidos (NE), Vitórias PVP (NW) e Nível de poder (SW).
+// Cada telão é pré-renderizado num canvas fora da tela e só redesenha quando os dados mudam.
 
-import { formatarNomeCurto, formatarXpCompacto, type AlunoRanking } from './ranking';
+import {
+  formatarNomeCurto,
+  formatarXpCompacto,
+  type AbaRanking,
+  type ItemRanking,
+} from './ranking';
 
-// Posição na praça (quadrante sudeste, perto da fonte, fora das ruas e caminhos)
-export const TELAO_X = 755;
-export const TELAO_Y = 512;
 export const TELAO_W = 96;
 export const TELAO_H = 69;
-export const TELAO_PE_Y = 576;
+
+export type TelaoDef = {
+  id: AbaRanking;
+  titulo: string;
+  tituloCurto: string;
+  icone: string;
+  x: number;
+  y: number;
+  peY: number;
+  corBorda: string;
+  corBordaClara: string;
+  corCab1: string;
+  corCab2: string;
+  corTitulo: string;
+  corValor: string;
+  corPulsoRgb: string;
+  corLuzNoiteRgb: string;
+};
+
+// Posicionados nos 4 quadrantes da praça central (fora das ruas x=43..46 e y=28..31 e sem bloquear caminhos)
+export const TELOES: TelaoDef[] = [
+  {
+    id: 'xp',
+    titulo: '🏆 RANKING XP',
+    tituloCurto: 'XP',
+    icone: '🏆',
+    x: 758,
+    y: 512,
+    peY: 576,
+    corBorda: '#f59e0b',
+    corBordaClara: '#fde047',
+    corCab1: '#5c2b06',
+    corCab2: '#92400e',
+    corTitulo: '#fef08a',
+    corValor: '#7dd3fc',
+    corPulsoRgb: '255, 204, 34',
+    corLuzNoiteRgb: '255, 200, 80',
+  },
+  {
+    id: 'kills',
+    titulo: '⚔️ MONSTROS ABATIDOS',
+    tituloCurto: 'Monstros',
+    icone: '⚔️',
+    x: 758,
+    y: 346,
+    peY: 410,
+    corBorda: '#ef4444',
+    corBordaClara: '#fca5a5',
+    corCab1: '#5b1111',
+    corCab2: '#991b1b',
+    corTitulo: '#fecaca',
+    corValor: '#fdba74',
+    corPulsoRgb: '248, 113, 113',
+    corLuzNoiteRgb: '248, 120, 90',
+  },
+  {
+    id: 'pvp',
+    titulo: '🏆 VITÓRIAS PVP',
+    tituloCurto: 'PVP',
+    icone: '🏆',
+    x: 562,
+    y: 346,
+    peY: 410,
+    corBorda: '#a855f7',
+    corBordaClara: '#e9d5ff',
+    corCab1: '#3b0764',
+    corCab2: '#6b21a8',
+    corTitulo: '#f3e8ff',
+    corValor: '#f0abfc',
+    corPulsoRgb: '192, 132, 252',
+    corLuzNoiteRgb: '192, 132, 252',
+  },
+  {
+    id: 'poder',
+    titulo: '💪 NÍVEL DE PODER',
+    tituloCurto: 'Poder',
+    icone: '💪',
+    x: 550,
+    y: 512,
+    peY: 576,
+    corBorda: '#38bdf8',
+    corBordaClara: '#bae6fd',
+    corCab1: '#0c2f5c',
+    corCab2: '#0369a1',
+    corTitulo: '#e0f2fe',
+    corValor: '#7dd3fc',
+    corPulsoRgb: '56, 189, 248',
+    corLuzNoiteRgb: '70, 195, 255',
+  },
+];
+
+// Mantém constantes do telão principal de XP para compatibilidade
+export const TELAO_X = TELOES[0].x;
+export const TELAO_Y = TELOES[0].y;
+export const TELAO_PE_Y = TELOES[0].peY;
 
 const ESCALA = 2; // canvas offscreen 192x138 para texto nítido
 const CW = TELAO_W * ESCALA;
@@ -17,10 +113,19 @@ const CH = TELAO_H * ESCALA;
 
 const MEDALHAS = ['🥇', '🥈', '🥉', '4º', '5º'];
 
-export function estaPertoDoTelao(x: number, y: number): boolean {
-  const cx = Math.max(TELAO_X, Math.min(x, TELAO_X + TELAO_W));
-  const cy = Math.max(TELAO_Y + 16, Math.min(y, TELAO_PE_Y));
-  return Math.hypot(x - cx, y - cy) < 28;
+export function encontrarTelaoPerto(x: number, y: number): TelaoDef | null {
+  let melhor: TelaoDef | null = null;
+  let menorDist = 28;
+  for (const t of TELOES) {
+    const cx = Math.max(t.x, Math.min(x, t.x + TELAO_W));
+    const cy = Math.max(t.y + 16, Math.min(y, t.peY));
+    const dist = Math.hypot(x - cx, y - cy);
+    if (dist < menorDist) {
+      menorDist = dist;
+      melhor = t;
+    }
+  }
+  return melhor;
 }
 
 export function criarCanvasTelao(): HTMLCanvasElement {
@@ -30,9 +135,17 @@ export function criarCanvasTelao(): HTMLCanvasElement {
   return cv;
 }
 
+function formatarValorTelao(aba: AbaRanking, item: ItemRanking): string {
+  if (aba === 'xp') return `${formatarXpCompacto(item.xp)} XP`;
+  if (aba === 'kills') return `${formatarXpCompacto(item.kills)} ⚔️`;
+  if (aba === 'pvp') return `${formatarXpCompacto(item.pvp)} 🏆`;
+  return `${formatarXpCompacto(item.poder)}`;
+}
+
 export function atualizarCanvasTelao(
   cv: HTMLCanvasElement,
-  ranking: AlunoRanking[],
+  telao: TelaoDef,
+  ranking: ItemRanking[],
   carregando: boolean,
 ): void {
   const c = cv.getContext('2d');
@@ -44,7 +157,6 @@ export function atualizarCanvasTelao(
   c.fillStyle = 'rgba(0,0,0,0.34)';
   c.fillRect(16, 130, CW - 32, 7);
 
-  // Estrutura metálica inferior (pés + barra transversal)
   // Barra transversal entre os pés
   c.fillStyle = '#0e0f17';
   c.fillRect(38, 121, CW - 76, 7);
@@ -83,7 +195,6 @@ export function atualizarCanvasTelao(
   c.fillRect(0, 6, CW, 114);
   c.fillStyle = '#1e2436';
   c.fillRect(2, 8, CW - 4, 110);
-  // Chanfro metálico superior e inferior
   c.fillStyle = '#475569';
   c.fillRect(2, 8, CW - 4, 2);
   c.fillStyle = '#0f1320';
@@ -96,10 +207,10 @@ export function atualizarCanvasTelao(
   c.fillRect(4, 114, 2, 2);
   c.fillRect(CW - 6, 114, 2, 2);
 
-  // Filete dourado luminoso ao redor da tela LED
-  c.fillStyle = '#f59e0b';
+  // Filete luminoso temático ao redor da tela LED
+  c.fillStyle = telao.corBorda;
   c.fillRect(6, 12, CW - 12, 102);
-  c.fillStyle = '#fde047';
+  c.fillStyle = telao.corBordaClara;
   c.fillRect(6, 12, CW - 12, 1);
 
   // Fundo interno da tela LED
@@ -113,23 +224,23 @@ export function atualizarCanvasTelao(
   c.fillStyle = gradFundo;
   c.fillRect(sx, sy, sw, sh);
 
-  // Cabeçalho do telão
+  // Cabeçalho temático do telão
   const gradCab = c.createLinearGradient(sx, sy, sx + sw, sy);
-  gradCab.addColorStop(0, '#5c2b06');
-  gradCab.addColorStop(0.5, '#92400e');
-  gradCab.addColorStop(1, '#5c2b06');
+  gradCab.addColorStop(0, telao.corCab1);
+  gradCab.addColorStop(0.5, telao.corCab2);
+  gradCab.addColorStop(1, telao.corCab1);
   c.fillStyle = gradCab;
   c.fillRect(sx, sy, sw, 18);
-  c.fillStyle = '#fbbf24';
+  c.fillStyle = telao.corBordaClara;
   c.fillRect(sx, sy + 18, sw, 1);
 
   c.textAlign = 'center';
   c.textBaseline = 'middle';
-  c.font = '900 10.5px sans-serif';
-  c.fillStyle = '#1d120d';
-  c.fillText('🏆 RANKING DA ESCOLA', CW / 2 + 1, sy + 10, sw - 8);
-  c.fillStyle = '#fef08a';
-  c.fillText('🏆 RANKING DA ESCOLA', CW / 2, sy + 9, sw - 8);
+  c.font = '900 10px sans-serif';
+  c.fillStyle = '#140c0a';
+  c.fillText(telao.titulo, CW / 2 + 1, sy + 10, sw - 8);
+  c.fillStyle = telao.corTitulo;
+  c.fillText(telao.titulo, CW / 2, sy + 9, sw - 8);
 
   // Corpo: TOP 5
   const top5 = ranking.slice(0, 5);
@@ -168,17 +279,21 @@ export function atualizarCanvasTelao(
       }
       c.fillText(MEDALHAS[i], sx + 12, cy);
 
-      // Nome (primeiro nome + inicial do sobrenome)
+      // Nome (+ 🎓 para professor)
+      const nomeExibido =
+        item.tipo === 'professor'
+          ? `🎓 ${formatarNomeCurto(item.nome)}`
+          : formatarNomeCurto(item.nome);
       c.textAlign = 'left';
-      c.font = i === 0 ? '900 10px sans-serif' : 'bold 10px sans-serif';
+      c.font = i === 0 ? '900 9.5px sans-serif' : 'bold 9.5px sans-serif';
       c.fillStyle = i === 0 ? '#fef08a' : i < 3 ? '#ffffff' : '#e2e8f0';
-      c.fillText(formatarNomeCurto(item.nome), sx + 24, cy, 94);
+      c.fillText(nomeExibido, sx + 23, cy, 98);
 
-      // XP
+      // Pontuação da categoria
       c.textAlign = 'right';
       c.font = '900 9.5px sans-serif';
-      c.fillStyle = i === 0 ? '#fde047' : '#7dd3fc';
-      c.fillText(`${formatarXpCompacto(item.xp)} XP`, sx + sw - 4, cy, 52);
+      c.fillStyle = i === 0 ? '#fde047' : telao.corValor;
+      c.fillText(formatarValorTelao(telao.id, item), sx + sw - 4, cy, 52);
     }
   }
 
@@ -200,47 +315,49 @@ export function atualizarCanvasTelao(
 export function desenharTelaoNoMapa(
   c: CanvasRenderingContext2D,
   cv: HTMLCanvasElement,
+  telao: TelaoDef,
   agora: number,
   perto: boolean,
 ): void {
   // Brilho suave ao redor do painel (sem shadowBlur para ficar leve em Android fraco)
   const pulso = 0.08 + Math.sin(agora / 500) * 0.03;
-  c.fillStyle = `rgba(255, 204, 34, ${pulso.toFixed(3)})`;
-  c.fillRect(TELAO_X - 2, TELAO_Y + 1, TELAO_W + 4, 61);
+  c.fillStyle = `rgba(${telao.corPulsoRgb}, ${pulso.toFixed(3)})`;
+  c.fillRect(telao.x - 2, telao.y + 1, TELAO_W + 4, 61);
 
   // Copia o canvas pré-renderizado com suavização apenas para o texto ficar legível
   c.save();
   c.imageSmoothingEnabled = true;
-  c.drawImage(cv, TELAO_X, TELAO_Y, TELAO_W, TELAO_H);
+  c.drawImage(cv, telao.x, telao.y, TELAO_W, TELAO_H);
   c.restore();
 
   // Luzinhas de estádio piscando no topo do telão
   const fase = Math.floor(agora / 450);
   for (let i = 0; i < 5; i++) {
     const acesa = (fase + i) % 2 === 0;
-    c.fillStyle = acesa ? '#fef08a' : '#f59e0b';
-    c.fillRect(TELAO_X + 18 + i * 14, TELAO_Y + 1, 3, 2);
+    c.fillStyle = acesa ? telao.corBordaClara : telao.corBorda;
+    c.fillRect(telao.x + 18 + i * 14, telao.y + 1, 3, 2);
   }
 
   // Indicador flutuante quando o jogador se aproxima
   if (perto) {
     const fl = Math.sin(agora / 180) * 2;
-    const cx = TELAO_X + TELAO_W / 2;
-    const ay = TELAO_Y - 6 + fl;
+    const cx = telao.x + TELAO_W / 2;
+    const ay = telao.y - 6 + fl;
     c.fillStyle = '#1d120d';
     c.fillRect(cx - 8, ay - 9, 16, 11);
-    c.fillStyle = '#ffcc22';
+    c.fillStyle = telao.corBordaClara;
     c.fillRect(cx - 7, ay - 8, 14, 9);
     c.font = 'bold 7px sans-serif';
     c.textAlign = 'center';
     c.fillStyle = '#1d120d';
-    c.fillText('🏆', cx, ay - 1);
+    c.fillText(telao.icone, cx, ay - 1);
   }
 }
 
 export function desenharBrilhoTelaoNoite(
   c: CanvasRenderingContext2D,
   cv: HTMLCanvasElement,
+  telao: TelaoDef,
   forcaLuz: number,
   bonito: boolean,
 ): void {
@@ -251,18 +368,18 @@ export function desenharBrilhoTelaoNoite(
   if (bonito) {
     c.save();
     c.globalCompositeOperation = 'lighter';
-    c.fillStyle = `rgba(255, 200, 80, ${(0.14 * fl).toFixed(3)})`;
-    c.fillRect(TELAO_X - 8, TELAO_Y - 2, TELAO_W + 16, 68);
+    c.fillStyle = `rgba(${telao.corLuzNoiteRgb}, ${(0.14 * fl).toFixed(3)})`;
+    c.fillRect(telao.x - 8, telao.y - 2, TELAO_W + 16, 68);
     c.restore();
   } else {
-    c.fillStyle = `rgba(255, 210, 95, ${(0.12 * fl).toFixed(3)})`;
-    c.fillRect(TELAO_X - 4, TELAO_Y, TELAO_W + 8, 63);
+    c.fillStyle = `rgba(${telao.corLuzNoiteRgb}, ${(0.12 * fl).toFixed(3)})`;
+    c.fillRect(telao.x - 4, telao.y, TELAO_W + 8, 63);
   }
 
   // Mantém a tela LED acesa e legível mesmo durante a noite
   c.save();
   c.globalAlpha = 0.72 * fl;
   c.imageSmoothingEnabled = true;
-  c.drawImage(cv, 8, 14, CW - 16, 98, TELAO_X + 4, TELAO_Y + 7, TELAO_W - 8, 49);
+  c.drawImage(cv, 8, 14, CW - 16, 98, telao.x + 4, telao.y + 7, TELAO_W - 8, 49);
   c.restore();
 }

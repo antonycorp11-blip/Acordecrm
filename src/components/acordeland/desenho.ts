@@ -3,8 +3,10 @@
 
 import { obterArma, type ClasseId } from './classes';
 import { desenharArmaInstrumento } from './armasDesenho';
+import { ARMADURAS } from './armaduras';
+const ARMADURAS_POR_ID = new Map(ARMADURAS.map(a => [a.id, a]));
 
-export type Visual = { pele: string; cabelo: number; corCabelo: string; camisa: string; calca: string; olhos: number };
+export type Visual = { pele: string; cabelo: number; corCabelo: string; camisa: string; calca: string; olhos: number; armadura?: { capacete?: string; peito?: string; botas?: string } };
 export type Predio = { id: string; nome: string; icone: string; x: number; y: number; w: number; h: number; parede: string; telhado: string };
 export type Npc = { nome: string; fala: string; acao: string; rotulo: string; visual: Visual; x: number; y: number };
 export type Sala = { id: string; nome: string; w: number; h: number; piso: string; parede: string; npcs: Npc[] };
@@ -131,7 +133,7 @@ export const PREDIOS: Predio[] = [
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
 export const POSTES: [number, number][] = [
-  [37, 24], [52, 24], [37, 35], [53, 36], [20, 27], [70, 27], [20, 32], [70, 32],
+  [34, 26], [55, 26], [42, 36], [54, 36], [20, 27], [70, 27], [20, 32], [70, 32],
   [86, 27], [96, 27], [42, 64], [47, 70], [64, 71], [100, 71], [113, 56], [118, 44],
   [105, 22], [105, 34], [127, 22], [127, 34], [116, 15], [112, 41], [119, 41],
 ];
@@ -213,6 +215,56 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
   else if (v.cabelo === 2) { R(-1.5, -1.5, 15, 4.5, CONT); R(-1.5, 2, 3, 11, CONT); R(10.5, 2, 3, 11, CONT); R(-1, -1, 14, 3.5, cc); R(-1, 2, 2, 10.5, cc); R(11, 2, 2, 10.5, cc); }
   else if (v.cabelo === 3) { R(3.5, -5.5, 5, 7.5, CONT); R(4, -5, 4, 7, cc); R(4, -5, 4, 1, 'rgba(255,255,255,.3)'); }
   if (dir === 2 && v.cabelo !== 4) { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
+  // Peças de armadura: silhuetas próprias que continuam legíveis na escala 1.
+  const equip = v.armadura;
+  if (equip) {
+    const paletas = {
+      comum: ['#64748b', '#cbd5e1', '#334155'],
+      rara: ['#2563eb', '#93c5fd', '#172554'],
+      epica: ['#9333ea', '#e9d5ff', '#4c1d95'],
+      lendaria: ['#eab308', '#fef08a', '#78350f'],
+    } as const;
+    const desenhoPeca = (id: string | undefined, peca: 'capacete' | 'peito' | 'botas') => {
+      const a = ARMADURAS_POR_ID.get(id || '');
+      if (!a || a.peca !== peca) return;
+      const [cor, luz, sombra] = paletas[a.raridade];
+      const tema = a.id.split('_')[1];
+      if (peca === 'capacete') {
+        R(-1, -3, 14, 5, CONT); R(0, -2.5, 12, 3.5, cor);
+        if (tema === 'fone') { R(-2, 0, 3, 7, sombra); R(11, 0, 3, 7, sombra); R(-1.5, 1, 2, 4, luz); R(11.5, 1, 2, 4, luz); }
+        else if (tema === 'maestro') { R(1, -5, 10, 3, sombra); R(2, -4.5, 8, 2, cor); R(5, -4, 2, 2, luz); }
+        else if (tema === 'clave') { R(1, -5, 2, 3, luz); R(5, -6, 2, 4, luz); R(9, -5, 2, 3, luz); }
+        else if (tema === 'rock') { R(0, -4, 12, 2, sombra); R(3, -4, 2, 2, luz); R(8, -4, 2, 2, luz); }
+        else { R(2, -5, 8, 3, cor); R(5, -6, 2, 4, luz); }
+        R(3, -2, 6, 1, luz);
+      } else if (peca === 'peito') {
+        R(0, 10, 12, 9, CONT); R(1, 10.5, 10, 8, cor);
+        R(1, 10.5, 2, 7, sombra); R(9, 10.5, 2, 7, sombra);
+        R(2, 11, 8, 1, luz);
+        if (tema === 'fone') { R(3, 12.5, 6, 5, sombra); R(4, 13.5, 4, 3, luz); R(5, 14, 2, 2, CONT); }
+        else if (tema === 'maestro') { R(5, 12, 2, 6, sombra); R(3, 13, 1, 1, luz); R(8, 15, 1, 1, luz); }
+        else if (tema === 'clave') { R(4.5, 12, 1, 5, luz); R(5, 16, 3, 2, luz); R(7, 13, 1, 3, luz); }
+        else if (tema === 'rock') { R(3, 12, 2, 5, sombra); R(7, 12, 2, 5, sombra); R(4, 13, 4, 1, luz); }
+        else { R(-1, 11, 2, 8, sombra); R(11, 11, 2, 8, sombra); R(4, 12, 4, 5, luz); }
+      } else {
+        R(1, 19, 4, 4, CONT); R(7, 19, 4, 4, CONT);
+        R(1.5, 19, 3, 3, cor); R(7.5, 19, 3, 3, cor);
+        R(1, 22, 4.5, 1.5, sombra); R(6.5, 22, 4.5, 1.5, sombra);
+        if (tema === 'fone' || tema === 'clave') { R(2, 20, 2, 1, luz); R(8, 20, 2, 1, luz); }
+        else if (tema === 'rock') { R(1, 21, 4, 1, luz); R(7, 21, 4, 1, luz); }
+        else { R(2, 19, 1, 3, luz); R(8, 19, 1, 3, luz); }
+      }
+      if (a.raridade === 'lendaria') {
+        c.save();
+        c.globalAlpha = 0.55 + Math.sin(performance.now() / 220) * 0.25;
+        R(5, peca === 'capacete' ? -5 : peca === 'peito' ? 12 : 20, 2, 2, '#ffffff');
+        c.restore();
+      }
+    };
+    desenhoPeca(equip.peito, 'peito');
+    desenhoPeca(equip.botas, 'botas');
+    desenhoPeca(equip.capacete, 'capacete');
+  }
 }
 
 // Arma musical em retângulos na mão do personagem (leve para Android fraco)
@@ -234,31 +286,44 @@ export function desenharArmaNaMao(
 
   const bob = Math.abs(Math.sin(passo)) * 1.2 * s;
   const braco = Math.sin(passo) * 1.2 * s;
-  const emp = atacando ? 3.5 * s : 0;
 
   // Posição da mão de acordo com a direção (0=baixo, 1=esq, 2=cima, 3=dir)
-  let mx = x + 6 * s;
-  let my = y - 8 * s - bob + braco;
+  let mx = x + 8 * s;
+  let my = y - 7 * s - bob + braco;
   let lado = 1; // 1 = direita, -1 = esquerda
   if (dir === 1) {
-    mx = x - 6.5 * s - emp;
-    my = y - 8.5 * s - bob;
+    mx = x - 8 * s;
+    my = y - 7 * s - bob;
     lado = -1;
   } else if (dir === 3) {
-    mx = x + 6.5 * s + emp;
-    my = y - 8.5 * s - bob;
+    mx = x + 8 * s;
+    my = y - 7 * s - bob;
     lado = 1;
   } else if (dir === 2) {
-    mx = x + 6 * s;
-    my = y - 10 * s - bob - emp;
+    mx = x + 9 * s;
+    my = y - 7 * s - bob;
     lado = 1;
   } else {
-    mx = x + 6 * s;
-    my = y - 8 * s - bob + emp;
+    mx = x + 8 * s;
+    my = y - 7 * s - bob + braco;
     lado = 1;
   }
 
-  desenharArmaInstrumento(c, arma, mx, my, lado, dir, atacando, agora, s);
+  // A arma nasce na mão e se projeta para FORA da cabeça. O arco só existe
+  // durante o ataque; no quadro seguinte ela volta à inclinação de descanso.
+  const repouso = dir === 2 ? 0.32 : lado * 0.96;
+  const golpe = atacando ? Math.sin(agora / 44) * 0.34 : 0;
+  c.save();
+  if (dir === 2) {
+    // O desenho do corpo já foi feito: recortá-lo dá a oclusão de arma atrás.
+    c.beginPath();
+    c.rect(x + 7 * s, y - 31 * s, 30 * s, 36 * s);
+    c.clip();
+  }
+  c.translate(mx, my);
+  c.rotate(repouso + lado * golpe);
+  desenharArmaInstrumento(c, arma, 0, 0, lado, dir, atacando, agora, s * 0.9);
+  c.restore();
 }
 
 export function bolha(c: CanvasRenderingContext2D, cx: number, cy: number, r: number, cor: string) {
@@ -300,7 +365,7 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
     if (p.y < 28) marca(px, base, 2, 28 - base, 1); else marca(px, base, 2, 52 - base, 1);
   });
 
-  marca(36, 23, 18, 14, 2); // praça central
+  marca(34, 21, 22, 16, 2); // praça central (ampliada para os 4 telões ao redor da fonte, sem bloquear ruas)
   marca(70, 38, 15, 11, 3); marca(4, 4, 6, 4, 3); // lagos originais da vila
 
   // Clareira de combate na Floresta dos Acordes
@@ -597,9 +662,13 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   POSTES.forEach(([x, y]) => poste(x, y));
 
   const banco = (x: number, y: number) => { const X = x * T + 1, Y = y * T + 6; c.fillStyle = CONT; c.fillRect(X - 1, Y - 1, 16, 8); c.fillStyle = '#a0683a'; c.fillRect(X, Y, 14, 3); c.fillRect(X, Y + 4, 14, 2); c.fillStyle = '#3b3b3b'; c.fillRect(X + 1, Y + 6, 2, 3); c.fillRect(X + 11, Y + 6, 2, 3); };
-  [[39, 25], [49, 25], [39, 34]].forEach(([x, y]) => banco(x, y));
-  // área ocupada pelo telão do ranking na praça (quadrante sudeste, fora das ruas)
+  [[41, 27], [48, 27], [54, 32]].forEach(([x, y]) => banco(x, y));
+  // áreas ocupadas pelos 4 telões de ranking ao redor da praça (fora das ruas e caminhos)
+  // SE (XP), NE (Monstros), NW (PVP), SW (Poder)
   for (let y = 33; y <= 35; y++) for (let x = 48; x <= 52; x++) solido[y * MW + x] = 1;
+  for (let y = 22; y <= 24; y++) for (let x = 48; x <= 52; x++) solido[y * MW + x] = 1;
+  for (let y = 22; y <= 24; y++) for (let x = 36; x <= 40; x++) solido[y * MW + x] = 1;
+  for (let y = 33; y <= 35; y++) for (let x = 35; x <= 39; x++) solido[y * MW + x] = 1;
   solido[MAESTRO_QUIZ.y * MW + MAESTRO_QUIZ.x] = 1;
   cacheVila = { canvas: cv, solido };
   return cacheVila;
