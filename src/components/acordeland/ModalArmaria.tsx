@@ -4,8 +4,10 @@ import {
   ARMADURAS, CHANCES_SINTESE, CUSTOS_SINTESE, CUSTO_FORJAR_ESPECIAIS, CUSTO_FORJAR_ESPECIAL_MOEDAS,
   CUSTO_FORJAR_FRAGMENTOS, CUSTO_FORJAR_MOEDAS, bonusConjunto, custoAprimoramento, defesaArmadura, defesaTotal,
   equiparArmadura, forjarArmaduraAleatoria, nivelArmadura, obterArmaduraPorId, removerArmadura,
-  sintetizarArmaduras, aprimorarArmadura, type Armadura, type ArmadurasEquipadas, type PecaArmadura, type RaridadeArmadura,
+  sintetizarArmaduras, aprimorarArmadura, custoPecaBoss, lerFragmentosBoss, sintetizarPecaBoss,
+  type Armadura, type ArmadurasEquipadas, type PecaArmadura, type RaridadeArmadura,
 } from './armaduras';
+import { BOSSES_LISTA } from './boss';
 import { ITENS_RAID_MAPA, type InventarioRaid } from './classes';
 
 import { Icone } from './Icone';
@@ -13,18 +15,19 @@ import { Icone } from './Icone';
 // (Mochila · Forja · Síntese · Catálogo). Toda a lógica vem de armaduras.ts.
 
 type Estado = { ids: string[]; equipadas: ArmadurasEquipadas; coins: number; fragmentos: number; especiais: number; itensRaid: Partial<InventarioRaid>; visual: Visual };
-type Aba = 'mochila' | 'forja' | 'sintese' | 'catalogo';
+type Aba = 'mochila' | 'forja' | 'bosses' | 'sintese' | 'catalogo';
 const VISUAL_PADRAO: Visual = { pele: '#d79b70', cabelo: 1, corCabelo: '#362a29', camisa: '#516272', calca: '#35313b', olhos: 0 };
 const SLOTS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
 const NOME_SLOT: Record<PecaArmadura, string> = { capacete: 'Capacete', peito: 'Peito', botas: 'Botas' };
 const ICONE_SLOT: Record<PecaArmadura, string> = { capacete: 'capacete', peito: 'camisa', botas: 'botas' };
-const RARIDADES: RaridadeArmadura[] = ['comum', 'rara', 'epica', 'lendaria'];
-const NOME_RAR: Record<RaridadeArmadura, string> = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária' };
+const RARIDADES: RaridadeArmadura[] = ['comum', 'rara', 'epica', 'lendaria', 'suprema'];
+const NOME_RAR: Record<RaridadeArmadura, string> = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária', suprema: 'Suprema' };
 const RAR: Record<RaridadeArmadura, { a: string; b: string; borda: string; brilho: string }> = {
   comum: { a: '#6b7280', b: '#1f2430', borda: '#9ca3af', brilho: 'rgba(156,163,175,.25)' },
   rara: { a: '#2563eb', b: '#0b1636', borda: '#60a5fa', brilho: 'rgba(96,165,250,.45)' },
   epica: { a: '#9333ea', b: '#1c0a33', borda: '#c084fc', brilho: 'rgba(192,132,252,.55)' },
   lendaria: { a: '#f59e0b', b: '#3a1d02', borda: '#fcd34d', brilho: 'rgba(252,211,77,.75)' },
+  suprema: { a: '#0891b2', b: '#071a2c', borda: '#7df9e4', brilho: 'rgba(125,249,228,.9)' },
 };
 
 function lerEstado(): Estado {
@@ -61,7 +64,7 @@ function Bloco({ armadura, nivel, equipada, selecionada, apagada, onClick, tam =
   const r = RAR[armadura.raridade];
   return (
     <button type="button" onClick={onClick} title={armadura.nome}
-      className={`relative shrink-0 rounded-xl overflow-hidden transition-transform active:scale-95 ${selecionada ? 'scale-[1.06]' : ''} ${armadura.raridade === 'lendaria' && !apagada ? 'arm-lend' : ''}`}
+      className={`relative shrink-0 rounded-xl overflow-hidden transition-transform active:scale-95 ${selecionada ? 'scale-[1.06]' : ''} ${armadura.raridade === 'lendaria' && !apagada ? 'arm-lend' : ''} ${armadura.raridade === 'suprema' && !apagada ? 'arm-suprema' : ''}`}
       style={{ width: tam, height: tam, background: `radial-gradient(circle at 50% 35%, ${r.a}, ${r.b} 75%)`, border: `2px solid ${selecionada ? '#fff' : r.borda}`, boxShadow: `0 0 ${selecionada ? 16 : 8}px ${r.brilho}, inset 0 -6px 12px rgba(0,0,0,.45)` }}>
       <div className="absolute inset-0 flex items-center justify-center"><MiniPeca armadura={armadura} tam={tam - 6} apagada={apagada} /></div>
       {apagada && <span className="absolute inset-0 flex items-center justify-center text-lg"><Icone n="cadeado" /></span>}
@@ -95,13 +98,15 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
   const [filtro, setFiltro] = useState<RaridadeArmadura | 'todas'>('todas');
   const [mensagem, setMensagem] = useState<{ txt: string; cor: string } | null>(null);
   const [revelada, setRevelada] = useState<Armadura | null>(null);
+  const [bossSelecionado, setBossSelecionado] = useState(BOSSES_LISTA[0]?.id || '');
+  const [fragmentosBoss, setFragmentosBoss] = useState(lerFragmentosBoss);
 
   useEffect(() => {
-    const atualizar = () => setEstado(lerEstado());
+    const atualizar = () => { setEstado(lerEstado()); setFragmentosBoss(lerFragmentosBoss()); };
     window.addEventListener('accordland_equip', atualizar);
     return () => window.removeEventListener('accordland_equip', atualizar);
   }, []);
-  const avisar = (txt: string, cor = '#fde68a') => { setMensagem({ txt, cor }); setEstado(lerEstado()); window.setTimeout(() => setMensagem(null), 3200); };
+  const avisar = (txt: string, cor = '#fde68a') => { setMensagem({ txt, cor }); setEstado(lerEstado()); setFragmentosBoss(lerFragmentosBoss()); window.setTimeout(() => setMensagem(null), 3200); };
 
   const focada = obterArmaduraPorId(foco || undefined);
   const possuida = Boolean(focada && estado.ids.includes(focada.id));
@@ -115,7 +120,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
   const elegiveisSintese = estado.ids.filter(id => !equipadasIds.includes(id) && nivelArmadura(id) === 0);
   const trio = selSintese.map(id => obterArmaduraPorId(id)!).filter(Boolean);
   const rarTrio = trio[0]?.raridade;
-  const sinteseOk = trio.length === 3 && rarTrio !== 'lendaria' && trio.every(a => a.raridade === rarTrio);
+  const sinteseOk = trio.length === 3 && rarTrio !== 'lendaria' && rarTrio !== 'suprema' && trio.every(a => a.raridade === rarTrio);
   const custoSint = rarTrio ? CUSTOS_SINTESE[rarTrio] || 0 : 0;
   const podeForjar = estado.fragmentos >= CUSTO_FORJAR_FRAGMENTOS && estado.coins >= CUSTO_FORJAR_MOEDAS;
   const podeForjarEsp = podeForjar && estado.especiais >= CUSTO_FORJAR_ESPECIAIS && estado.coins >= CUSTO_FORJAR_ESPECIAL_MOEDAS;
@@ -129,7 +134,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
 
   const ABAS: { id: Aba; icone: string; nome: string }[] = [
     { id: 'mochila', icone: 'mochila', nome: 'Mochila' }, { id: 'forja', icone: 'martelo', nome: 'Forja' },
-    { id: 'sintese', icone: 'brilho', nome: 'Síntese' }, { id: 'catalogo', icone: 'livro', nome: 'Catálogo' },
+    { id: 'bosses', icone: 'coroa', nome: 'Bosses' }, { id: 'sintese', icone: 'brilho', nome: 'Síntese' }, { id: 'catalogo', icone: 'livro', nome: 'Catálogo' },
   ];
 
   return (
@@ -138,6 +143,8 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
         @keyframes armBrasa{0%{transform:translateY(0);opacity:0}15%{opacity:1}100%{transform:translateY(-110vh);opacity:0}}
         @keyframes armLend{0%,100%{box-shadow:0 0 10px rgba(252,211,77,.6)}50%{box-shadow:0 0 22px rgba(252,211,77,1)}}
         .arm-lend{animation:armLend 1.6s ease-in-out infinite}
+        @keyframes armSuprema{0%,100%{box-shadow:0 0 12px #7df9e4,inset 0 0 8px #fef9c355}50%{box-shadow:0 0 24px #f9a8d4,inset 0 0 12px #7df9e488}}
+        .arm-suprema{animation:armSuprema 1.4s ease-in-out infinite}
         @keyframes armRevela{0%{transform:scale(.3) rotate(-12deg);opacity:0}60%{transform:scale(1.15) rotate(3deg);opacity:1}100%{transform:scale(1)}}
       `}</style>
       {Array.from({ length: 14 }).map((_, i) => (
@@ -219,6 +226,45 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                       <Icone n="brilho" /> FORJA ESPECIAL<span className="block text-[10px] font-bold"><Icone n="peca" /> {CUSTO_FORJAR_FRAGMENTOS} · <Icone n="brilho" /> {CUSTO_FORJAR_ESPECIAIS} · <Icone n="moeda" /> {fmt(CUSTO_FORJAR_ESPECIAL_MOEDAS)}</span>
                     </button>
                   </div>
+                </div>
+              )}
+
+              {aba === 'bosses' && (
+                <div className="flex flex-col gap-2 text-xs">
+                  <p className="text-cyan-100/80">Derrote o boss para ganhar fragmentos dele. Escolha cada peça do conjunto para sintetizar.</p>
+                  <div className="flex gap-1.5 overflow-x-auto pb-1 shrink-0" style={{ touchAction: 'pan-x' }}>
+                    {BOSSES_LISTA.map(b => <button key={b.id} type="button" onClick={() => setBossSelecionado(b.id)}
+                      className="shrink-0 rounded-lg border px-2 py-1.5 font-bold"
+                      style={{ borderColor: b.id === bossSelecionado ? '#fff' : b.cor, background: b.id === bossSelecionado ? b.corEscura : '#0008' }}>
+                      <Icone n={b.icone} tam={13} /> {b.nome}
+                    </button>)}
+                  </div>
+                  {BOSSES_LISTA.filter(b => b.id === bossSelecionado).map(b => {
+                    const saldo = fragmentosBoss[b.id] || { comuns: 0, supremos: 0 };
+                    const conjuntos = [...new Set(ARMADURAS.filter(a => a.bossId === b.id).map(a => a.conjunto))];
+                    return <div key={b.id} className="space-y-2">
+                      <div className="rounded-lg border p-2" style={{ borderColor: b.cor, background: '#0008' }}>
+                        <p className="font-black" style={{ color: b.corClaro }}>{b.nome} · {b.titulo}</p>
+                        <p className="text-[10px] text-white/80">{b.conceitoMusical}</p>
+                        <p className="text-[10px] text-cyan-200 font-bold mt-1">Fragmentos: {saldo.comuns} · Supremos: {saldo.supremos}{['aurora_setima', 'mestre_contracanto'].includes(b.id) ? ' · Supremos a partir da Run 5' : ''}</p>
+                      </div>
+                      {conjuntos.map(conjunto => <div key={conjunto} className="rounded-lg bg-white/5 border border-white/10 p-2">
+                        <p className="font-black text-amber-200 mb-1">{conjunto}</p>
+                        {ARMADURAS.filter(a => a.bossId === b.id && a.conjunto === conjunto).map(a => {
+                          const custo = custoPecaBoss(a), tem = estado.ids.includes(a.id);
+                          const pode = !tem && saldo.comuns >= custo.fragmentos && saldo.supremos >= custo.supremos && estado.coins >= custo.moedas;
+                          return <div key={a.id} className="flex items-center gap-2 py-1 border-t border-white/10">
+                            <Bloco armadura={a} tam={44} apagada={!tem} onClick={() => setFoco(a.id)} />
+                            <div className="flex-1 min-w-0"><p className="font-bold truncate" style={{ color: RAR[a.raridade].borda }}>{a.nome} · {NOME_RAR[a.raridade]}</p>
+                              <p className="text-[10px] text-white/60">{custo.fragmentos} fragmentos{custo.supremos ? ` + ${custo.supremos} supremos` : ''} · {fmt(custo.moedas)} moedas</p>
+                            </div>
+                            <button type="button" disabled={!pode} onClick={() => { const r = sintetizarPecaBoss(a.id); avisar(r.motivo, r.ok ? '#86efac' : '#fca5a5'); }}
+                              className="rounded-lg bg-cyan-700 px-2 py-1.5 font-black disabled:opacity-35">{tem ? 'FEITA' : 'SINTETIZAR'}</button>
+                          </div>;
+                        })}
+                      </div>)}
+                    </div>;
+                  })}
                 </div>
               )}
 

@@ -5,7 +5,7 @@
 import { T, bolha } from './desenho';
 import { BOSQUE_H, BOSQUE_W, LOTES_GEO, POSTES_BOSQUE } from './lotes';
 
-export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos';
+export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos' | 'land_baiao' | 'land_pop' | 'land_rock' | 'land_blues' | 'land_reggae' | 'land_bossa' | 'land_choro';
 export type TipoAcessoLand = 'estrada' | 'portal';
 export type BordaEstrada = 'oeste' | 'leste' | 'norte' | 'sul';
 
@@ -60,6 +60,7 @@ export type LandDef = {
   portalVolta: { tx: number; ty: number };
   spawnEntrada: { x: number; y: number; dir: number };
   coresMonstro: PaletaMonstroLand[];
+  bioma?: { chao: string; variacao: string; trilha: string; detalhe: string; obstaculo: string; brilho: string; forma: 'mandacaru' | 'neon' | 'rocha' | 'junco' | 'palmeira' | 'nuvem' | 'arvore' };
 };
 
 export type PortalCidade = {
@@ -71,6 +72,17 @@ export type PortalCidade = {
   voltaY: number;
   voltaDir: number;
 };
+export type PortalEntreLands = { id: string; origem: LandId; destino: LandId; tx: number; ty: number };
+
+export const PORTAIS_LANDS: PortalEntreLands[] = [
+  { id: 'pantano_baiao', origem: 'land_pantano', destino: 'land_baiao', tx: 23, ty: 45 },
+  { id: 'pantano_blues', origem: 'land_pantano', destino: 'land_blues', tx: 49, ty: 45 },
+  { id: 'deserto_pop', origem: 'land_deserto', destino: 'land_pop', tx: 23, ty: 45 },
+  { id: 'deserto_reggae', origem: 'land_deserto', destino: 'land_reggae', tx: 49, ty: 45 },
+  { id: 'picos_rock', origem: 'land_picos', destino: 'land_rock', tx: 18, ty: 45 },
+  { id: 'picos_bossa', origem: 'land_picos', destino: 'land_bossa', tx: 36, ty: 45 },
+  { id: 'picos_choro', origem: 'land_picos', destino: 'land_choro', tx: 54, ty: 45 },
+];
 
 export type PassagemEstrada = {
   id: string;
@@ -148,6 +160,16 @@ export const ARENA_BOSS_LAND: ArenaBossGeo = criarArenaBossGeo(36, 20, 15);
 export function obterArenaBoss(landId: LandId): ArenaBossGeo {
   return LANDS[landId]?.arena || ARENA_BOSS_LAND;
 }
+
+const NOVAS_LANDS = [
+  { id: 'land_baiao', nome: 'Sertão do Baião', bossNome: 'Rei da Zabumba', nivel: 8, cor: '#f59e0b', forma: 'mandacaru', chao: '#a9713e', variacao: '#c38a4a', trilha: '#ddad69', detalhe: '#f6d68b', obstaculo: '#39764b', brilho: '#fef08a', monstro: ['#b45309', '#fbbf24', '#713f12', '#f97316'] },
+  { id: 'land_pop', nome: 'Cidade Neon do Pop', bossNome: 'Diva do Refrão', nivel: 12, cor: '#f472b6', forma: 'neon', chao: '#241939', variacao: '#38234f', trilha: '#5b3a69', detalhe: '#ec4899', obstaculo: '#3730a3', brilho: '#67e8f9', monstro: ['#a21caf', '#f0abfc', '#581c87', '#22d3ee'] },
+  { id: 'land_rock', nome: 'Montanha do Rock', bossNome: 'Colosso do Riff', nivel: 16, cor: '#fb7185', forma: 'rocha', chao: '#37333c', variacao: '#514852', trilha: '#746873', detalhe: '#f43f5e', obstaculo: '#292531', brilho: '#fbbf24', monstro: ['#be123c', '#fda4af', '#4c0519', '#fbbf24'] },
+  { id: 'land_blues', nome: 'Pântano do Blues', bossNome: 'Lamento da Blue Note', nivel: 19, cor: '#60a5fa', forma: 'junco', chao: '#193d46', variacao: '#27545b', trilha: '#42646a', detalhe: '#3b82f6', obstaculo: '#173641', brilho: '#93c5fd', monstro: ['#1d4ed8', '#93c5fd', '#172554', '#38bdf8'] },
+  { id: 'land_reggae', nome: 'Ilha do Reggae', bossNome: 'Guardião do Contratempo', nivel: 22, cor: '#4ade80', forma: 'palmeira', chao: '#d6b96e', variacao: '#e3ca87', trilha: '#a7c47a', detalhe: '#16a34a', obstaculo: '#166534', brilho: '#fde047', monstro: ['#15803d', '#86efac', '#14532d', '#facc15'] },
+  { id: 'land_bossa', nome: 'Nuvens da Bossa Nova', bossNome: 'Aurora da Sétima Maior', nivel: 25, cor: '#a5f3fc', forma: 'nuvem', chao: '#b9dce8', variacao: '#e1eff2', trilha: '#8abcc7', detalhe: '#38bdf8', obstaculo: '#a1cbd9', brilho: '#ffffff', monstro: ['#0891b2', '#cffafe', '#155e75', '#f9a8d4'] },
+  { id: 'land_choro', nome: 'Mata do Choro', bossNome: 'Mestre do Contracanto', nivel: 28, cor: '#a3e635', forma: 'arvore', chao: '#295438', variacao: '#346d43', trilha: '#827852', detalhe: '#a3e635', obstaculo: '#14532d', brilho: '#fef08a', monstro: ['#4d7c0f', '#d9f99d', '#365314', '#fbbf24'] },
+] as const;
 
 export const LANDS: Record<LandId, LandDef> = {
   land_bosque: {
@@ -287,6 +309,20 @@ export const LANDS: Record<LandId, LandDef> = {
       { cor: '#0891b2', claro: '#a5f3fc', escuro: '#164e63', detalhe: '#fde047' },
     ],
   },
+  ...Object.fromEntries(NOVAS_LANDS.map((b, i) => [b.id, {
+    id: b.id, nome: b.nome, nivelTexto: `Nv ${b.nivel}–${b.nivel + 4}`,
+    nivelMin: b.nivel, nivelMax: b.nivel + 4, nivelRef: b.nivel + 2,
+    icone: b.forma === 'neon' ? 'brilho' : b.forma === 'rocha' ? 'pedra' : b.forma === 'palmeira' ? 'sol' : 'musica',
+    cor: b.cor, corPortal: b.cor, corPortalClaro: b.brilho, acesso: 'portal',
+    w: LAND_W, h: LAND_H, temBoss: true, bossNome: b.bossNome, arena: ARENA_BOSS_LAND,
+    multHp: 1.35 + i * .12, multDano: 1.15 + i * .08, multXp: 1.35 + i * .12,
+    multCoins: 1.7 + i * .2, chanceRaid: .34 + i * .04, maxMonstros: 18,
+    maxBaus: 7, moedasBauMin: 30 + i * 8, moedasBauMax: 48 + i * 10,
+    chanceRaidBau: .62 + i * .04, portalVolta: { tx: 36, ty: LAND_H - 4 },
+    spawnEntrada: { x: 36 * T, y: (LAND_H - 7.5) * T, dir: 2 },
+    coresMonstro: [{ cor: b.monstro[0], claro: b.monstro[1], escuro: b.monstro[2], detalhe: b.monstro[3] }],
+    bioma: { chao: b.chao, variacao: b.variacao, trilha: b.trilha, detalhe: b.detalhe, obstaculo: b.obstaculo, brilho: b.brilho, forma: b.forma },
+  }])) as Record<typeof NOVAS_LANDS[number]['id'], LandDef>,
 };
 
 // Passagens A PÉ na borda da cidade para as Lands próximas (Bosque e Pântano)
@@ -345,15 +381,15 @@ export const PORTAIS_CIDADE: PortalCidade[] = [
     voltaY: 29.5 * T,
     voltaDir: 0,
   },
+  ...NOVAS_LANDS.map((b, i): PortalCidade => ({
+    id: `portal_${b.id}`, destino: b.id,
+    tx: 29 + (i % 4) * 16, ty: 64 + Math.floor(i / 4) * 9,
+    voltaX: (29 + (i % 4) * 16) * T, voltaY: (67 + Math.floor(i / 4) * 9) * T, voltaDir: 2,
+  })),
 ];
 
 export function ehLand(id: string): id is LandId {
-  return (
-    id === 'land_bosque' ||
-    id === 'land_pantano' ||
-    id === 'land_deserto' ||
-    id === 'land_picos'
-  );
+  return Object.prototype.hasOwnProperty.call(LANDS, id);
 }
 
 export function obterLand(id: string): LandDef | null {
@@ -645,7 +681,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   const solido = new Uint8Array(W * H);
 
   // Semente determinística por Land (todos os jogadores online veem o mesmo mapa)
-  let semente = (land.id as string) === 'land_bosque' ? 37 : land.id === 'land_pantano' ? 73 : land.id === 'land_deserto' ? 113 : 197;
+  let semente = [...land.id].reduce((n, letra) => n * 31 + letra.charCodeAt(0), 37) % 233280;
   const rnd = () => {
     semente = (semente * 9301 + 49297) % 233280;
     return semente / 233280;
@@ -672,6 +708,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   marca(W - 13, 12, 3, midY - 10, 1);                 // trilha leste
   marca(10, 18, 12, 3, 1);                            // ligação oeste -> arena
   marca(W - 22, 18, 12, 3, 1);                        // ligação leste -> arena
+  for (const portal of PORTAIS_LANDS) if (portal.origem === land.id) marca(portal.tx - 2, portal.ty - 2, 5, 5, 4);
 
   // Abertura de estrada na borda para Lands de acesso a pé
   if (land.acesso === 'estrada' && land.bordaSaida === 'leste') {
@@ -756,7 +793,15 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       const Y = y * T;
       const r = rnd();
 
-      if ((land.id as string) === 'land_bosque') {
+      if (land.bioma) {
+        const b = land.bioma;
+        c.fillStyle = r > .48 ? b.chao : b.variacao;
+        c.fillRect(X, Y, T, T);
+        c.fillStyle = r > .86 ? b.brilho : b.detalhe;
+        c.fillRect(X + 3 + (x % 5), Y + 4 + (y % 5), b.forma === 'neon' ? 6 : 3, 1);
+        if (b.forma === 'neon' && x % 4 === 0) { c.fillStyle = '#171226'; c.fillRect(X, Y + 12, T, 4); }
+        if (b.forma === 'nuvem' && r > .7) { c.fillStyle = '#fff'; c.fillRect(X + 3, Y + 3, 9, 2); }
+      } else if ((land.id as string) === 'land_bosque') {
         c.fillStyle = r > 0.66 ? '#3d8b37' : r > 0.33 ? '#357a30' : '#44993d';
         c.fillRect(X, Y, T, T);
         for (let i = 0; i < 3; i++) {
@@ -816,7 +861,11 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       const Y = y * T;
 
       if (t === 1) {
-        if ((land.id as string) === 'land_bosque') {
+        if (land.bioma) {
+          c.fillStyle = land.bioma.trilha; c.fillRect(X, Y, T, T);
+          c.fillStyle = land.bioma.detalhe; c.fillRect(X, Y, T, 1);
+          if ((x + y) % 3 === 0) c.fillRect(X + 5, Y + 8, 5, 1);
+        } else if ((land.id as string) === 'land_bosque') {
           c.fillStyle = '#c8a16b';
           c.fillRect(X, Y, T, T);
           c.fillStyle = '#b48b55';
@@ -873,7 +922,16 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       } else if (t === 5 || t === 6) {
         // Piso temático e borda de pedra esculpida da Arena do Boss
         const dist = Math.hypot(x - arena.cx, y - arena.cy);
-        if (land.id === 'land_pantano') {
+        if (land.bioma) {
+          c.fillStyle = t === 6 ? land.bioma.obstaculo : land.bioma.chao;
+          c.fillRect(X, Y, T, T);
+          c.fillStyle = land.bioma.detalhe;
+          c.fillRect(X, Y, T, 1); c.fillRect(X, Y, 1, T);
+          if (t === 6) { c.fillStyle = land.bioma.brilho; c.fillRect(X + 3, Y + 3, 10, 2); }
+          else if (Math.abs(dist - 5.2) < .55 || Math.abs(dist - (arena.raioBlocos - 4.5)) < .6) {
+            c.fillStyle = land.bioma.brilho; c.fillRect(X + 5, Y + 5, 6, 6);
+          }
+        } else if (land.id === 'land_pantano') {
           c.fillStyle = t === 6 ? '#3f4c3c' : (x + y) % 2 ? '#2c352b' : '#242c23';
           c.fillRect(X, Y, T, T);
           c.fillStyle = '#181f17';
@@ -949,13 +1007,13 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     const acx = arena.x;
     const acy = arena.y;
     const corAro1 =
-      land.id === 'land_pantano'
+      land.bioma ? land.bioma.brilho : land.id === 'land_pantano'
         ? 'rgba(163,230,53,0.48)'
         : land.id === 'land_deserto'
           ? 'rgba(251,191,36,0.52)'
           : 'rgba(125,211,252,0.5)';
     const corAro2 =
-      land.id === 'land_pantano'
+      land.bioma ? land.bioma.detalhe : land.id === 'land_pantano'
         ? 'rgba(192,132,252,0.4)'
         : land.id === 'land_deserto'
           ? 'rgba(248,113,113,0.38)'
@@ -1163,7 +1221,20 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   };
 
   const bordaObstaculo = (x: number, y: number) => {
-    if (land.id === 'land_bosque') arvoreVerde(x, y, (x + y) % 2 === 0);
+    if (land.bioma) {
+      const b = land.bioma, X = x * T, Y = y * T;
+      c.fillStyle = '#171422'; c.fillRect(X + 2, Y + 2, 12, 13);
+      c.fillStyle = b.obstaculo; c.fillRect(X + 3, Y + 3, 10, 11);
+      c.fillStyle = b.brilho;
+      if (b.forma === 'mandacaru') { c.fillRect(X + 7, Y - 8, 3, 17); c.fillRect(X + 4, Y - 1, 3, 2); c.fillRect(X + 10, Y - 4, 3, 2); }
+      else if (b.forma === 'neon') { c.fillRect(X + 4, Y - 6, 8, 10); c.fillRect(X + 6, Y - 9, 4, 2); }
+      else if (b.forma === 'rocha') { c.fillRect(X + 5, Y - 3, 6, 3); c.fillRect(X + 7, Y - 6, 2, 3); }
+      else if (b.forma === 'junco') { c.fillRect(X + 5, Y - 8, 2, 16); c.fillRect(X + 10, Y - 5, 2, 13); }
+      else if (b.forma === 'palmeira') { c.fillRect(X + 7, Y - 9, 3, 16); c.fillRect(X + 2, Y - 10, 12, 3); }
+      else if (b.forma === 'nuvem') { c.fillRect(X + 2, Y - 4, 12, 6); c.fillRect(X + 5, Y - 7, 7, 5); }
+      else { c.fillRect(X + 7, Y - 8, 3, 17); c.fillRect(X + 2, Y - 9, 12, 7); }
+      solido[y * W + x] = 1;
+    } else if (land.id === 'land_bosque') arvoreVerde(x, y, (x + y) % 2 === 0);
     else if (land.id === 'land_pantano') arvoreMorta(x, y);
     else if (land.id === 'land_deserto') {
       if ((x + y) % 3 === 0) cacto(x, y);
@@ -1206,7 +1277,9 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     const x = 2 + Math.floor(rnd() * (W - 4));
     const y = 2 + Math.floor(rnd() * (H - 4));
     if (!livreEnfeite(x, y)) continue;
-    if ((land.id as string) === 'land_bosque') {
+    if (land.bioma) {
+      bordaObstaculo(x, y);
+    } else if ((land.id as string) === 'land_bosque') {
       arvoreVerde(x, y, rnd() > 0.5);
     } else if (land.id === 'land_pantano') {
       arvoreMorta(x, y);
@@ -1426,19 +1499,20 @@ export function desenharDetalhesArenaBossAnimados(
   const corRuna =
     runBoss >= 5
       ? '#f43f5e'
+      : land.bioma ? land.bioma.brilho
       : landId === 'land_pantano'
         ? '#a3e635'
         : landId === 'land_deserto'
           ? '#fbbf24'
           : '#38bdf8';
   const corChama =
-    landId === 'land_pantano'
+    land.bioma ? land.bioma.detalhe : landId === 'land_pantano'
       ? '#a3e635'
       : landId === 'land_deserto'
         ? '#f97316'
         : '#38bdf8';
   const corChamaCentro =
-    landId === 'land_pantano'
+    land.bioma ? land.bioma.brilho : landId === 'land_pantano'
       ? '#ecfccb'
       : landId === 'land_deserto'
         ? '#fef08a'

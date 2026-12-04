@@ -660,6 +660,7 @@ export function HudAccordLand({
                 />
 
               </div>
+              {bossHud.conjunto && <p className="text-[8px] text-cyan-100 leading-tight mt-0.5">Fragmentos: {bossHud.conjunto}. {bossHud.conceitoMusical}</p>}
             </div>
           ) : (
             <div className="mx-auto w-fit px-3.5 py-1 rounded-full bg-[#180d22]/88 backdrop-blur-md border border-purple-400/45 text-[11px] font-black text-purple-200 shadow-lg text-center">

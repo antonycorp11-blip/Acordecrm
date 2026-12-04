@@ -27,6 +27,7 @@ import {
   LANDS,
   PASSAGENS_CIDADE,
   PORTAIS_CIDADE,
+  PORTAIS_LANDS,
   desenharDetalhesArenaBossAnimados,
   desenharLuzesArenaBossNoite,
   desenharPassagemEstrada,
@@ -126,8 +127,10 @@ import {
 } from './atributos';
 import { PainelAtributosPoder } from './PainelAtributosPoder';
 import {
+  ARMADURAS,
   adicionarArmadura,
   adicionarFragmentosArmadura,
+  concederFragmentosBoss,
   defesaTotal,
   lerFragmentosArmadura,
   migrarArmadurasSalvas,
@@ -402,6 +405,12 @@ const MONSTROS = [
   { cor: '#ff5a5f', claro: '#ffa3a6', escuro: '#b8282d' },
   { cor: '#21c2a5', claro: '#8ef0dd', escuro: '#0e8170' },
 ];
+const CONJUNTO_POR_BOSS = new Map<string, string[]>();
+for (const armadura of ARMADURAS) if (armadura.bossId) {
+  const conjuntos = CONJUNTO_POR_BOSS.get(armadura.bossId) || [];
+  if (!conjuntos.includes(armadura.conjunto)) conjuntos.push(armadura.conjunto);
+  CONJUNTO_POR_BOSS.set(armadura.bossId, conjuntos);
+}
 const PRACA = { x: 44.5 * T, y: 34 * T };
 const POS_INICIO_TUTORIAL = { x: 44.5 * T, y: 43 * T };
 const JANELAS_VILA = PREDIOS.flatMap(janelasDe);
@@ -1127,12 +1136,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (!vila.solido[Math.floor(a.y / T) * MW + Math.floor(a.x / T)]) return; // árvore coberta por outra coisa
       nosVila.push({ id: 900000 + i, tipo: 'madeira', x: a.x, y: a.y, hp: 3, hpMax: 3, hit: 0, respawn: 0, fase: Math.random() * 6, decorativo: true });
     });
-    const bossesPorLand: Record<LandId, BossEstado> = {
-      land_bosque: criarEstadoBoss(0, 'land_bosque'),
-      land_pantano: criarEstadoBoss(0, 'land_pantano'),
-      land_deserto: criarEstadoBoss(0, 'land_deserto'),
-      land_picos: criarEstadoBoss(0, 'land_picos'),
-    };
+    const bossesPorLand = Object.fromEntries(
+      Object.values(LANDS).map(land => [land.id, criarEstadoBoss(0, land.id)]),
+    ) as Record<LandId, BossEstado>;
     const obterBossDaCena = (id: string): BossEstado | null =>
       ehLandComBoss(id) ? bossesPorLand[id] : null;
     const criarGuardasArenaBoss = (landId: LandId, run: number): Monstro[] => {
@@ -1890,6 +1896,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (bossId) {
         est.estrelasBoss[bossId] = (est.estrelasBoss[bossId] || 0) + 1;
         textos.push({ x: p.x, y: p.y - 52, txt: `+1 ${bossNome}!`, cor: '#fde047', vida: 2.2, tam: 11 });
+        const fragmentosDoBoss = concederFragmentosBoss(bossId, runAtual);
+        if (fragmentosDoBoss.comuns) textos.push({ x: p.x, y: p.y - 66, txt: `+${fragmentosDoBoss.comuns} fragmentos de ${bossNome}`, cor: '#7df9e4', vida: 2.3, tam: 10 });
       }
       // Solta o Baú Especial brilhante no chão (cada participante abre o seu!)
       criarBauBossNoChao(landId, bossNome, runAtual, bx ?? b.x, by ?? b.y);
@@ -4070,7 +4078,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           }
         } else if (ehLand(cena.id)) {
           const lAtual = LANDS[cena.id];
-          if (lAtual.acesso === 'estrada') {
+          const portalLigacao = PORTAIS_LANDS.find(pt => pt.origem === cena.id && Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 14);
+          if (portalLigacao) {
+            entrarEmLand(portalLigacao.destino, agora);
+          } else if (lAtual.acesso === 'estrada') {
             if (detectarSaidaEstradaLand(cena.id, p.x, p.y)) {
               sairDeLandParaCidade(cena.id, agora);
             }
@@ -5234,6 +5245,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       }
       // Saída de volta para a Cidade dentro de cada Land (estrada a pé ou portal)
       if (landAtual) {
+        for (const ligacao of PORTAIS_LANDS) {
+          if (ligacao.origem !== landAtual.id) continue;
+          const lx = ligacao.tx * T, ly = ligacao.ty * T;
+          if (lx < camX - 48 || lx > camX + VW + 48 || ly < camY - 48 || ly > camY + VH + 48) continue;
+          const destino = LANDS[ligacao.destino];
+          ents.push({ y: ly, d: () => desenharPortal(c, lx, ly, destino.corPortal, destino.corPortalClaro,
+            destino.nome, `${destino.nivelTexto} · ${destino.bossNome}`, agora, Math.hypot(p.x - lx, p.y - ly) < 34) });
+        }
         const px = landAtual.portalVolta.tx * T;
         const py = landAtual.portalVolta.ty * T;
         if (px >= camX - 110 && px <= camX + VW + 110 && py >= camY - 90 && py <= camY + VH + 90) {
@@ -5790,6 +5809,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             vivo: !bossAtual.morto,
             nome: defB.nome,
             titulo: defB.titulo,
+            conjunto: CONJUNTO_POR_BOSS.get(defB.id)?.join(', '),
+            conceitoMusical: defB.conceitoMusical,
             nivel: defB.nivel,
             run: bossAtual.run,
             poderGrupo: Math.round(bossAtual.poderGrupo),

@@ -43,10 +43,10 @@ export type BossDef = {
   conceitoMusical: string;
 };
 
-export const LANDS_COM_BOSS: LandId[] = ['land_pantano', 'land_deserto', 'land_picos'];
+export const LANDS_COM_BOSS: LandId[] = ['land_pantano', 'land_deserto', 'land_picos', 'land_baiao', 'land_pop', 'land_rock', 'land_blues', 'land_reggae', 'land_bossa', 'land_choro'];
 
 export function ehLandComBoss(id: string): id is LandId {
-  return id === 'land_pantano' || id === 'land_deserto' || id === 'land_picos';
+  return LANDS_COM_BOSS.includes(id as LandId);
 }
 
 const BOSS_RAINHA_DESAFINADA: BossDef = {
@@ -170,11 +170,22 @@ const BOSS_TITA_PERCUSSAO: BossDef = {
   conceitoMusical: 'Polirritmia e Backbeat: sobreposição de divisões rítmicas e acento forte nos tempos 2 e 4.',
 };
 
+const NOVOS_BOSSES: BossDef[] = [
+  { id: 'rei_zabumba', landId: 'land_baiao', nome: 'Rei da Zabumba', titulo: 'Pulso do Sertão', icone: 'tambor', cor: '#b45309', corClaro: '#fbbf24', corEscura: '#713f12', corDetalhe: '#fef08a', nivel: 12, hpBase: 1800, hpPorJogador: 760, poderRef: 1900, danoBase: 22, velocidade: 35, ataques: ['circulo', 'cruz', 'ondas'], conceitoMusical: 'No baião, zabumba marca o pulso grave e triângulo subdivide o tempo.' },
+  { id: 'diva_refrao', landId: 'land_pop', nome: 'Diva do Refrão', titulo: 'Voz da Cidade Neon', icone: 'microfone', cor: '#db2777', corClaro: '#f9a8d4', corEscura: '#831843', corDetalhe: '#67e8f9', nivel: 16, hpBase: 2150, hpPorJogador: 880, poderRef: 2600, danoBase: 26, velocidade: 43, ataques: ['cone', 'chuva', 'ondas'], conceitoMusical: 'O refrão repete o gancho melódico para fixar a canção na memória.' },
+  { id: 'colosso_riff', landId: 'land_rock', nome: 'Colosso do Riff', titulo: 'Guardião da Montanha', icone: 'guitarra', cor: '#be123c', corClaro: '#fda4af', corEscura: '#4c0519', corDetalhe: '#fbbf24', nivel: 20, hpBase: 2850, hpPorJogador: 1120, poderRef: 3700, danoBase: 34, velocidade: 32, ataques: ['cruz', 'espiral', 'circulo'], conceitoMusical: 'Riff é um motivo curto e repetido; no rock, o backbeat acentua 2 e 4.' },
+  { id: 'lamento_blue_note', landId: 'land_blues', nome: 'Lamento da Blue Note', titulo: 'Voz do Pântano Azul', icone: 'musica', cor: '#1d4ed8', corClaro: '#93c5fd', corEscura: '#172554', corDetalhe: '#38bdf8', nivel: 23, hpBase: 3200, hpPorJogador: 1300, poderRef: 4300, danoBase: 38, velocidade: 40, ataques: ['pocas', 'cone', 'espiral'], conceitoMusical: 'Blue note é a quinta diminuta expressiva sobre a pentatônica menor.' },
+  { id: 'guardiao_contratempo', landId: 'land_reggae', nome: 'Guardião do Contratempo', titulo: 'Pulso da Ilha', icone: 'tambor', cor: '#15803d', corClaro: '#86efac', corEscura: '#14532d', corDetalhe: '#fde047', nivel: 26, hpBase: 3600, hpPorJogador: 1450, poderRef: 5100, danoBase: 42, velocidade: 39, ataques: ['ondas', 'invocar', 'cruz'], conceitoMusical: 'No reggae, a guitarra destaca o contratempo entre os pulsos do compasso.' },
+  { id: 'aurora_setima', landId: 'land_bossa', nome: 'Aurora da Sétima Maior', titulo: 'Voz das Nuvens', icone: 'brilho', cor: '#0891b2', corClaro: '#cffafe', corEscura: '#155e75', corDetalhe: '#f9a8d4', nivel: 29, hpBase: 4000, hpPorJogador: 1600, poderRef: 5900, danoBase: 46, velocidade: 44, ataques: ['silencio', 'chuva', 'cone'], conceitoMusical: 'A bossa nova combina batida sincopada e acordes com sétima maior e nona.' },
+  { id: 'mestre_contracanto', landId: 'land_choro', nome: 'Mestre do Contracanto', titulo: 'Voz da Mata', icone: 'musica', cor: '#4d7c0f', corClaro: '#d9f99d', corEscura: '#365314', corDetalhe: '#fbbf24', nivel: 32, hpBase: 4500, hpPorJogador: 1800, poderRef: 6800, danoBase: 50, velocidade: 47, ataques: ['espiral', 'invocar', 'chuva'], conceitoMusical: 'No choro, contracanto é a segunda melodia que dialoga com a principal.' },
+];
+
 export const BOSSES_POR_LAND: Record<LandId, BossDef[]> = {
   land_bosque: [],
   land_pantano: [BOSS_RAINHA_DESAFINADA],
   land_deserto: [BOSS_GOLEM_SILENCIO],
   land_picos: [BOSS_DRAGAO_ECO, BOSS_MAESTRO_CAOS, BOSS_SINFONIA_FANTASMA, BOSS_TITA_PERCUSSAO],
+  ...Object.fromEntries(NOVOS_BOSSES.map(b => [b.landId, [b]])) as Record<typeof NOVOS_BOSSES[number]['landId'], BossDef[]>,
 };
 
 export const BOSSES_LISTA: BossDef[] = [
@@ -184,6 +195,7 @@ export const BOSSES_LISTA: BossDef[] = [
   BOSS_SINFONIA_FANTASMA,
   BOSS_GOLEM_SILENCIO,
   BOSS_RAINHA_DESAFINADA,
+  ...NOVOS_BOSSES,
 ];
 
 const BOSSES_POR_ID = new Map(BOSSES_LISTA.map(b => [b.id, b]));
@@ -404,6 +416,8 @@ export type BossHudEstado = {
   vivo: boolean;
   nome: string;
   titulo?: string;
+  conjunto?: string;
+  conceitoMusical?: string;
   nivel?: number;
   run: number;
   poderGrupo: number;
@@ -1278,6 +1292,41 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
     c.fillRect(bx - 1, by - 26 + clY, 3, 12);
     c.fillRect(bx - 5, by - 16 + clY, 6, 4);
     c.fillRect(bx + 1, by - 26 + clY, 5, 3);
+  } else if (NOVOS_BOSSES.some(n => n.id === def.id)) {
+    const forma = NOVOS_BOSSES.findIndex(n => n.id === def.id);
+    const pulso = Math.sin(agora / (130 + forma * 18)) * 2;
+    // Cada guardião tem silhueta e emblema próprios, feitos só com pixels.
+    c.fillStyle = CONT; c.fillRect(-20, by - 8, 40, 35);
+    c.fillStyle = corEsc; c.fillRect(-19, by - 7, 38, 33);
+    c.fillStyle = corCorpo; c.fillRect(-13, by - 8, 26, 31);
+    c.fillStyle = corCl; c.fillRect(-12, by - 7, 5, 25);
+    c.fillStyle = corDet; c.fillRect(-3, by + 1, 6, 11);
+    c.fillStyle = CONT; c.fillRect(-11, by - 24, 22, 18);
+    c.fillStyle = corCorpo; c.fillRect(-10, by - 23, 20, 16);
+    c.fillStyle = corDet; c.fillRect(-7, by - 16, 5, 3); c.fillRect(2, by - 16, 5, 3);
+    if (forma === 0) { // zabumba e triângulo
+      c.fillStyle = corCl; c.fillRect(-18, by + 2, 36, 13); c.fillStyle = corEsc; c.fillRect(-16, by + 5, 32, 6);
+      c.fillStyle = corDet; c.fillRect(-23, by - 15 + pulso, 3, 21); c.fillRect(20, by - 15 - pulso, 3, 21);
+    } else if (forma === 1) { // holofotes do pop
+      c.fillStyle = corDet; c.fillRect(-20, by - 31, 9, 8); c.fillRect(11, by - 31, 9, 8);
+      c.fillStyle = corCl; c.fillRect(-16, by + 18, 32, 4); c.fillRect(19, by - 11 + pulso, 4, 24);
+    } else if (forma === 2) { // ombreiras de amplificador
+      c.fillStyle = corEsc; c.fillRect(-27, by - 9, 13, 25); c.fillRect(14, by - 9, 13, 25);
+      c.fillStyle = corDet; c.fillRect(-25, by - 6, 9, 4); c.fillRect(16, by - 6, 9, 4);
+      c.fillRect(-5, by - 31, 10, 6);
+    } else if (forma === 3) { // bend azul
+      c.fillStyle = corCl; c.fillRect(-21, by + 13 + pulso, 9, 4); c.fillRect(12, by + 7 - pulso, 9, 4);
+      c.fillStyle = corDet; c.fillRect(-8, by - 29, 16, 3); c.fillRect(15, by - 27, 3, 22);
+    } else if (forma === 4) { // palmeira e contratempo
+      c.fillStyle = corCl; c.fillRect(-24, by - 25, 10, 5); c.fillRect(14, by - 25, 10, 5);
+      c.fillStyle = corDet; c.fillRect(-17, by + 3 + pulso, 5, 14); c.fillRect(12, by + 3 - pulso, 5, 14);
+    } else if (forma === 5) { // sétima maior nas nuvens
+      c.fillStyle = corCl; c.fillRect(-23, by - 30, 46, 5); c.fillRect(-17, by - 34, 34, 5);
+      c.fillStyle = corDet; c.fillRect(-5, by - 34, 10, 3); c.fillRect(-18, by + 18 + pulso, 36, 3);
+    } else { // duas melodias do choro
+      c.fillStyle = corCl; c.fillRect(-23, by - 20, 5, 34); c.fillRect(18, by - 20, 5, 34);
+      c.fillStyle = corDet; c.fillRect(-24, by - 24 + pulso, 12, 4); c.fillRect(12, by - 24 - pulso, 12, 4);
+    }
   } else {
     // Maestro do Caos
     const capaOnd = Math.sin(agora / 150) * 2;

@@ -14,7 +14,11 @@ export type TipoMonstroId =
   | 'escorpiao_metronomo'
   | 'espectro_areia'
   | 'yeti_baixo'
-  | 'cristal_eco';
+  | 'cristal_eco'
+  | 'triangulo_baiao' | 'sanfona_baiao' | 'sintetizador_pop' | 'refrain_pop'
+  | 'amplificador_rock' | 'pentatonica_rock' | 'blue_note' | 'shuffle_blues'
+  | 'contratempo_reggae' | 'baixo_reggae' | 'setima_bossa' | 'sincopa_bossa'
+  | 'bandolim_choro' | 'contracanto_choro';
 
 export type ComportamentoMonstro = 'perseguir' | 'atirar' | 'investida' | 'explodir';
 
@@ -92,6 +96,25 @@ export type TiroMonstro = {
 const CONT = '#1d120d';
 
 export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
+  ...Object.fromEntries(([
+    ['triangulo_baiao', 'Triângulo do Pulso', 'atirar', 'Triângulo subdivide o pulso do baião com notas agudas.', '#ca8a04'],
+    ['sanfona_baiao', 'Sanfona Mixolídia', 'perseguir', 'Modo mixolídio tem sétima menor e aparece muito no baião.', '#b45309'],
+    ['sintetizador_pop', 'Sintetizador de Camadas', 'atirar', 'Sintetizador soma timbres em camadas para criar textura.', '#a21caf'],
+    ['refrain_pop', 'Eco do Refrão', 'investida', 'Refrão repete o gancho melódico de uma canção.', '#db2777'],
+    ['amplificador_rock', 'Amplificador do Backbeat', 'explodir', 'Backbeat destaca os tempos 2 e 4 no rock.', '#be123c'],
+    ['pentatonica_rock', 'Riff Pentatônico', 'investida', 'Escala pentatônica tem cinco notas e rende riffs memoráveis.', '#9f1239'],
+    ['blue_note', 'Blue Note Errante', 'atirar', 'Blue note adiciona tensão expressiva à pentatônica do blues.', '#1d4ed8'],
+    ['shuffle_blues', 'Passo Shuffle', 'perseguir', 'Shuffle divide o tempo em partes longa e curta.', '#1e40af'],
+    ['contratempo_reggae', 'Contratempo da Ilha', 'investida', 'Contratempo acentua o espaço entre batidas fortes.', '#15803d'],
+    ['baixo_reggae', 'Linha de Baixo Dub', 'atirar', 'Baixo do reggae conduz o groove com frases espaçosas.', '#166534'],
+    ['setima_bossa', 'Sétima Maior', 'atirar', 'A sétima maior fica um semitom abaixo da tônica.', '#0891b2'],
+    ['sincopa_bossa', 'Síncope Suave', 'perseguir', 'Síncope desloca o acento para fora do tempo forte.', '#0e7490'],
+    ['bandolim_choro', 'Bandolim Saltitante', 'investida', 'No choro, o bandolim costuma cantar a melodia ágil.', '#4d7c0f'],
+    ['contracanto_choro', 'Contracanto da Mata', 'atirar', 'Contracanto é uma segunda melodia em diálogo com a primeira.', '#65a30d'],
+  ] as const).map(([id, nome, comportamento, conceitoMusical, corBase]) => [id, {
+    id, nome, comportamento, conceitoMusical, corBase, corClaro: '#fef9c3', corEscuro: '#1f2937', corDetalhe: '#ffffff', corTiro: corBase,
+    hpMult: 1.12, danoMult: 1.12, velMult: 1.08, xpMult: 1.18, escala: 1.05,
+  }])) as Record<TipoMonstroId, TipoMonstroDef>,
   slime_nota: {
     id: 'slime_nota',
     nome: 'Slime Nota',
@@ -238,6 +261,13 @@ const POOL_LAND: Record<LandId, TipoMonstroId[]> = {
   land_pantano: ['slime_nota', 'cogumelo_tambor', 'sapo_sopro', 'morcego_nota', 'lobo_corda'],
   land_deserto: ['escorpiao_metronomo', 'escorpiao_metronomo', 'espectro_areia', 'morcego_nota'],
   land_picos: ['yeti_baixo', 'yeti_baixo', 'cristal_eco', 'morcego_nota'],
+  land_baiao: ['triangulo_baiao', 'sanfona_baiao'],
+  land_pop: ['sintetizador_pop', 'refrain_pop'],
+  land_rock: ['amplificador_rock', 'pentatonica_rock'],
+  land_blues: ['blue_note', 'shuffle_blues'],
+  land_reggae: ['contratempo_reggae', 'baixo_reggae'],
+  land_bossa: ['setima_bossa', 'sincopa_bossa'],
+  land_choro: ['bandolim_choro', 'contracanto_choro'],
 };
 
 const POOL_VILA: Record<RegiaoId, TipoMonstroId[]> = {
@@ -706,6 +736,26 @@ export function desenharMonstro(
     c.fillStyle = '#fde047';
     c.fillRect(mx - 4, Math.round(baseY - 9 * s), 2.5, 2.5);
     c.fillRect(mx + 1.5, Math.round(baseY - 9 * s), 2.5, 2.5);
+  } else if (m.landId && m.landId !== 'land_pantano' && m.landId !== 'land_deserto' && m.landId !== 'land_picos' && m.landId !== 'land_bosque') {
+    // Criaturas dos novos gêneros: silhuetas e sinais musicais de 8 a 16 pixels.
+    const voo = Math.sin(m.fase * 2) * 2;
+    const X = Math.round(mx - 8 * s), Y = Math.round(my - 14 * s + voo);
+    topoY = Y;
+    c.fillStyle = CONT; c.fillRect(X, Y, 16 * s, 14 * s);
+    c.fillStyle = escuro; c.fillRect(X + s, Y + s, 14 * s, 12 * s);
+    c.fillStyle = cor; c.fillRect(X + 2 * s, Y + 2 * s, 12 * s, 9 * s);
+    c.fillStyle = claro; c.fillRect(X + 3 * s, Y + 2 * s, 3 * s, 5 * s);
+    c.fillStyle = '#fff'; c.fillRect(X + 4 * s, Y + 6 * s, 2 * s, 2 * s); c.fillRect(X + 10 * s, Y + 6 * s, 2 * s, 2 * s);
+    c.fillStyle = det;
+    if (m.tipo.includes('triangulo') || m.tipo.includes('setima')) {
+      c.fillRect(X + 7 * s, Y - 5 * s, 2 * s, 7 * s); c.fillRect(X + 5 * s, Y - 5 * s, 6 * s, 2 * s);
+    } else if (m.tipo.includes('baixo') || m.tipo.includes('riff') || m.tipo.includes('bandolim')) {
+      c.fillRect(X - 3 * s, Y + 4 * s, 4 * s, 7 * s); c.fillRect(X + 15 * s, Y + 4 * s, 4 * s, 7 * s);
+    } else if (m.tipo.includes('contratempo') || m.tipo.includes('shuffle') || m.tipo.includes('sincopa')) {
+      c.fillRect(X + 3 * s, Y - 4 * s, 3 * s, 5 * s); c.fillRect(X + 10 * s, Y - 7 * s, 3 * s, 8 * s);
+    } else {
+      c.fillRect(X + 5 * s, Y - 4 * s, 6 * s, 5 * s);
+    }
   } else {
     // Slime-Nota clássico aprimorado
     const sq = Math.sin(m.fase);

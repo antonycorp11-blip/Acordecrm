@@ -1,8 +1,8 @@
 import type { InventarioRaid, ItemRaidId } from './classes';
 
 export type PecaArmadura = 'capacete' | 'peito' | 'botas';
-export type RaridadeArmadura = 'comum' | 'rara' | 'epica' | 'lendaria';
-export type Armadura = { id: string; nome: string; conjunto: string; tema: string; peca: PecaArmadura; raridade: RaridadeArmadura; defesa: number; descricao: string };
+export type RaridadeArmadura = 'comum' | 'rara' | 'epica' | 'lendaria' | 'suprema';
+export type Armadura = { id: string; nome: string; conjunto: string; tema: string; peca: PecaArmadura; raridade: RaridadeArmadura; defesa: number; descricao: string; bossId?: string };
 export type ArmadurasEquipadas = Partial<Record<PecaArmadura, string>>;
 export type EstadoFragmentosArmadura = { fragmentos: number; especiais: number; melhorRun: number };
 export type ResultadoForjaArmadura =
@@ -15,9 +15,9 @@ export const CUSTO_FORJAR_MOEDAS = 8_000;
 export const CUSTO_FORJAR_ESPECIAL_MOEDAS = 25_000;
 export const CUSTOS_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: 6_000, rara: 18_000, epica: 50_000 };
 export const CHANCES_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: .6, rara: .4, epica: .22 };
-export const COR_RARIDADE: Record<RaridadeArmadura, string> = { comum: '#b9c7d6', rara: '#60a5fa', epica: '#c084fc', lendaria: '#facc15' };
+export const COR_RARIDADE: Record<RaridadeArmadura, string> = { comum: '#b9c7d6', rara: '#60a5fa', epica: '#c084fc', lendaria: '#facc15', suprema: '#7df9e4' };
 const PECAS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
-const DEFESA: Record<RaridadeArmadura, number> = { comum: 3, rara: 8, epica: 15, lendaria: 25 };
+const DEFESA: Record<RaridadeArmadura, number> = { comum: 3, rara: 8, epica: 15, lendaria: 25, suprema: 38 };
 const TEMAS = [
   { id: 'ensaio', conjunto: 'Ensaio', raridade: 'comum', nomes: ['Boina do Ensaio', 'Colete do Ensaio', 'Sapatos do Ensaio'], conceito: 'Praticar lento com metrônomo fixa o pulso antes de acelerar o BPM.' },
   { id: 'samba', conjunto: 'Samba', raridade: 'comum', nomes: ['Chapéu do Samba', 'Colete do Samba', 'Passos do Samba'], conceito: 'Compasso 2/4 com surdo grave no tempo 2 e síncope que dá gingado à roda.' },
@@ -35,11 +35,29 @@ const TEMAS = [
   { id: 'celestial', conjunto: 'Sinfonia Celestial', raridade: 'lendaria', nomes: ['Aurora Celestial', 'Manto Celestial', 'Passos Celestiais'], conceito: 'Série harmônica: sobretons naturais que dão brilho único a cada timbre.' },
   { id: 'trovao', conjunto: 'Trovão Sonoro', raridade: 'lendaria', nomes: ['Elmo do Trovão', 'Armadura do Trovão', 'Botas do Trovão'], conceito: 'Fortíssimo (ff) com precisão rítmica: potência máxima sem perder a afinação.' },
   { id: 'tempo', conjunto: 'Tempo Eterno', raridade: 'lendaria', nomes: ['Coroa do Tempo', 'Peitoral do Tempo', 'Passos do Tempo'], conceito: 'Subdivisão interna (semínima, colcheia, semicolcheia) mantém o tempo inabalável.' },
+  { id: 'baiao', conjunto: 'Pulso do Baião', raridade: 'rara', nomes: ['Elmo da Zabumba', 'Colete do Triângulo', 'Botas da Sanfona'], conceito: 'Zabumba marca o grave; triângulo subdivide o pulso e sanfona canta a melodia.' },
+  { id: 'pop', conjunto: 'Refrão Neon', raridade: 'epica', nomes: ['Viseira do Gancho', 'Peito do Refrão', 'Botas do Sintetizador'], conceito: 'Gancho é um trecho melódico curto que torna o refrão reconhecível.' },
+  { id: 'montanha', conjunto: 'Riff da Montanha', raridade: 'lendaria', nomes: ['Elmo do Riff', 'Jaqueta do Backbeat', 'Botas Pentatônicas'], conceito: 'Riff repete uma frase curta; o backbeat põe a caixa nos tempos 2 e 4.' },
+  { id: 'pantano_blues', conjunto: 'Blue Note', raridade: 'lendaria', nomes: ['Chapéu da Blue Note', 'Manto do Shuffle', 'Botas dos Doze Compassos'], conceito: 'O blues usa forma de 12 compassos e a blue note como tensão expressiva.' },
+  { id: 'ilha', conjunto: 'Contratempo da Ilha', raridade: 'lendaria', nomes: ['Coroa do Contratempo', 'Peitoral do Dub', 'Passos do Reggae'], conceito: 'No reggae, guitarra marca contratempos e baixo sustenta o groove.' },
+  { id: 'nuvem', conjunto: 'Sétima das Nuvens', raridade: 'suprema', nomes: ['Aurora da Sétima', 'Manto da Nona', 'Passos da Síncope'], conceito: 'Na bossa nova, sétima maior e nona dão cor à harmonia sincopada.' },
+  { id: 'mata', conjunto: 'Contracanto da Mata', raridade: 'suprema', nomes: ['Coroa do Bandolim', 'Peitoral do Contracanto', 'Botas do Choro'], conceito: 'Contracanto é uma segunda melodia que responde à melodia principal.' },
 ] as const;
+
+export const BOSS_CONJUNTOS: Record<string, string[]> = {
+  rainha_desafinada: ['blues', 'ritual'], golem_silencio: ['ensaio', 'folk', 'estudio'],
+  dragao_eco: ['celestial', 'clave'], maestro_caos: ['maestro', 'orquestra'],
+  sinfonia_fantasma: ['opera', 'jazz', 'bossa'], tita_percussao: ['samba', 'rock', 'trovao', 'tempo'],
+  rei_zabumba: ['baiao'], diva_refrao: ['pop'], colosso_riff: ['montanha'],
+  lamento_blue_note: ['pantano_blues'], guardiao_contratempo: ['ilha'],
+  aurora_setima: ['nuvem'], mestre_contracanto: ['mata'],
+};
+const BOSS_POR_TEMA = Object.fromEntries(Object.entries(BOSS_CONJUNTOS).flatMap(([boss, temas]) => temas.map(tema => [tema, boss])));
+const TEMAS_DE_BOSS = new Set(['baiao', 'pop', 'montanha', 'pantano_blues', 'ilha', 'nuvem', 'mata']);
 
 export const ARMADURAS: Armadura[] = TEMAS.flatMap((tema, ti) => PECAS.map((peca, pi) => ({
   id: `${tema.raridade}_${tema.id}_${peca}`, nome: tema.nomes[pi], conjunto: tema.conjunto, tema: tema.id,
-  peca, raridade: tema.raridade, defesa: DEFESA[tema.raridade] + ti % 3, descricao: `Conjunto ${tema.conjunto} · ${tema.conceito}`,
+  peca, raridade: tema.raridade, defesa: DEFESA[tema.raridade] + ti % 3, descricao: `Conjunto ${tema.conjunto} · ${tema.conceito}`, bossId: BOSS_POR_TEMA[tema.id],
 })));
 const MAPA = new Map(ARMADURAS.map(a => [a.id, a]));
 const CHAVE = 'accordland_v1';
@@ -128,13 +146,13 @@ export function sintetizarArmaduras(indices: number[]): ResultadoSintese {
   if (indices.length !== 3 || new Set(indices).size !== 3 || indices.some(i => !Number.isInteger(i) || i < 0 || i >= ids.length)) return { ok: false, motivo: 'Escolha três peças.' };
   const trio = indices.map(i => MAPA.get(ids[i]));
   const raridade = trio[0]?.raridade;
-  if (!raridade || raridade === 'lendaria' || trio.some(a => !a || a.raridade !== raridade)) return { ok: false, motivo: 'Escolha três peças da mesma raridade.' };
+  if (!raridade || raridade === 'lendaria' || raridade === 'suprema' || trio.some(a => !a || a.raridade !== raridade)) return { ok: false, motivo: 'Escolha três peças da mesma raridade.' };
   if (trio.some(a => Object.values(s.armadurasEquipadas || {}).includes(a!.id))) return { ok: false, motivo: 'Remova as peças equipadas antes da síntese.' };
   if (trio.some(a => nivelArmadura(a!.id) > 0)) return { ok: false, motivo: 'Peças aprimoradas não podem ser sintetizadas.' };
   const custo = CUSTOS_SINTESE[raridade] || 0;
   if (inteiro(s.coins) < custo) return { ok: false, motivo: 'Moedas insuficientes.' };
-  const proxima: Record<Exclude<RaridadeArmadura, 'lendaria'>, RaridadeArmadura> = { comum: 'rara', rara: 'epica', epica: 'lendaria' };
-  const candidatas = ARMADURAS.filter(a => a.raridade === proxima[raridade]);
+  const proxima: Record<Exclude<RaridadeArmadura, 'lendaria' | 'suprema'>, RaridadeArmadura> = { comum: 'rara', rara: 'epica', epica: 'lendaria' };
+  const candidatas = ARMADURAS.filter(a => a.raridade === proxima[raridade] && !TEMAS_DE_BOSS.has(a.tema));
   const sucesso = Math.random() < (CHANCES_SINTESE[raridade] || 0);
   s.coins = inteiro(s.coins) - custo;
   s.armadurasDesbloqueadas = ids.filter((_, i) => !indices.includes(i));
@@ -166,7 +184,7 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
   const raridade: RaridadeArmadura = usarEspeciais
     ? r < .06 + bonus ? 'lendaria' : r < .31 + bonus ? 'epica' : 'rara'
     : r < .005 + bonus / 4 ? 'lendaria' : r < .055 + bonus ? 'epica' : r < .28 + bonus ? 'rara' : 'comum';
-  const candidatas = ARMADURAS.filter(a => a.raridade === raridade);
+  const candidatas = ARMADURAS.filter(a => a.raridade === raridade && !TEMAS_DE_BOSS.has(a.tema));
   const armadura = candidatas[Math.floor(Math.random() * candidatas.length)];
   const jaTinha = Boolean(s.armadurasDesbloqueadas?.includes(armadura.id));
   s.coins = inteiro(s.coins) - moedas;
@@ -179,7 +197,7 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
 export function custoAprimoramento(id: string): { moedas: number; fragmentos: number; especiais: number; item?: ItemRaidId; quantidade: number; chance: number } | null {
   const a = MAPA.get(id), nivel = nivelArmadura(id);
   if (!a || nivel >= 10) return null;
-  const fator = { comum: 1, rara: 1.8, epica: 3, lendaria: 5 }[a.raridade];
+  const fator = { comum: 1, rara: 1.8, epica: 3, lendaria: 5, suprema: 8 }[a.raridade];
   const item: ItemRaidId | undefined = nivel >= 8 ? 'cristal_ressonancia' : nivel >= 6 ? 'fragmento_clave' : undefined;
   return { moedas: Math.round((1200 + 900 * nivel + 350 * nivel * nivel) * fator), fragmentos: 3 + nivel * 2, especiais: nivel >= 7 ? Math.ceil((nivel - 5) / 2) : 0, item, quantidade: item ? nivel >= 8 ? 2 : 1 : 0, chance: nivel < 4 ? 1 : Math.max(.35, 1 - (nivel - 3) * .1) };
 }
@@ -195,4 +213,40 @@ export function aprimorarArmadura(id: string): { ok: boolean; sucesso: boolean; 
   if (sucesso) s.niveisArmaduras = { ...s.niveisArmaduras, [id]: nivelArmadura(id) + 1 };
   gravar(s);
   return { ok: true, sucesso, motivo: sucesso ? 'Aprimoramento concluído!' : 'Falhou. A peça continua intacta; os materiais foram usados.' };
+}
+
+// Fragmentos dos guardiões ficam isolados do salvamento antigo do personagem.
+const CHAVE_BOSS = 'accordland_fragmentos_boss_v1';
+export type FragmentosBoss = Record<string, { comuns: number; supremos: number }>;
+export function lerFragmentosBoss(): FragmentosBoss {
+  try { return JSON.parse(localStorage.getItem(CHAVE_BOSS) || '{}') as FragmentosBoss; } catch { return {}; }
+}
+export function concederFragmentosBoss(bossId: string, run: number): { comuns: number; supremos: number } {
+  if (!BOSS_CONJUNTOS[bossId]) return { comuns: 0, supremos: 0 };
+  const todos = lerFragmentosBoss(), atual = todos[bossId] || { comuns: 0, supremos: 0 };
+  const comuns = 3 + Math.min(6, Math.floor(Math.max(1, run) / 2));
+  const supremos = run >= 5 && ['aurora_setima', 'mestre_contracanto'].includes(bossId) ? 1 + Math.floor((run - 5) / 5) : 0;
+  todos[bossId] = { comuns: atual.comuns + comuns, supremos: atual.supremos + supremos };
+  localStorage.setItem(CHAVE_BOSS, JSON.stringify(todos));
+  window.dispatchEvent(new Event('accordland_equip'));
+  return { comuns, supremos };
+}
+export function sintetizarPecaBoss(id: string): { ok: boolean; motivo: string } {
+  const a = obterArmaduraPorId(id), s = ler();
+  if (!a?.bossId) return { ok: false, motivo: 'Esta peça não pertence a um guardião.' };
+  if (s.armadurasDesbloqueadas?.includes(id)) return { ok: false, motivo: 'Você já possui esta peça.' };
+  const custo = custoPecaBoss(a);
+  const todos = lerFragmentosBoss(), saldo = todos[a.bossId] || { comuns: 0, supremos: 0 };
+  if (saldo.comuns < custo.fragmentos || saldo.supremos < custo.supremos || inteiro(s.coins) < custo.moedas)
+    return { ok: false, motivo: 'Faltam fragmentos desse boss ou moedas.' };
+  todos[a.bossId] = { comuns: saldo.comuns - custo.fragmentos, supremos: saldo.supremos - custo.supremos };
+  s.coins = inteiro(s.coins) - custo.moedas;
+  s.armadurasDesbloqueadas = [...(s.armadurasDesbloqueadas || []), id];
+  localStorage.setItem(CHAVE_BOSS, JSON.stringify(todos));
+  gravar(s);
+  return { ok: true, motivo: `${a.nome} sintetizada!` };
+}
+export function custoPecaBoss(a: Armadura): { fragmentos: number; supremos: number; moedas: number } {
+  const pos = PECAS.indexOf(a.peca);
+  return { fragmentos: 8 + pos * 4 + (a.raridade === 'suprema' ? 8 : 0), supremos: a.raridade === 'suprema' ? 3 + pos : 0, moedas: 4000 + pos * 3000 + (a.raridade === 'suprema' ? 18000 : 0) };
 }

@@ -14,19 +14,58 @@ export function desenharPecaArmadura(R: Retangulo, id: string | undefined, peca:
   const O = (x: number, y: number, w: number, h: number, c: string) => { R(x - .5, y - .5, w + 1, h + 1, E); R(x, y, w, h, c); };
   const t = a.tema;
   const pulso = agora ? (Math.sin(agora / 260 + t.length) + 1) / 2 : 1;
-  if (peca === 'capacete') capacete(t, R, O, pulso);
+  if (DESENHOS_BOSS[t]) desenharConjuntoBoss(t, peca, R, O, pulso);
+  else if (peca === 'capacete') capacete(t, R, O, pulso);
   else if (peca === 'peito') peito(t, R, O, pulso);
   else botas(t, R, O, pulso);
 
   // brilho de raridade e de aprimoramento (+7 em diante)
   const n = nivelArmadura(id);
   const yy = peca === 'capacete' ? -4 : peca === 'peito' ? 12 : 20;
-  if (a.raridade === 'lendaria' || n >= 7) {
+  if (a.raridade === 'lendaria' || a.raridade === 'suprema' || n >= 7) {
     const cor = n >= 7 ? BRANCO : COR_RARIDADE[a.raridade];
     if (pulso > .35) { R(-2.5, yy + 1, 1, 1, cor); R(13.5, yy - 1, 1, 1, cor); }
     if (pulso > .7) { R(5.5, yy - 3, 1, 1, cor); }
+    if (a.raridade === 'suprema') {
+      R(-4, yy - 2 + pulso * 2, 2, 2, '#7df9e4');
+      R(14, yy + 2 - pulso * 2, 2, 2, '#fef9c3');
+    }
   } else if (a.raridade === 'epica' && pulso > .6) {
     R(12.5, yy, 1, 1, COR_RARIDADE.epica);
+  }
+}
+
+const DESENHOS_BOSS: Record<string, { base: string; luz: string; sombra: string; gema: string; motivo: number }> = {
+  baiao: { base: '#a16207', luz: '#fde68a', sombra: '#713f12', gema: '#22c55e', motivo: 0 },
+  pop: { base: '#9d174d', luz: '#f9a8d4', sombra: '#500724', gema: '#67e8f9', motivo: 1 },
+  montanha: { base: '#881337', luz: '#fda4af', sombra: '#4c0519', gema: '#fbbf24', motivo: 2 },
+  pantano_blues: { base: '#1e40af', luz: '#93c5fd', sombra: '#172554', gema: '#38bdf8', motivo: 3 },
+  ilha: { base: '#166534', luz: '#86efac', sombra: '#14532d', gema: '#fde047', motivo: 4 },
+  nuvem: { base: '#0e7490', luz: '#cffafe', sombra: '#155e75', gema: '#f9a8d4', motivo: 5 },
+  mata: { base: '#3f6212', luz: '#d9f99d', sombra: '#365314', gema: '#fbbf24', motivo: 6 },
+};
+
+function desenharConjuntoBoss(t: string, peca: PecaArmadura, R: Retangulo, O: Retangulo, pulso: number): void {
+  const d = DESENHOS_BOSS[t];
+  if (peca === 'capacete') {
+    O(-1, -1, 14, 4, d.base); R(0, -1, 12, 1, d.luz);
+    if (d.motivo === 0) { O(3, -6, 6, 5, d.sombra); R(5, -6, 2, 4, d.gema); }
+    else if (d.motivo === 1) { O(0, -4, 12, 3, d.sombra); R(2, -3, 8, 1, d.gema); }
+    else if (d.motivo === 2) { O(-2, -6, 4, 5, d.luz); O(10, -6, 4, 5, d.luz); }
+    else if (d.motivo === 3) { O(1, -6, 10, 5, d.sombra); R(2, -3, 8, 1, d.gema); }
+    else if (d.motivo === 4) { O(2, -5, 8, 4, d.sombra); R(4, -7, 4, 3, d.gema); }
+    else if (d.motivo === 5) { R(-2, -5 - pulso, 16, 2, d.luz); R(4, -7 - pulso, 4, 2, d.gema); }
+    else { O(0, -6, 12, 5, d.sombra); R(5, -8, 2, 5, d.gema); }
+  } else if (peca === 'peito') {
+    O(0, 10.5, 12, 8.5, d.base); R(1, 11, 10, 1, d.luz); R(1, 18, 10, 1, d.sombra);
+    O(-2, 10, 3, 4, d.sombra); O(11, 10, 3, 4, d.sombra);
+    if (d.motivo % 2 === 0) { R(5, 12, 2, 5, d.gema); R(3, 14, 6, 1, d.gema); }
+    else { R(3, 12, 6, 5, d.sombra); R(4, 13, 4, 3, d.gema); }
+    if (d.motivo === 5 || d.motivo === 6) { R(-3, 13 - pulso, 2, 7, d.luz); R(13, 13 - pulso, 2, 7, d.luz); }
+  } else {
+    for (const x of [1.5, 6.5]) { O(x, 18.5, 4, 4.5, d.base); R(x, 19, 4, 1, d.luz); R(x, 22.5, 4.5, 1, d.sombra); R(x + 1.5, 20, 1, 2, d.gema); }
+    if (d.motivo === 2 || d.motivo === 6) { R(0, 18, 2, 3, d.luz); R(11, 18, 2, 3, d.luz); }
+    if (d.motivo === 5) { R(-1, 20 - pulso, 2, 1, d.luz); R(12, 20 - pulso, 2, 1, d.luz); }
   }
 }
 

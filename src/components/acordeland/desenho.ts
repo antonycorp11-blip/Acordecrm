@@ -701,6 +701,8 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   // Áreas pavimentadas e livres para os portais das Lands distantes (Deserto e Picos)
   marca(37, 54, 6, 4, 1);    // Portal Sul (Deserto do Silêncio)
   marca(81, 23, 5, 6, 1);    // Portal Leste (Picos do Eco)
+  // Alameda dos sete gêneros: piso livre para portais musicais e toque no celular.
+  for (let i = 0; i < 7; i++) marca(26 + (i % 4) * 16, 61 + Math.floor(i / 4) * 9, 7, 7, 1);
   // Entradas amplas das estradas a pé nas bordas Oeste e Norte
   marca(0, 27, 6, 6, 1);     // Estrada Oeste -> Bosque das Cordas (a pé)
   marca(42, 0, 6, 6, 1);     // Estrada Norte -> Pântano Dissonante (a pé)
