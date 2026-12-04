@@ -107,7 +107,7 @@ import { criarCanalOnline } from './online';
 import { MONTARIAS, concederMontaria, desenharMontaria, ehMontariaId, type MontariaId } from './montarias';
 import { obterAgendaMusical } from './eventos';
 import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
-import { ModalEventos } from './GoldLand';
+import { ModalEventos, registrarFimGold, type ResumoGold } from './GoldLand';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
@@ -435,7 +435,7 @@ const qualidadeInicial = (): Qualidade => {
 };
 const normalizarTecla = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 // Cidade inteira (vila), salas e Bosque das Cordas são ZONA SEGURA (sem PVP). Lands de combate têm PVP ligado!
-const estaNaZonaSegura = (cenaId: string) => !ehLand(cenaId) || Boolean(LANDS[cenaId].zonaSegura);
+const estaNaZonaSegura = (cenaId: string) => !ehLand(cenaId) || Boolean(LANDS[cenaId].zonaSegura) || cenaId === 'land_gold';
 
 // Alcance real aproximado das skills, incluindo o raio dos golpes em área.
 const ALCANCE_MIRA_SKILL: Record<string, number> = {
@@ -600,6 +600,16 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abrirArena, setAbrirArena] = useState(false);
   const [abrirEventos, setAbrirEventos] = useState(false);
+  const [goldHud, setGoldHud] = useState<{ seg: number; moedas: number } | null>(null);
+  const [resumoGold, setResumoGold] = useState<ResumoGold | null>(null);
+  const goldHudRef = useRef<(v: { seg: number; moedas: number }) => void>(() => {});
+  const finalizarGoldRef = useRef<(r: { seg: number; moedas: number; abates: number }) => void>(() => {});
+  goldHudRef.current = v => setGoldHud(v);
+  finalizarGoldRef.current = r => {
+    setGoldHud(null);
+    setResumoGold(registrarFimGold(r));
+    setAbrirEventos(true);
+  };
   const [montarias, setMontarias] = useState<MontariaId[]>(() => (lerJSON<Salvo>(CHAVE)?.montarias || []).filter(ehMontariaId));
   const [montariaAtiva, setMontariaAtiva] = useState<MontariaId | null>(() => {
     const s = lerJSON<Salvo>(CHAVE);
@@ -681,6 +691,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     corCasa: (cor: string) => void;
     entrarCasa: (idx: number) => void;
     comprarClave: () => void;
+    entrarGoldLand: () => void;
     ganharClaves: (qtd: number) => void;
     entrarModoConstruir: () => void;
     sairModoConstruir: () => void;
@@ -1248,6 +1259,32 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     };
     type EstadoLand = { monstros: Monstro[]; baus: BauTesouro[]; notas: NotaColetavel[]; nos: NoRecurso[] };
     const estadosLand: Partial<Record<LandId, EstadoLand>> = {};
+    // Gold Land: corrida de sobrevivência; monstros dourados nascem sem parar e só dão moedas
+    let gold: { tempo: number; moedas: number; abates: number } | null = null;
+    let goldSpawnT = 0, goldNum = 0, goldHudT = 0;
+    const criarDourado = (): Monstro | null => {
+      if (!gold) return null;
+      const st = statusComArma();
+      const t = gold.tempo;
+      let pos = { x: p.x, y: p.y };
+      for (let k = 0; k < 20; k++) {
+        const a = Math.random() * Math.PI * 2, r = 130 + Math.random() * 90;
+        const x = p.x + Math.cos(a) * r, y = p.y + Math.sin(a) * r;
+        if (okLand('land_gold', x, y)) { pos = { x, y }; break; }
+        if (k === 19) pos = sortearPosNaLand('land_gold', true);
+      }
+      const m = criarMonstroLand('land_gold', pos, false, false, 1, false);
+      const forte = ++goldNum % 14 === 0;
+      m.dourado = true; m.elite = forte;
+      m.hp = m.max = Math.round(st.danoBase * (1.6 + t / 22) * (forte ? 4 : 1));
+      m.danoBase = Math.max(1, Math.round(st.hpMax * (0.035 + t / 2600) * (forte ? 1.6 : 1)));
+      m.xpBase = 0; m.chanceRaid = 0;
+      m.coinsBase = Math.round((8 + t * 0.2) * (forte ? 5 : 1));
+      m.velMult = Math.min(2.3, m.velMult * (1 + t / 140));
+      m.escala = Math.min(1.6, m.escala * (forte ? 1.35 : 1));
+      m.alertaBossT = 99999; // sempre enxerga o jogador
+      return m;
+    };
     const obterEstadoLand = (id: LandId): EstadoLand => {
       const pronto = estadosLand[id];
       if (pronto) return pronto;
@@ -1444,7 +1481,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       est.xp += xp; est.coins += coins;
       acumularProgresso({ xp });
       const txtCoins = coins > 0 ? `  +${coins}` : '';
-      textos.push({ x, y: y - 20, txt: `+${xp} XP${txtCoins}${sufixo}`, cor: sufixo ? '#4ade80' : '#ffe066', vida: 1.05 });
+      textos.push({ x, y: y - 20, txt: xp > 0 ? `+${xp} XP${txtCoins}${sufixo}` : `+${coins} moedas${sufixo}`, cor: sufixo ? '#4ade80' : '#ffe066', vida: 1.05 });
       let subiu = false;
       while (est.xp >= xpParaNivel(est.nivel) && est.nivel < 999) {
         est.xp -= xpParaNivel(est.nivel);
@@ -2719,6 +2756,14 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       salvar(); atualizarHudAgora();
     };
 
+    const entrarGoldLand = () => {
+      delete estadosLand.land_gold;
+      const eg = obterEstadoLand('land_gold');
+      eg.monstros.length = 0; eg.baus.length = 0; eg.notas.length = 0; eg.nos.length = 0;
+      gold = { tempo: 0, moedas: 0, abates: 0 }; goldSpawnT = 1.2; goldNum = 0;
+      p.hp = statusComArma().hpMax;
+      entrarEmLand('land_gold', performance.now());
+    };
     const comprarClave = () => {
       if (est.coins < 50_000) { mostrarAvisoRef.current('Precisa de 50.000 moedas por clave dourada.'); return; }
       est.coins -= 50_000;
@@ -2977,6 +3022,11 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         estourar(m.x, m.y - 8, m.elite ? '#facc15' : corBase, m.elite ? 20 : 14);
         const xpGanho = m.xpBase;
         const coinsGanho = Math.max(1, Math.round(m.coinsBase * (0.9 + Math.random() * 0.25)));
+        if (m.dourado) {
+          if (gold) { gold.moedas += coinsGanho; gold.abates++; }
+          ganhar(0, coinsGanho, m.x, m.y, m.elite ? ' ★' : '');
+          return;
+        }
         acumularProgresso({ kills: 1 });
         ganhar(xpGanho, coinsGanho, m.x, m.y, m.elite ? ' ★' : '');
         enviarXpGrupo(Math.round(xpGanho * 0.7), Math.round(coinsGanho * 0.5), m.x, m.y);
@@ -3585,6 +3635,9 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           cor: land.cor,
         });
         mostrarAvisoRef.current(`${land.nome}: Zona segura residencial! Explore os 24 lotes.`);
+      } else if (landId === 'land_gold') {
+        mostrarBannerRegiaoRef.current({ nome: 'Gold Land · Evento', icone: 'moeda', cor: '#facc15' });
+        mostrarAvisoRef.current('Gold Land: sobreviva o máximo que puder! Os monstros dourados só dão moedas e ficam cada vez mais fortes.');
       } else {
         mostrarBannerRegiaoRef.current({
           nome: `${land.nome} (${land.nivelTexto})`,
@@ -3592,7 +3645,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           cor: land.cor,
         });
         mostrarAvisoRef.current(
-          `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})${landId === 'land_pantano' ? ' · Cofre do Maestro: muitas moedas, pouco XP; renasce em 45s.' : ''}`,
+          `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})`,
         );
       }
       enviar(agora, true);
@@ -3923,6 +3976,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       corCasa: mudarCorCasa,
       entrarCasa,
       comprarClave,
+      entrarGoldLand,
       ganharClaves,
       entrarModoConstruir,
       sairModoConstruir,
@@ -4090,7 +4144,9 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
       atualizarRaid(agora);
-      const ciclo = obterCicloDiaNoite();
+      const cicloReal = obterCicloDiaNoite();
+      // Gold Land é sempre de dia (o ouro brilha)
+      const ciclo = cena.id === 'land_gold' ? { ...cicloReal, ehNoite: false, alphaOverlay: 0, forcaLuz: 0 } : cicloReal;
       noiteAtual = ciclo.ehNoite;
       trocaCenaCd = Math.max(0, trocaCenaCd - dt);
       const pausado = modalAbertoRef.current || modoConstruirRef.current;
@@ -4537,6 +4593,21 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       const velPerseguir = ciclo.ehNoite ? 50 : 40;
       const velPatrulha = ciclo.ehNoite ? 24 : 18;
       const visaoMonstro = ciclo.ehNoite ? 128 : 105;
+      if (gold) {
+        if (cena.id !== 'land_gold') {
+          const r = gold; gold = null;
+          finalizarGoldRef.current({ seg: Math.floor(r.tempo), moedas: r.moedas, abates: r.abates });
+        } else if (!pausado) {
+          gold.tempo += dt; goldSpawnT -= dt;
+          if (goldSpawnT <= 0) {
+            goldSpawnT = Math.max(0.25, 1.1 - gold.tempo / 110);
+            const vivos = monstrosAtivos.reduce((n, m) => n + (m.morto ? 0 : 1), 0);
+            const qtd = Math.min(36 - vivos, 1 + Math.floor(gold.tempo / 50));
+            for (let k = 0; k < qtd; k++) { const m = criarDourado(); if (m) monstrosAtivos.push(m); }
+          }
+          if (agora - goldHudT > 250) { goldHudT = agora; goldHudRef.current({ seg: Math.floor(gold.tempo), moedas: gold.moedas }); }
+        }
+      }
       const protegidoNaPraca = naVila && estaNaPracaSegura(p.x, p.y);
       if (emMapaAberto && !pausado) {
         for (let i = monstrosAtivos.length - 1; i >= 0; i--) {
@@ -4544,7 +4615,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           if (m.morto) {
             m.morto -= dt;
             if (m.morto <= (m.cofreMaestro ? -45 : -4)) {
-              if (m.invocadoBoss || m.guardaBoss) monstrosAtivos.splice(i, 1);
+              if (m.invocadoBoss || m.guardaBoss || m.dourado) monstrosAtivos.splice(i, 1);
               else if (m.cofreMaestro) monstrosAtivos[i] = criarCofreMaestro({ x: m.x, y: m.y });
               else if (m.landId) monstrosAtivos[i] = novoMonstroLand(m.landId, ciclo.ehNoite);
               else monstrosAtivos.splice(i, 1);
@@ -5521,13 +5592,23 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       }
       if (naVila && evX >= camX - 24 && evX <= camX + VW + 24 && evY >= camY - 40 && evY <= camY + VH + 24) {
         ents.push({ y: evY, d: () => {
-          desenharBoneco(c, NPC_EVENTOS.visual, evX, evY, 0, 0);
-          const pulo = Math.sin(agora / 250) * 1.5;
-          desenharIcone(c, npcAtual === NPC_EVENTOS ? 'balao' : 'moeda', evX - 6, evY - 40 + pulo, 12);
-          c.font = 'bold 6px sans-serif'; c.textAlign = 'center';
-          const tw = c.measureText(NPC_EVENTOS.nome).width + 6;
-          c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(evX - tw / 2, evY + 2, tw, 8);
-          c.fillStyle = '#fde047'; c.fillText(NPC_EVENTOS.nome, evX, evY + 8);
+          // Painel de Eventos: quadro dourado em pé sobre dois postes (estilo dos telões de ranking)
+          const L = evX - 26, topo = evY - 40, brilho = 0.35 + Math.sin(agora / 300) * 0.2;
+          c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(L + 4, evY - 1, 44, 3);
+          c.fillStyle = '#3b2412'; c.fillRect(L + 8, topo + 28, 3, 12); c.fillRect(L + 41, topo + 28, 3, 12);
+          c.fillStyle = `rgba(250,204,21,${brilho.toFixed(2)})`; c.fillRect(L - 3, topo - 3, 58, 35);
+          c.fillStyle = '#1d120d'; c.fillRect(L - 1, topo - 1, 54, 31);
+          c.fillStyle = '#92400e'; c.fillRect(L, topo, 52, 29);
+          c.fillStyle = '#f59e0b'; c.fillRect(L + 1, topo + 1, 50, 9);
+          c.fillStyle = '#fde68a'; c.fillRect(L + 1, topo + 1, 50, 2);
+          c.font = 'bold 7px sans-serif'; c.textAlign = 'center';
+          c.fillStyle = '#3b1d06'; c.fillText('EVENTOS', evX, topo + 9);
+          desenharIcone(c, 'moeda', L + 4, topo + 13, 12);
+          c.font = 'bold 6px sans-serif'; c.textAlign = 'left';
+          c.fillStyle = '#fef3c7'; c.fillText('Gold Land', L + 18, topo + 20);
+          c.fillStyle = '#fde047'; c.fillText('10 por dia', L + 18, topo + 27);
+          c.textAlign = 'center';
+          if (npcAtual === NPC_EVENTOS) desenharIcone(c, 'balao', evX - 6, topo - 16 + Math.sin(agora / 250) * 1.5, 12);
         } });
       }
       if (naVila) {
@@ -6614,11 +6695,17 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         onFechar={() => setAbrirNovoNome(false)}
       />}
       {abrirEventos && <ModalEventos
-        perfil={perfilArena}
-        nome={nomeJogador || salvo?.nome || 'Músico'}
-        onMoedas={q => comandos.current?.ganhar(0, q)}
-        onFechar={() => setAbrirEventos(false)}
+        resumo={resumoGold}
+        onEntrar={() => { setAbrirEventos(false); setResumoGold(null); comandos.current?.entrarGoldLand(); }}
+        onFechar={() => { setAbrirEventos(false); setResumoGold(null); }}
       />}
+      {goldHud && (
+        <div className="fixed top-14 left-1/2 -translate-x-1/2 z-40 pointer-events-none flex items-center gap-3 rounded-xl bg-black/60 border border-yellow-400/60 px-3 py-1 text-xs font-black text-white">
+          <span className="text-yellow-300 flex items-center gap-1"><Icone n="moeda" tam={13} />Gold Land</span>
+          <span>{Math.floor(goldHud.seg / 60)}:{String(goldHud.seg % 60).padStart(2, '0')}</span>
+          <span className="text-yellow-200">{goldHud.moedas.toLocaleString('pt-BR')} de ouro</span>
+        </div>
+      )}
       {abrirArena && <ModalArena
         ranking={rankings.poder}
         meuId={meuIdArena}

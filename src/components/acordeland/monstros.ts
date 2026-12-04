@@ -266,6 +266,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
 };
 
 const POOL_LAND: Record<LandId, TipoMonstroId[]> = {
+  land_gold: ['slime_nota', 'morcego_nota', 'lobo_corda', 'cogumelo_tambor', 'sapo_sopro', 'escorpiao_metronomo', 'espectro_areia', 'yeti_baixo', 'cristal_eco', 'triangulo_baiao', 'sanfona_baiao', 'refrain_pop', 'amplificador_rock', 'pentatonica_rock', 'shuffle_blues', 'contratempo_reggae', 'sincopa_bossa', 'bandolim_choro'],
   land_bosque: ['slime_nota'],
   land_pantano: ['slime_nota', 'cogumelo_tambor', 'sapo_sopro', 'morcego_nota', 'lobo_corda'],
   land_deserto: ['escorpiao_metronomo', 'escorpiao_metronomo', 'espectro_areia', 'morcego_nota'],

@@ -5,7 +5,7 @@
 import { T, bolha } from './desenho';
 import { BOSQUE_H, BOSQUE_W, LOTES_GEO, POSTES_BOSQUE } from './lotes';
 
-export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos' | 'land_baiao' | 'land_pop' | 'land_rock' | 'land_blues' | 'land_reggae' | 'land_bossa' | 'land_choro';
+export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos' | 'land_baiao' | 'land_pop' | 'land_rock' | 'land_blues' | 'land_reggae' | 'land_bossa' | 'land_choro' | 'land_gold';
 export type TipoAcessoLand = 'estrada' | 'portal';
 export type BordaEstrada = 'oeste' | 'leste' | 'norte' | 'sul';
 
@@ -323,6 +323,16 @@ export const LANDS: Record<LandId, LandDef> = {
     coresMonstro: [{ cor: b.monstro[0], claro: b.monstro[1], escuro: b.monstro[2], detalhe: b.monstro[3] }],
     bioma: { chao: b.chao, variacao: b.variacao, trilha: b.trilha, detalhe: b.detalhe, obstaculo: b.obstaculo, brilho: b.brilho, forma: b.forma },
   }])) as Record<typeof NOVAS_LANDS[number]['id'], LandDef>,
+  // Gold Land (evento): zona fechada, sem PVP, sem boss; os monstros dourados nascem sem parar (lógica em AccordLand.tsx)
+  land_gold: {
+    id: 'land_gold', nome: 'Gold Land', nivelTexto: 'Evento', nivelMin: 1, nivelMax: 1, nivelRef: 1,
+    icone: 'moeda', cor: '#facc15', corPortal: '#f59e0b', corPortalClaro: '#fef08a', acesso: 'portal',
+    w: 44, h: 30, temBoss: false, multHp: 1, multDano: 1, multXp: 0, multCoins: 1, chanceRaid: 0,
+    maxMonstros: 0, maxBaus: 0, moedasBauMin: 0, moedasBauMax: 0, chanceRaidBau: 0,
+    portalVolta: { tx: 22, ty: 27 }, spawnEntrada: { x: 22 * T, y: 22 * T, dir: 2 },
+    coresMonstro: [{ cor: '#f59e0b', claro: '#fde68a', escuro: '#92400e', detalhe: '#fff7cc' }],
+    bioma: { chao: '#b7791f', variacao: '#c98a2a', trilha: '#e0a83a', detalhe: '#fde68a', obstaculo: '#92400e', brilho: '#fef08a', forma: 'rocha' },
+  },
 };
 
 // Passagens A PÉ na borda da cidade para as Lands próximas (Bosque e Pântano)

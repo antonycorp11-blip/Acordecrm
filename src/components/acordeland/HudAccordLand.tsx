@@ -567,7 +567,11 @@ export function HudAccordLand({
             >
               <Icone n={landAtual.icone} />
               <span className="truncate">{landAtual.nome}</span>
-              {landAtual.zonaSegura ? (
+              {landAtual.id === 'land_gold' ? (
+                <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-yellow-500/90 text-[#2a1606] shrink-0">
+                  <Icone n="moeda" /> Evento
+                </span>
+              ) : landAtual.zonaSegura ? (
                 <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600/85 text-white shrink-0">
                   <Icone n="escudo" /> Segura
                 </span>

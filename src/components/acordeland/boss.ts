@@ -191,6 +191,7 @@ const NOVOS_BOSSES: BossDef[] = [
 ];
 
 export const BOSSES_POR_LAND: Record<LandId, BossDef[]> = {
+  land_gold: [],
   land_bosque: [],
   land_pantano: [BOSS_RAINHA_DESAFINADA],
   land_deserto: [BOSS_GOLEM_SILENCIO],
