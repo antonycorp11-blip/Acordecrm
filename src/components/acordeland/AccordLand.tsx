@@ -202,6 +202,7 @@ import {
 } from './telao';
 import { ModalRanking } from './ModalRanking';
 import { ModalArena } from './ModalArena';
+import { CHAVE_APELIDO, ModalNovoNome, buscarApelidoServidor, lerApelidoLocal } from './ModalNovoNome';
 import { HudAccordLand, type BannerRegiao, type LotePertoHud, type PortalPertoHud } from './HudAccordLand';
 import {
   RECURSOS_MAPA,
@@ -501,12 +502,26 @@ function montarVinheta(w: number, h: number) {
   return cv;
 }
 
-export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }: {
+export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSair, onAbrir }: {
   nomeJogador?: string;
   instrumento?: string;
   onSair: () => void;
   onAbrir?: (acao: string) => void;
 }) {
+  // Apelido do jogo (Pergaminho do Novo Nome): se existir, substitui o nome da escola em todo o jogo
+  const [apelido, setApelido] = useState<string | null>(() => lerApelidoLocal());
+  const [abrirNovoNome, setAbrirNovoNome] = useState(false);
+  const [apelidoConferido, setApelidoConferido] = useState(false);
+  const nomeJogador = apelido || nomeEscola;
+  useEffect(() => {
+    let ativo = true;
+    void buscarApelidoServidor().then(r => {
+      if (!ativo || !r) return;
+      setApelidoConferido(true);
+      if (r.apelido) { try { localStorage.setItem(CHAVE_APELIDO, r.apelido); } catch { /* */ } setApelido(r.apelido); }
+    });
+    return () => { ativo = false; };
+  }, []);
   const kit = obterKitInstrumento(instrumento);
   const kitRef = useRef<KitInstrumento>(kit);
   kitRef.current = kit;
@@ -6426,6 +6441,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         onAbrirAtributos={() => setAbrirAtributos(true)}
         onAbrirVisual={() => setCriando(true)}
         onAlternarQualidade={alternarQualidade}
+        onTrocarNome={!apelido && apelidoConferido ? () => setAbrirNovoNome(true) : undefined}
         onAbrirRanking={(aba) => {
           setAbaRanking(aba || 'xp');
           setAbrirRanking(true);
@@ -6533,6 +6549,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           onFechar={() => setAbrirRanking(false)}
         />
       )}
+      {abrirNovoNome && <ModalNovoNome
+        nomeAtual={nomeJogador || salvo?.nome || 'Músico'}
+        onTrocado={(novo) => {
+          setApelido(novo);
+          setAbrirNovoNome(false);
+          try { const sv = JSON.parse(localStorage.getItem(CHAVE) || '{}'); sv.nome = novo; localStorage.setItem(CHAVE, JSON.stringify(sv)); } catch { /* */ }
+          setSalvo(prev => (prev ? { ...prev, nome: novo } : prev));
+        }}
+        onFechar={() => setAbrirNovoNome(false)}
+      />}
       {abrirArena && <ModalArena
         ranking={rankings.poder}
         meuId={meuIdArena}

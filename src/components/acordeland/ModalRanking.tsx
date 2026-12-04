@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Icone } from './Icone';
 import { buscarArena } from './arena';
+import { compartilharOuBaixar, gerarImagemRanking } from './imagemRanking';
 import {
   encontrarIndiceJogador,
   type AbaRanking,
@@ -49,6 +50,16 @@ export function ModalRanking({
 }) {
   const [aba, setAba] = useState<AbaModal>(abaInicial);
   const [arenaLista, setArenaLista] = useState<ItemArenaRanking[]>([]);
+  const [imagem, setImagem] = useState<{ blob: Blob; url: string } | null>(null);
+  const [gerando, setGerando] = useState(false);
+  const gerarImagem = async () => {
+    if (gerando) return;
+    setGerando(true);
+    try { const blob = await gerarImagemRanking(rankings); setImagem({ blob, url: URL.createObjectURL(blob) }); }
+    catch { /* */ }
+    finally { setGerando(false); }
+  };
+  const fecharImagem = () => { if (imagem) URL.revokeObjectURL(imagem.url); setImagem(null); };
 
   useEffect(() => {
     setAba(abaInicial);
@@ -87,6 +98,15 @@ export function ModalRanking({
             )}
           </div>
           <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => { void gerarImagem(); }}
+              disabled={gerando}
+              className="px-2.5 h-8 rounded-xl bg-[#ffcc22] text-[#2a1606] font-black text-xs disabled:opacity-50 flex items-center gap-1"
+              aria-label="Gerar imagem do ranking"
+            >
+              <Icone n={gerando ? 'ampulheta' : 'paleta'} /> Imagem
+            </button>
             <button
               type="button"
               onClick={onAtualizar}
@@ -222,6 +242,16 @@ export function ModalRanking({
           )}
         </div>
       </div>
+      {imagem && (
+        <div className="fixed inset-0 z-50 bg-black/85 flex flex-col items-center justify-center gap-3 p-3" onClick={e => { e.stopPropagation(); fecharImagem(); }}>
+          <img src={imagem.url} alt="Ranking Accord Land" className="max-h-[72vh] max-w-full rounded-xl border-2 border-[#ffcc22]/60 shadow-2xl" onClick={e => e.stopPropagation()} />
+          <div className="flex gap-2" onClick={e => e.stopPropagation()}>
+            <button type="button" onClick={() => { void compartilharOuBaixar(imagem.blob); }} className="px-5 h-11 rounded-2xl bg-[#ffcc22] text-[#2a1606] font-black text-sm">Baixar / compartilhar</button>
+            <button type="button" onClick={fecharImagem} className="px-4 h-11 rounded-2xl bg-white/15 text-white font-bold text-sm">Fechar</button>
+          </div>
+          <p className="text-[11px] text-white/70">No celular, você também pode segurar o dedo na imagem para salvar.</p>
+        </div>
+      )}
     </div>
   );
 }

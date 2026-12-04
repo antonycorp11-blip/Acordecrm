@@ -21,6 +21,7 @@ export type ItemRanking = {
   pvp: number;
   poder: number;
   nivel: number;
+  visual?: unknown; // só vem no 1º de cada lista (para a imagem do ranking)
 };
 
 export type AlunoRanking = ItemRanking;
@@ -331,8 +332,13 @@ export async function enviarProgresso(opcoes: {
   // Totais atuais do jogador (XP de todos os níveis, abates, vitórias PVP, estrelas de boss)
   let xpTotal = 0, killsTotal = 0, pvpTotal = 0;
   const estrelasBoss: Record<string, number> = {};
+  let visual: Record<string, unknown> | undefined;
   try {
     const sv = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
+    if (sv.visual && typeof sv.visual === 'object') {
+      visual = { ...sv.visual, armadura: sv.armadurasEquipadas || sv.visual.armadura || undefined };
+      if (JSON.stringify(visual).length > 1500) visual = undefined;
+    }
     const niv = Math.max(1, Math.floor(Number(sv.nivel) || 1));
     for (let n = 1; n < niv; n++) xpTotal += xpParaNivel(n);
     xpTotal += inteiroNaoNegativo(sv.xp);
@@ -380,6 +386,7 @@ export async function enviarProgresso(opcoes: {
         killsTotal,
         pvpTotal,
         estrelasBoss,
+        visual,
       }),
       keepalive: Boolean(opcoes.keepalive),
     });

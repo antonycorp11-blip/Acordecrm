@@ -5683,13 +5683,47 @@ async function startServer() {
                 nivel,
                 updated_at: new Date().toISOString(),
             };
-            const { error } = await supabase.from('accordland_stats').upsert(novo, { onConflict: 'tipo,ref_id' });
+            // aparência do personagem (para a imagem do ranking); só guarda se vier um objeto pequeno
+            const vis = req.body?.visual;
+            if (vis && typeof vis === 'object' && !Array.isArray(vis) && JSON.stringify(vis).length <= 1500) (novo as any).visual = vis;
+            let { error } = await supabase.from('accordland_stats').upsert(novo, { onConflict: 'tipo,ref_id' });
+            if (error && (novo as any).visual) { delete (novo as any).visual; ({ error } = await supabase.from('accordland_stats').upsert(novo, { onConflict: 'tipo,ref_id' })); } // coluna visual ainda não criada
             if (error) throw error;
             res.json({ success: true, stats: novo });
         } catch (error: any) {
             console.error('Erro accordland progresso:', error);
             res.status(500).json({ error: 'Erro ao salvar progresso' });
         }
+    });
+    // ===== APELIDO NO JOGO (Pergaminho do Novo Nome: só pode trocar 1 vez) =====
+    app.get('/api/accordland/apelido', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const { data } = await supabase.from('accordland_stats').select('apelido').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            res.json({ apelido: data?.apelido || null, nomeEscola: eu.nome });
+        } catch { res.status(500).json({ error: 'Erro ao ler apelido' }); }
+    });
+    app.post('/api/accordland/apelido', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const apelido = String(req.body?.apelido || '').replace(/\s+/g, ' ').trim();
+            if (apelido.length < 3 || apelido.length > 16) return res.status(400).json({ error: 'O nome precisa ter de 3 a 16 letras' });
+            if (!/^[\p{L}\p{N} _.-]+$/u.test(apelido)) return res.status(400).json({ error: 'Use só letras, números, espaço, ponto, traço ou _' });
+            const { data: atual } = await supabase.from('accordland_stats').select('id, apelido').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            if (atual?.apelido) return res.status(400).json({ error: 'Você já usou o Pergaminho do Novo Nome' });
+            const { data: igual } = await supabase.from('accordland_stats').select('id').ilike('apelido', escapeLike(apelido)).limit(1);
+            if (igual && igual.length) return res.status(400).json({ error: 'Esse nome já está em uso no jogo' });
+            if (atual) {
+                const { error } = await supabase.from('accordland_stats').update({ apelido }).eq('id', atual.id).is('apelido', null);
+                if (error) throw error;
+            } else {
+                const { error } = await supabase.from('accordland_stats').insert({ tipo: eu.tipo, ref_id: eu.id, nome: eu.nome, apelido, xp: 0, kills: 0, pvp_wins: 0, poder: 0, nivel: 1 });
+                if (error) throw error;
+            }
+            res.json({ success: true, apelido });
+        } catch { res.status(500).json({ error: 'Erro ao trocar o nome' }); }
     });
     // ===== LOTES RESIDENCIAIS (Bosque das Cordas) =====
     // Moedas ficam no aparelho do aluno: o app desconta ao comprar/expandir; aqui só registra dono, tamanho e construções.
@@ -5861,13 +5895,16 @@ async function startServer() {
     // Rankings da Accord Land: xp, monstros abatidos, vitórias PVP e poder (alunos arquivados e professores inativos ficam de fora)
     app.get('/api/accordland/rankings', async (_req: any, res) => {
         try {
-            const { data: stats } = await supabase.from('accordland_stats').select('tipo, ref_id, nome, xp, kills, pvp_wins, poder, nivel');
+            let { data: stats, error: errStats } = await supabase.from('accordland_stats').select('tipo, ref_id, nome, apelido, visual, xp, kills, pvp_wins, poder, nivel');
+            if (errStats) ({ data: stats } = await supabase.from('accordland_stats').select('tipo, ref_id, nome, xp, kills, pvp_wins, poder, nivel'));
             const { data: arquivados } = await supabase.from('alunos').select('id').eq('status', 'arquivado');
             const { data: inativos } = await supabase.from('professores').select('id').eq('status', 'inativo');
             const foraA = new Set((arquivados || []).map((a: any) => a.id)), foraP = new Set((inativos || []).map((p: any) => p.id));
             const lista = (stats || []).filter((s: any) => (s.tipo === 'aluno' ? !foraA.has(s.ref_id) : !foraP.has(s.ref_id)))
-                .map((s: any) => ({ id: `${s.tipo === 'aluno' ? 'a' : 'p'}${s.ref_id}`, nome: s.nome, tipo: s.tipo, xp: Number(s.xp), kills: s.kills, pvp: s.pvp_wins, poder: s.poder, nivel: s.nivel }));
-            const ordenar = (campo: 'xp' | 'kills' | 'pvp' | 'poder') => [...lista].filter(x => x[campo] > 0).sort((a, b) => b[campo] - a[campo]);
+                .map((s: any) => ({ id: `${s.tipo === 'aluno' ? 'a' : 'p'}${s.ref_id}`, nome: s.apelido || s.nome, tipo: s.tipo, xp: Number(s.xp), kills: s.kills, pvp: s.pvp_wins, poder: s.poder, nivel: s.nivel, _visual: s.visual || null }));
+            // a aparência só vai no 1º de cada lista (imagem do ranking), para não pesar
+            const ordenar = (campo: 'xp' | 'kills' | 'pvp' | 'poder') => [...lista].filter(x => x[campo] > 0).sort((a, b) => b[campo] - a[campo])
+                .map(({ _visual, ...x }, i) => (i === 0 && _visual ? { ...x, visual: _visual } : x));
             res.json({ xp: ordenar('xp'), kills: ordenar('kills'), pvp: ordenar('pvp'), poder: ordenar('poder') });
         } catch (error: any) {
             console.error('Erro accordland rankings:', error);

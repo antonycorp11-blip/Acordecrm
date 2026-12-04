@@ -122,6 +122,7 @@ export type HudAccordLandProps = {
   onAbrirVisual: () => void;
   onAlternarQualidade: () => void;
   onAbrirRanking: (aba?: AbaRanking) => void;
+  onTrocarNome?: () => void;
   onSair: () => void;
   onEntrarPorta: (p: Predio) => void;
   onUsarPortal?: () => void;
@@ -309,6 +310,7 @@ export function HudAccordLand({
   onAbrirVisual,
   onAlternarQualidade,
   onAbrirRanking,
+  onTrocarNome,
   onSair,
   onEntrarPorta,
   onUsarPortal,
@@ -1309,6 +1311,20 @@ export function HudAccordLand({
                     <span className="font-bold text-xs text-white">Ranking completo</span>
                   </span>
                 </button>
+
+                {onTrocarNome && (
+                  <button
+                    type="button"
+                    onClick={() => { onFecharMenu(); onTrocarNome(); }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-left active:scale-[0.99] transition"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <span className="text-base"><Icone n="pergaminho" /></span>
+                      <span className="font-bold text-xs text-amber-100">Pergaminho do Novo Nome</span>
+                    </span>
+                    <span className="text-[10px] font-black text-amber-300">1 uso</span>
+                  </button>
+                )}
 
                 <button
                   type="button"
