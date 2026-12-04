@@ -63,6 +63,9 @@ export type Monstro = {
   escala: number;
   chanceRaid: number;
   invocadoBoss?: boolean;
+  guardaBoss?: boolean;
+  runBoss?: number;
+  alertaBossT?: number;
   // Estados de comportamento (tiro, investida, explosão)
   cdAcao: number;
   cargaT: number;
@@ -348,13 +351,15 @@ export function criarMonstroLand(
   pos: { x: number; y: number },
   ehNoite: boolean,
   invocadoBoss = false,
+  runBoss = 1,
+  permitirElite = true,
 ): Monstro {
   const land = LANDS[landId];
   const nivel = sortearInt(land.nivelMin, land.nivelMax);
   const pool = POOL_LAND[landId];
   const tipo = pool[Math.floor(Math.random() * pool.length)];
   const def = TIPOS_MONSTRO[tipo];
-  const elite = !invocadoBoss && Math.random() < 0.13;
+  const elite = permitirElite && !invocadoBoss && Math.random() < 0.13;
   const st = calcularStatusPorNivel(
     nivel,
     def,
@@ -365,13 +370,18 @@ export function criarMonstroLand(
     elite,
     invocadoBoss,
   );
+  const r = Math.max(1, Math.floor(runBoss || 1));
+  const multHpRun = invocadoBoss ? Math.pow(1.2, r - 1) : 1;
+  const multDanoRun = invocadoBoss ? Math.pow(1.12, r - 1) : 1;
+  const hpFinal = Math.max(20, Math.round(st.hpMax * multHpRun));
+  const danoFinal = Math.max(4, Math.round(st.danoBase * multDanoRun));
   const idxCor = Math.floor(Math.random() * Math.max(1, land.coresMonstro.length));
 
   return {
     x: pos.x,
     y: pos.y,
-    hp: st.hpMax,
-    max: st.hpMax,
+    hp: hpFinal,
+    max: hpFinal,
     vx: 0,
     vy: 0,
     t: 0,
@@ -389,13 +399,15 @@ export function criarMonstroLand(
     comportamento: def.comportamento,
     nivel,
     elite,
-    danoBase: st.danoBase,
+    danoBase: danoFinal,
     xpBase: st.xpBase,
     coinsBase: st.coinsBase,
-    velMult: def.velMult * (elite ? 1.08 : 1),
+    velMult: def.velMult * (elite ? 1.08 : 1) * (invocadoBoss ? Math.min(1.4, 1 + (r - 1) * 0.04) : 1),
     escala: def.escala * (elite ? 1.18 : 1),
     chanceRaid: invocadoBoss ? 0.08 : elite ? 0.9 : land.chanceRaid,
     invocadoBoss,
+    runBoss: invocadoBoss ? r : undefined,
+    alertaBossT: invocadoBoss ? 14 : 0,
     cdAcao: 1.0 + Math.random() * 1.4,
     cargaT: 0,
     investidaT: 0,
@@ -404,6 +416,34 @@ export function criarMonstroLand(
     armadoExplodir: false,
     explodiu: false,
   };
+}
+
+// Guardas da arena do Boss: vêm todos juntos quando alguém ataca o boss ou um guarda,
+// e ficam mais fortes junto com o boss na mesma Run.
+export function criarGuardaBossLand(
+  landId: LandId,
+  pos: { x: number; y: number },
+  ehNoite: boolean,
+  run = 1,
+): Monstro {
+  const m = criarMonstroLand(landId, pos, ehNoite, false, 1, false);
+  const r = Math.max(1, Math.floor(run || 1));
+  const multHp = Math.pow(1.22, r - 1);
+  const multDano = Math.pow(1.13, r - 1);
+  const multXp = 1 + (r - 1) * 0.22;
+  const multCoins = 1 + (r - 1) * 0.18;
+  const hpNovo = Math.max(30, Math.round(m.max * multHp));
+  m.hp = hpNovo;
+  m.max = hpNovo;
+  m.danoBase = Math.max(5, Math.round(m.danoBase * multDano));
+  m.xpBase = Math.max(12, Math.round(m.xpBase * multXp));
+  m.coinsBase = Math.max(4, Math.round(m.coinsBase * multCoins));
+  m.velMult = m.velMult * Math.min(1.4, 1 + (r - 1) * 0.04);
+  m.escala = m.escala * 1.08;
+  m.guardaBoss = true;
+  m.runBoss = r;
+  m.alertaBossT = 0;
+  return m;
 }
 
 export function desenharTirosMonstro(c: CanvasRenderingContext2D, tiros: TiroMonstro[]): void {
@@ -455,7 +495,7 @@ export function desenharMonstro(
     c.restore();
   }
 
-  // Brilho dourado leve no chão para Monstro Elite Raro
+  // Brilho dourado leve no chão para Monstro Elite Raro, ou aro carmim/roxo para Guarda da Arena do Boss
   if (m.elite) {
     const pulso = Math.sin(agora / 180) * 1.4;
     c.save();
@@ -469,6 +509,17 @@ export function desenharMonstro(
     c.lineWidth = 1.3;
     c.beginPath();
     c.ellipse(mx, my - 1, (10 + pulso) * s, (4.2 + pulso * 0.4) * s, 0, 0, Math.PI * 2);
+    c.stroke();
+    c.restore();
+  } else if (m.guardaBoss) {
+    const alerta = (m.alertaBossT || 0) > 0;
+    const pulso = Math.sin(agora / (alerta ? 110 : 220)) * 1.2;
+    c.save();
+    c.globalAlpha = alerta ? 0.78 : 0.48;
+    c.strokeStyle = alerta ? '#f43f5e' : '#c084fc';
+    c.lineWidth = alerta ? 1.5 : 1.1;
+    c.beginPath();
+    c.ellipse(mx, my - 1, (9.5 + pulso) * s, (4 + pulso * 0.35) * s, 0, 0, Math.PI * 2);
     c.stroke();
     c.restore();
   }
@@ -718,14 +769,22 @@ export function desenharMonstro(
     c.fillRect(bx, by, Math.max(1, Math.round((bw * Math.max(0, m.hp)) / Math.max(1, m.max))), 2);
   }
 
-  // Tag "Nv X" sempre visível acima da cabeça de todo monstro (dourada se Elite)
-  const labelNv = m.elite ? `★ Nv ${m.nivel}` : `Nv ${m.nivel}`;
+  // Tag "Nv X" sempre visível acima da cabeça de todo monstro (dourada se Elite, roxa se Guarda de Boss)
+  const labelNv = m.guardaBoss
+    ? (m.runBoss && m.runBoss > 1 ? `🛡️ R${m.runBoss} Nv ${m.nivel}` : `🛡️ Nv ${m.nivel}`)
+    : m.elite
+      ? `★ Nv ${m.nivel}`
+      : `Nv ${m.nivel}`;
   c.font = 'bold 5.5px sans-serif';
   c.textAlign = 'center';
   const tw = c.measureText(labelNv).width + 5;
   const ly = mostrarBarra ? topoY - 12 : topoY - 7;
-  c.fillStyle = m.elite ? 'rgba(92,56,4,0.88)' : 'rgba(20,14,12,0.72)';
+  c.fillStyle = m.guardaBoss
+    ? ((m.alertaBossT || 0) > 0 ? 'rgba(136,19,55,0.9)' : 'rgba(59,7,100,0.85)')
+    : m.elite
+      ? 'rgba(92,56,4,0.88)'
+      : 'rgba(20,14,12,0.72)';
   c.fillRect(Math.round(mx - tw / 2), ly, tw, 7);
-  c.fillStyle = m.elite ? '#fde047' : '#e2e8f0';
+  c.fillStyle = m.guardaBoss ? '#f5d0fe' : m.elite ? '#fde047' : '#e2e8f0';
   c.fillText(labelNv, mx, ly + 5.5);
 }

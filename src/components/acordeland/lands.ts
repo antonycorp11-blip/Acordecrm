@@ -16,6 +16,18 @@ export type PaletaMonstroLand = {
   detalhe: string;
 };
 
+export type ArenaBossGeo = {
+  cx: number;
+  cy: number;
+  x: number;
+  y: number;
+  raioBlocos: number;
+  raioPx: number;
+  pilares: [number, number][];
+  tochas: [number, number][];
+  runas: { x: number; y: number; fase: number }[];
+};
+
 export type LandDef = {
   id: LandId;
   nome: string;
@@ -34,6 +46,7 @@ export type LandDef = {
   h: number;
   temBoss: boolean;
   bossNome?: string;
+  arena?: ArenaBossGeo;
   multHp: number;
   multDano: number;
   multXp: number;
@@ -81,18 +94,60 @@ export type PassagemEstrada = {
 
 export const CENA_BOSS: LandId = 'land_picos';
 
-export const ARENA_BOSS_LAND = {
-  cx: 28,
-  cy: 14,
-  x: 28 * T,
-  y: 14 * T,
-  raioBlocos: 9,
-  raioPx: 9 * T,
-};
-
-const LAND_W = 56;
-const LAND_H = 42;
+// Dimensões ampliadas das Lands de combate (preparado para futuras Lands ainda maiores)
+const LAND_W = 72;
+const LAND_H = 58;
 const CONT = '#1d120d';
+
+function criarArenaBossGeo(cx: number, cy: number, raioBlocos: number): ArenaBossGeo {
+  const pilares: [number, number][] = [];
+  const tochas: [number, number][] = [];
+  const runas: { x: number; y: number; fase: number }[] = [];
+  // 8 pilares monumentais em octógono na borda (deixando entradas N/S/L/O bem livres!)
+  const angsPilar = [
+    Math.PI * 0.16,
+    Math.PI * 0.34,
+    Math.PI * 0.66,
+    Math.PI * 0.84,
+    Math.PI * 1.16,
+    Math.PI * 1.34,
+    Math.PI * 1.66,
+    Math.PI * 1.84,
+  ];
+  const rPilar = raioBlocos - 0.6;
+  const rTocha = raioBlocos - 2.3;
+  const rRuna = (raioBlocos - 4.5) * T;
+  angsPilar.forEach((a, i) => {
+    const px = Math.round(cx + Math.cos(a) * rPilar);
+    const py = Math.round(cy + Math.sin(a) * rPilar);
+    pilares.push([px, py]);
+    const tx = Math.round(cx + Math.cos(a) * rTocha);
+    const ty = Math.round(cy + Math.sin(a) * rTocha);
+    tochas.push([tx, ty]);
+    runas.push({
+      x: cx * T + Math.cos(a) * rRuna,
+      y: cy * T + Math.sin(a) * rRuna,
+      fase: i * 0.85,
+    });
+  });
+  return {
+    cx,
+    cy,
+    x: cx * T,
+    y: cy * T,
+    raioBlocos,
+    raioPx: raioBlocos * T,
+    pilares,
+    tochas,
+    runas,
+  };
+}
+
+export const ARENA_BOSS_LAND: ArenaBossGeo = criarArenaBossGeo(36, 20, 15);
+
+export function obterArenaBoss(landId: LandId): ArenaBossGeo {
+  return LANDS[landId]?.arena || ARENA_BOSS_LAND;
+}
 
 export const LANDS: Record<LandId, LandDef> = {
   land_bosque: {
@@ -143,18 +198,19 @@ export const LANDS: Record<LandId, LandDef> = {
     h: LAND_H,
     temBoss: true,
     bossNome: 'Rainha Desafinada',
+    arena: ARENA_BOSS_LAND,
     multHp: 1.25,
     multDano: 1.12,
     multXp: 1.28,
     multCoins: 1.55,
     chanceRaid: 0.3,
-    maxMonstros: 16,
-    maxBaus: 6,
+    maxMonstros: 18,
+    maxBaus: 7,
     moedasBauMin: 24,
     moedasBauMax: 40,
     chanceRaidBau: 0.58,
-    portalVolta: { tx: 28, ty: LAND_H - 1.2 },
-    spawnEntrada: { x: 28 * T, y: (LAND_H - 4.4) * T, dir: 2 },
+    portalVolta: { tx: 36, ty: LAND_H - 1.2 },
+    spawnEntrada: { x: 36 * T, y: (LAND_H - 4.4) * T, dir: 2 },
     coresMonstro: [
       { cor: '#7e22ce', claro: '#d8b4fe', escuro: '#4c1d95', detalhe: '#a3e635' },
       { cor: '#0f766e', claro: '#5eead4', escuro: '#134e4a', detalhe: '#fde047' },
@@ -177,18 +233,19 @@ export const LANDS: Record<LandId, LandDef> = {
     h: LAND_H,
     temBoss: true,
     bossNome: 'Golem do Silêncio',
+    arena: ARENA_BOSS_LAND,
     multHp: 1.45,
     multDano: 1.25,
     multXp: 1.42,
     multCoins: 1.85,
     chanceRaid: 0.38,
-    maxMonstros: 15,
-    maxBaus: 6,
+    maxMonstros: 18,
+    maxBaus: 7,
     moedasBauMin: 38,
     moedasBauMax: 56,
     chanceRaidBau: 0.68,
-    portalVolta: { tx: 28, ty: 38 },
-    spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
+    portalVolta: { tx: 36, ty: LAND_H - 4 },
+    spawnEntrada: { x: 36 * T, y: (LAND_H - 7.5) * T, dir: 2 },
     coresMonstro: [
       { cor: '#d97706', claro: '#fcd34d', escuro: '#92400e', detalhe: '#ef4444' },
       { cor: '#dc2626', claro: '#fca5a5', escuro: '#7f1d1d', detalhe: '#fde047' },
@@ -211,18 +268,19 @@ export const LANDS: Record<LandId, LandDef> = {
     h: LAND_H,
     temBoss: true,
     bossNome: 'Dragão do Eco',
+    arena: ARENA_BOSS_LAND,
     multHp: 1.6,
     multDano: 1.38,
     multXp: 1.6,
     multCoins: 2.2,
     chanceRaid: 0.46,
-    maxMonstros: 15,
-    maxBaus: 6,
+    maxMonstros: 18,
+    maxBaus: 7,
     moedasBauMin: 52,
     moedasBauMax: 78,
     chanceRaidBau: 0.78,
-    portalVolta: { tx: 28, ty: 38 },
-    spawnEntrada: { x: 28 * T, y: 34.5 * T, dir: 2 },
+    portalVolta: { tx: 36, ty: LAND_H - 4 },
+    spawnEntrada: { x: 36 * T, y: (LAND_H - 7.5) * T, dir: 2 },
     coresMonstro: [
       { cor: '#0284c7', claro: '#7dd3fc', escuro: '#0c4a6e', detalhe: '#ffffff' },
       { cor: '#6366f1', claro: '#c7d2fe', escuro: '#312e81', detalhe: '#38bdf8' },
@@ -339,19 +397,48 @@ export function detectarSaidaEstradaLand(landId: LandId, xPx: number, yPx: numbe
   return false;
 }
 
-export function estaNaArenaBossLand(xPx: number, yPx: number, margemPx = 0): boolean {
-  return Math.hypot(xPx - ARENA_BOSS_LAND.x, yPx - ARENA_BOSS_LAND.y) <= ARENA_BOSS_LAND.raioPx + margemPx;
+export function estaNaArenaBossLand(xPx: number, yPx: number, margemPx = 0, landId?: LandId): boolean {
+  const arena = landId ? obterArenaBoss(landId) : ARENA_BOSS_LAND;
+  return Math.hypot(xPx - arena.x, yPx - arena.y) <= arena.raioPx + margemPx;
 }
 
-// Cache de mapas das Lands: cada Land é construída UMA vez por sessão.
-const cacheLands: Partial<Record<LandId, { canvas: HTMLCanvasElement; solido: Uint8Array }>> = {};
+// Cache LRU de mapas das Lands: cada Land é construída UMA vez e mantida em memória,
+// pronto para futuras expansões com mais Lands/mapas grandes sem estourar RAM em Android fraco.
+const MAX_CACHE_LANDS = 4;
+const cacheLands = new Map<LandId, { canvas: HTMLCanvasElement; solido: Uint8Array }>();
 
 export function montarLandCached(id: LandId): { canvas: HTMLCanvasElement; solido: Uint8Array } {
-  const pronto = cacheLands[id];
-  if (pronto) return pronto;
+  const pronto = cacheLands.get(id);
+  if (pronto) {
+    // Atualiza ordem LRU
+    cacheLands.delete(id);
+    cacheLands.set(id, pronto);
+    return pronto;
+  }
   const gerado = montarLand(LANDS[id]);
-  cacheLands[id] = gerado;
+  if (cacheLands.size >= MAX_CACHE_LANDS) {
+    const maisAntigo = cacheLands.keys().next().value;
+    if (maisAntigo) cacheLands.delete(maisAntigo);
+  }
+  cacheLands.set(id, gerado);
   return gerado;
+}
+
+// Copia apenas o recorte visível do mapa para o canvas da tela (suporta mapas grandes em Android fraco)
+export function desenharRecorteMapaVisivel(
+  c: CanvasRenderingContext2D,
+  mapa: HTMLCanvasElement,
+  camX: number,
+  camY: number,
+  vw: number,
+  vh: number,
+): void {
+  const sx = Math.max(0, Math.round(camX));
+  const sy = Math.max(0, Math.round(camY));
+  const sw = Math.max(0, Math.min(vw, mapa.width - sx));
+  const sh = Math.max(0, Math.min(vh, mapa.height - sy));
+  if (sw <= 0 || sh <= 0) return;
+  c.drawImage(mapa, sx, sy, sw, sh, Math.round(sx - camX), Math.round(sy - camY), sw, sh);
 }
 
 function montarBosqueResidencial(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Array } {
@@ -564,7 +651,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     return semente / 233280;
   };
 
-  // 0 base, 1 caminho/trilha, 2 agua/lama funda (solida), 3 ponte/tábua, 4 clareira livre, 5 arena boss
+  // 0 base, 1 caminho/trilha, 2 agua/lama funda (solida), 3 ponte/tábua, 4 clareira livre, 5 arena boss, 6 borda de pedra da arena
   const tipo = new Uint8Array(W * H);
   const marca = (x0: number, y0: number, w: number, h: number, t: number) => {
     for (let y = y0; y < y0 + h; y++) {
@@ -574,33 +661,38 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     }
   };
 
-  // Estradas/trilhas principais ligando entradas e áreas de caça
-  marca(26, 22, 4, 18, 1); // eixo central sul -> centro
-  marca(8, 22, 40, 3, 1);  // eixo horizontal central
-  marca(12, 10, 3, 24, 1); // trilha oeste
-  marca(41, 10, 3, 24, 1); // trilha leste
-  marca(12, 10, 32, 3, 1); // trilha norte
+  const arena = obterArenaBoss(land.id);
+  const midX = Math.floor(W / 2);
+  const midY = Math.floor(H * 0.62);
+
+  // Estradas/trilhas principais proporcionais ao tamanho do mapa (pronto para mapas maiores no futuro)
+  marca(midX - 2, midY, 4, H - midY - 2, 1);          // eixo central sul -> avenida
+  marca(8, midY, W - 16, 3, 1);                       // eixo horizontal principal abaixo da arena
+  marca(10, 12, 3, midY - 10, 1);                     // trilha oeste
+  marca(W - 13, 12, 3, midY - 10, 1);                 // trilha leste
+  marca(10, 18, 12, 3, 1);                            // ligação oeste -> arena
+  marca(W - 22, 18, 12, 3, 1);                        // ligação leste -> arena
 
   // Abertura de estrada na borda para Lands de acesso a pé
   if (land.acesso === 'estrada' && land.bordaSaida === 'leste') {
-    marca(41, 22, W - 41, 4, 1); // estrada leste saindo até a borda direita -> volta à Cidade
-    marca(W - 6, 21, 6, 6, 1);   // chegada limpa
+    marca(W - 13, midY, 13, 4, 1);
+    marca(W - 6, midY - 1, 6, 6, 1);
   } else if (land.acesso === 'estrada' && land.bordaSaida === 'sul') {
-    marca(26, 22, 4, H - 22, 1); // estrada sul saindo até a borda inferior -> volta à Cidade
-    marca(25, H - 5, 6, 5, 1);   // chegada limpa
+    marca(midX - 2, midY, 4, H - midY, 1);
+    marca(midX - 3, H - 5, 6, 5, 1);
   } else {
     // Clareira segura ao redor do portal de volta
-    marca(Math.floor(land.portalVolta.tx) - 4, Math.floor(land.portalVolta.ty) - 5, 9, 7, 4);
+    marca(Math.floor(land.portalVolta.tx) - 5, Math.floor(land.portalVolta.ty) - 5, 10, 8, 4);
   }
 
   if (land.id === 'land_pantano') {
     // Poças grandes de água turva no pântano (fora da Arena do Boss)
     const pocas: [number, number, number, number][] = [
-      [8, 15, 5.5, 4],
-      [12, 30, 5.5, 4],
-      [44, 15, 5.5, 4],
-      [18, 30, 5.5, 3.8],
-      [39, 30, 6, 4.2],
+      [11, 13, 5.2, 3.8],
+      [14, 44, 6.2, 4.2],
+      [W - 12, 13, 5.2, 3.8],
+      [25, 45, 5.5, 3.8],
+      [W - 18, 44, 6.4, 4.4],
     ];
     pocas.forEach(([cx, cy, rx, ry]) => {
       for (let y = Math.floor(cy - ry); y <= Math.ceil(cy + ry); y++) {
@@ -614,32 +706,47 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       }
     });
   } else if (land.id === 'land_deserto') {
-    // Pequeno oásis no quadrante nordeste + ruínas
-    const ox = 46, oy = 15;
-    for (let y = oy - 4; y <= oy + 4; y++) {
-      for (let x = ox - 4; x <= ox + 4; x++) {
-        if (((x - ox) / 4) ** 2 + ((y - oy) / 3.5) ** 2 <= 1 && tipo[y * W + x] === 0) {
-          tipo[y * W + x] = 2;
+    // Dois pequenos oásis nos quadrantes distantes da arena
+    const oasis: [number, number][] = [[W - 13, 43], [14, 43]];
+    oasis.forEach(([ox, oy]) => {
+      for (let y = oy - 4; y <= oy + 4; y++) {
+        for (let x = ox - 4; x <= ox + 4; x++) {
+          if (x <= 2 || y <= 2 || x >= W - 3 || y >= H - 3) continue;
+          if (((x - ox) / 4) ** 2 + ((y - oy) / 3.4) ** 2 <= 1 && tipo[y * W + x] === 0) {
+            tipo[y * W + x] = 2;
+          }
         }
       }
-    }
+    });
   } else if ((land.id as string) === 'land_bosque') {
-    // Bosque das Cordas: duas clareiras acolhedoras
     marca(16, 14, 9, 7, 4);
     marca(31, 14, 9, 7, 4);
   }
 
-  // Arena do Boss em TODAS as Lands com boss (Pântano, Deserto e Picos)
+  // Arena do Boss ampla com borda de pedra e 3 entradas limpas (Sul, Oeste, Leste)
   if (land.temBoss) {
-    for (let y = ARENA_BOSS_LAND.cy - 11; y <= ARENA_BOSS_LAND.cy + 11; y++) {
-      for (let x = ARENA_BOSS_LAND.cx - 11; x <= ARENA_BOSS_LAND.cx + 11; x++) {
+    const rArena = arena.raioBlocos;
+    const rMax = Math.ceil(rArena + 3);
+    for (let y = arena.cy - rMax; y <= arena.cy + rMax; y++) {
+      for (let x = arena.cx - rMax; x <= arena.cx + rMax; x++) {
         if (x <= 1 || y <= 1 || x >= W - 2 || y >= H - 2) continue;
-        const d = Math.hypot(x - ARENA_BOSS_LAND.cx, y - ARENA_BOSS_LAND.cy);
-        if (d <= ARENA_BOSS_LAND.raioBlocos) tipo[y * W + x] = 5;
-        else if (d <= ARENA_BOSS_LAND.raioBlocos + 1.8 && tipo[y * W + x] !== 1) tipo[y * W + x] = 4;
+        const d = Math.hypot(x - arena.cx, y - arena.cy);
+        if (d <= rArena - 0.8) {
+          tipo[y * W + x] = 5;
+        } else if (d <= rArena + 0.6) {
+          // Borda de pedra esculpida, deixando passagens largas Sul, Oeste e Leste abertas!
+          const aberturaSul = y > arena.cy && Math.abs(x - arena.cx) <= 2.5;
+          const aberturaOeste = x < arena.cx && Math.abs(y - arena.cy) <= 2.2;
+          const aberturaLeste = x > arena.cx && Math.abs(y - arena.cy) <= 2.2;
+          tipo[y * W + x] = aberturaSul || aberturaOeste || aberturaLeste ? 5 : 6;
+        } else if (d <= rArena + 2.4 && tipo[y * W + x] !== 1) {
+          tipo[y * W + x] = 4;
+        }
       }
     }
-    marca(26, 21, 4, 6, 1); // entrada sul limpa para a Arena do Boss
+    marca(arena.cx - 2, arena.cy + rArena - 1, 4, Math.max(4, midY - (arena.cy + rArena - 1) + 2), 1); // avenida sul -> arena
+    marca(11, arena.cy - 1, Math.max(4, arena.cx - rArena - 10), 3, 1); // acesso oeste -> arena
+    marca(arena.cx + rArena, arena.cy - 1, Math.max(4, W - 12 - (arena.cx + rArena)), 3, 1); // acesso leste -> arena
   }
 
   // 1) Fundo base temático
@@ -763,46 +870,73 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
         c.fillStyle = '#4e3019';
         c.fillRect(X, Y, 1, T);
         c.fillRect(X + 8, Y, 1, T);
-      } else if (t === 5) {
-        // Piso temático da Arena do Boss por Land
-        const dist = Math.hypot(x - ARENA_BOSS_LAND.cx, y - ARENA_BOSS_LAND.cy);
+      } else if (t === 5 || t === 6) {
+        // Piso temático e borda de pedra esculpida da Arena do Boss
+        const dist = Math.hypot(x - arena.cx, y - arena.cy);
         if (land.id === 'land_pantano') {
-          c.fillStyle = (x + y) % 2 ? '#343d32' : '#2a3329';
+          c.fillStyle = t === 6 ? '#3f4c3c' : (x + y) % 2 ? '#2c352b' : '#242c23';
           c.fillRect(X, Y, T, T);
-          c.fillStyle = '#1f261e';
+          c.fillStyle = '#181f17';
           c.fillRect(X, Y, T, 1);
           c.fillRect(X, Y, 1, T);
-          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
-            c.fillStyle = 'rgba(163,230,53,0.32)';
-            c.fillRect(X + 2, Y + 2, T - 4, T - 4);
-          } else if (Math.abs(dist - 4.8) < 0.65) {
+          if (t === 6) {
+            c.fillStyle = '#576853';
+            c.fillRect(X + 1, Y + 1, T - 2, 3);
+            c.fillStyle = '#252e23';
+            c.fillRect(X + 1, Y + T - 3, T - 2, 2);
+            if ((x + y) % 3 === 0) {
+              c.fillStyle = 'rgba(163,230,53,0.45)';
+              c.fillRect(X + 4, Y + 5, 4, 2);
+            }
+          } else if (Math.abs(dist - (arena.raioBlocos - 4.5)) < 0.6) {
             c.fillStyle = 'rgba(168,85,247,0.28)';
+            c.fillRect(X + 2, Y + 2, T - 4, T - 4);
+          } else if (Math.abs(dist - 5.2) < 0.55) {
+            c.fillStyle = 'rgba(163,230,53,0.22)';
             c.fillRect(X + 3, Y + 3, T - 6, T - 6);
           }
         } else if (land.id === 'land_deserto') {
-          c.fillStyle = (x + y) % 2 ? '#8f6b3e' : '#805d34';
+          c.fillStyle = t === 6 ? '#b0844b' : (x + y) % 2 ? '#805e35' : '#73532d';
           c.fillRect(X, Y, T, T);
-          c.fillStyle = '#5c4020';
+          c.fillStyle = '#4e351a';
           c.fillRect(X, Y, T, 1);
           c.fillRect(X, Y, 1, T);
-          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
-            c.fillStyle = 'rgba(251,191,36,0.36)';
+          if (t === 6) {
+            c.fillStyle = '#d9ae72';
+            c.fillRect(X + 1, Y + 1, T - 2, 3);
+            c.fillStyle = '#694823';
+            c.fillRect(X + 1, Y + T - 3, T - 2, 2);
+            if ((x + y) % 3 === 0) {
+              c.fillStyle = 'rgba(251,191,36,0.52)';
+              c.fillRect(X + 4, Y + 5, 5, 2);
+            }
+          } else if (Math.abs(dist - (arena.raioBlocos - 4.5)) < 0.6) {
+            c.fillStyle = 'rgba(251,191,36,0.28)';
             c.fillRect(X + 2, Y + 2, T - 4, T - 4);
-          } else if (Math.abs(dist - 4.8) < 0.65) {
-            c.fillStyle = 'rgba(239,68,68,0.26)';
+          } else if (Math.abs(dist - 5.2) < 0.55) {
+            c.fillStyle = 'rgba(239,68,68,0.24)';
             c.fillRect(X + 3, Y + 3, T - 6, T - 6);
           }
         } else {
-          c.fillStyle = (x + y) % 2 ? '#334155' : '#293548';
+          c.fillStyle = t === 6 ? '#475569' : (x + y) % 2 ? '#2b374b' : '#232e40';
           c.fillRect(X, Y, T, T);
-          c.fillStyle = '#1e293b';
+          c.fillStyle = '#172030';
           c.fillRect(X, Y, T, 1);
           c.fillRect(X, Y, 1, T);
-          if (dist > ARENA_BOSS_LAND.raioBlocos - 1.2) {
-            c.fillStyle = 'rgba(56,189,248,0.34)';
+          if (t === 6) {
+            c.fillStyle = '#94a3b8';
+            c.fillRect(X + 1, Y + 1, T - 2, 3);
+            c.fillStyle = '#1e293b';
+            c.fillRect(X + 1, Y + T - 3, T - 2, 2);
+            if ((x + y) % 3 === 0) {
+              c.fillStyle = 'rgba(125,211,252,0.55)';
+              c.fillRect(X + 4, Y + 5, 5, 2);
+            }
+          } else if (Math.abs(dist - (arena.raioBlocos - 4.5)) < 0.6) {
+            c.fillStyle = 'rgba(56,189,248,0.28)';
             c.fillRect(X + 2, Y + 2, T - 4, T - 4);
-          } else if (Math.abs(dist - 4.8) < 0.65) {
-            c.fillStyle = 'rgba(250,204,21,0.24)';
+          } else if (Math.abs(dist - 5.2) < 0.55) {
+            c.fillStyle = 'rgba(250,204,21,0.22)';
             c.fillRect(X + 3, Y + 3, T - 6, T - 6);
           }
         }
@@ -810,35 +944,106 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     }
   }
 
-  // Símbolo central da Arena do Boss nas Lands com Boss
+  // Símbolo central grandioso + pilares monumentais + bases dos braseiros da Arena do Boss
   if (land.temBoss) {
-    const acx = ARENA_BOSS_LAND.x;
-    const acy = ARENA_BOSS_LAND.y;
+    const acx = arena.x;
+    const acy = arena.y;
     const corAro1 =
       land.id === 'land_pantano'
-        ? 'rgba(163,230,53,0.45)'
+        ? 'rgba(163,230,53,0.48)'
         : land.id === 'land_deserto'
-          ? 'rgba(251,191,36,0.48)'
-          : 'rgba(125,211,252,0.45)';
+          ? 'rgba(251,191,36,0.52)'
+          : 'rgba(125,211,252,0.5)';
     const corAro2 =
       land.id === 'land_pantano'
-        ? 'rgba(192,132,252,0.38)'
+        ? 'rgba(192,132,252,0.4)'
         : land.id === 'land_deserto'
-          ? 'rgba(248,113,113,0.36)'
-          : 'rgba(250,204,21,0.35)';
+          ? 'rgba(248,113,113,0.38)'
+          : 'rgba(250,204,21,0.38)';
+    c.save();
     c.strokeStyle = corAro1;
-    c.lineWidth = 2;
+    c.lineWidth = 2.5;
     c.beginPath();
-    c.arc(acx, acy, 38, 0, Math.PI * 2);
+    c.arc(acx, acy, 48, 0, Math.PI * 2);
     c.stroke();
     c.strokeStyle = corAro2;
+    c.lineWidth = 2;
     c.beginPath();
-    c.arc(acx, acy, 78, 0, Math.PI * 2);
+    c.arc(acx, acy, 112, 0, Math.PI * 2);
     c.stroke();
+    c.strokeStyle = corAro1;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(acx, acy, arena.raioPx - 14, 0, Math.PI * 2);
+    c.stroke();
+    // 8 raios rúnicos ligando o anel interno ao externo
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4;
+      c.strokeStyle = i % 2 === 0 ? corAro1 : corAro2;
+      c.beginPath();
+      c.moveTo(acx + Math.cos(a) * 48, acy + Math.sin(a) * 48);
+      c.lineTo(acx + Math.cos(a) * 112, acy + Math.sin(a) * 112);
+      c.stroke();
+    }
+    // Nota/clave monumental no centro da arena
     c.fillStyle = corAro1;
-    c.fillRect(acx - 2, acy - 16, 4, 30);
-    c.fillRect(acx - 9, acy + 7, 11, 7);
-    c.fillRect(acx, acy - 16, 10, 4);
+    c.fillRect(acx - 3, acy - 24, 6, 42);
+    c.fillRect(acx - 14, acy + 10, 16, 10);
+    c.fillRect(acx, acy - 24, 15, 6);
+    c.fillRect(acx + 2, acy - 14, 12, 4);
+    c.restore();
+
+    // Pilares monumentais temáticos na borda da arena
+    const desenharPilarArena = (px: number, py: number) => {
+      if (px <= 1 || py <= 1 || px >= W - 2 || py >= H - 2) return;
+      const X = px * T;
+      const Y = py * T;
+      c.fillStyle = 'rgba(0,0,0,0.34)';
+      c.fillRect(X - 2, Y + 12, T + 4, 5);
+      c.fillStyle = CONT;
+      c.fillRect(X, Y - 16, T, 31);
+      const corBase = land.id === 'land_pantano' ? '#4a5746' : land.id === 'land_deserto' ? '#c29255' : '#64748b';
+      const corLuz = land.id === 'land_pantano' ? '#6d7f67' : land.id === 'land_deserto' ? '#ecc68c' : '#cbd5e1';
+      const corSombra = land.id === 'land_pantano' ? '#2c3629' : land.id === 'land_deserto' ? '#7c5328' : '#334155';
+      const corGema = land.id === 'land_pantano' ? '#a3e635' : land.id === 'land_deserto' ? '#fbbf24' : '#38bdf8';
+      c.fillStyle = corBase;
+      c.fillRect(X + 1, Y - 15, T - 2, 29);
+      c.fillStyle = corLuz;
+      c.fillRect(X + 2, Y - 15, 4, 27);
+      c.fillStyle = corSombra;
+      c.fillRect(X + T - 5, Y - 15, 4, 27);
+      // Capitel e base esculpidos
+      c.fillStyle = corLuz;
+      c.fillRect(X - 1, Y - 16, T + 2, 4);
+      c.fillRect(X - 1, Y + 10, T + 2, 4);
+      // Runa brilhante cravada no pilar
+      c.fillStyle = CONT;
+      c.fillRect(X + 5, Y - 7, 6, 10);
+      c.fillStyle = corGema;
+      c.fillRect(X + 6, Y - 6, 4, 8);
+      c.fillStyle = '#ffffff';
+      c.fillRect(X + 7, Y - 5, 2, 3);
+      solido[py * W + px] = 1;
+    };
+    arena.pilares.forEach(([px, py]) => desenharPilarArena(px, py));
+
+    // Bases de pedra dos braseiros/tochas da arena (chamas animadas desenhadas em tempo real)
+    arena.tochas.forEach(([tx, ty]) => {
+      if (tx <= 1 || ty <= 1 || tx >= W - 2 || ty >= H - 2) return;
+      const cx = tx * T + 8;
+      const by = ty * T + 12;
+      c.fillStyle = 'rgba(0,0,0,0.3)';
+      c.fillRect(cx - 6, by, 12, 3);
+      c.fillStyle = CONT;
+      c.fillRect(cx - 5, by - 9, 10, 10);
+      c.fillStyle = '#475569';
+      c.fillRect(cx - 4, by - 8, 8, 8);
+      c.fillStyle = '#94a3b8';
+      c.fillRect(cx - 4, by - 8, 3, 7);
+      c.fillStyle = '#1e293b';
+      c.fillRect(cx - 3, by - 9, 6, 3);
+      solido[ty * W + tx] = 1;
+    });
   }
 
   // Funções de obstáculos temáticos
@@ -970,8 +1175,10 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   };
 
   // Moldura externa impedindo sair do mapa, MAS deixando aberta a saída de estrada nas Lands a pé
-  const ehAberturaSul = (x: number) => land.acesso === 'estrada' && land.bordaSaida === 'sul' && x >= 26 && x <= 29;
-  const ehAberturaLeste = (y: number) => land.acesso === 'estrada' && land.bordaSaida === 'leste' && y >= 22 && y <= 25;
+  const ehAberturaSul = (x: number) =>
+    land.acesso === 'estrada' && land.bordaSaida === 'sul' && x >= midX - 2 && x <= midX + 1;
+  const ehAberturaLeste = (y: number) =>
+    land.acesso === 'estrada' && land.bordaSaida === 'leste' && y >= midY && y <= midY + 3;
 
   for (let x = 0; x < W; x++) {
     bordaObstaculo(x, 0);
@@ -991,8 +1198,10 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
     return !solido[y * W + x];
   };
 
-  // Vegetação/cenário temático interno
-  const qtd = (land.id as string) === 'land_bosque' ? 140 : land.id === 'land_pantano' ? 95 : land.id === 'land_deserto' ? 85 : 100;
+  // Vegetação/cenário temático interno proporcional à área do mapa
+  const fatorArea = Math.max(1, (W * H) / (56 * 42));
+  const qtdBase = (land.id as string) === 'land_bosque' ? 140 : land.id === 'land_pantano' ? 95 : land.id === 'land_deserto' ? 85 : 100;
+  const qtd = Math.round(qtdBase * fatorArea);
   for (let i = 0; i < qtd; i++) {
     const x = 2 + Math.floor(rnd() * (W - 4));
     const y = 2 + Math.floor(rnd() * (H - 4));
@@ -1187,4 +1396,135 @@ export function desenharPortal(
   c.font = 'bold 5.5px sans-serif';
   c.fillStyle = corClaro;
   c.fillText(subtitulo, px, ly - 1);
+}
+
+
+// ===== RUNAS BRILHANTES E TOCHAS ANIMADAS DA ARENA DO BOSS (desenha só o que está na tela) =====
+export function desenharDetalhesArenaBossAnimados(
+  c: CanvasRenderingContext2D,
+  landId: LandId,
+  camX: number,
+  camY: number,
+  vw: number,
+  vh: number,
+  agora: number,
+  runBoss = 1,
+): void {
+  const land = LANDS[landId];
+  if (!land?.temBoss) return;
+  const arena = obterArenaBoss(landId);
+  // Descarta tudo de uma vez se a arena inteira está fora da tela
+  if (
+    arena.x + arena.raioPx + 24 < camX ||
+    arena.x - arena.raioPx - 24 > camX + vw ||
+    arena.y + arena.raioPx + 24 < camY ||
+    arena.y - arena.raioPx - 24 > camY + vh
+  ) {
+    return;
+  }
+
+  const corRuna =
+    runBoss >= 5
+      ? '#f43f5e'
+      : landId === 'land_pantano'
+        ? '#a3e635'
+        : landId === 'land_deserto'
+          ? '#fbbf24'
+          : '#38bdf8';
+  const corChama =
+    landId === 'land_pantano'
+      ? '#a3e635'
+      : landId === 'land_deserto'
+        ? '#f97316'
+        : '#38bdf8';
+  const corChamaCentro =
+    landId === 'land_pantano'
+      ? '#ecfccb'
+      : landId === 'land_deserto'
+        ? '#fef08a'
+        : '#e0f2fe';
+
+  // Runas pulsantes no chão (somente as visíveis)
+  c.save();
+  for (const r of arena.runas) {
+    if (r.x < camX - 18 || r.x > camX + vw + 18 || r.y < camY - 18 || r.y > camY + vh + 18) continue;
+    const pulso = 0.25 + (0.5 + 0.5 * Math.sin(agora / 340 + r.fase)) * 0.45;
+    c.globalAlpha = pulso;
+    c.strokeStyle = corRuna;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    c.arc(r.x, r.y, 8, 0, Math.PI * 2);
+    c.stroke();
+    c.fillStyle = corRuna;
+    c.fillRect(Math.round(r.x) - 1, Math.round(r.y) - 4, 2, 8);
+    c.fillRect(Math.round(r.x) - 4, Math.round(r.y) - 1, 8, 2);
+  }
+  c.restore();
+
+  // Chamas animadas nos braseiros/tochas (somente os visíveis)
+  for (let i = 0; i < arena.tochas.length; i++) {
+    const [tx, ty] = arena.tochas[i];
+    const cx = tx * T + 8;
+    const fy = ty * T + 3;
+    if (cx < camX - 20 || cx > camX + vw + 20 || fy < camY - 24 || fy > camY + vh + 24) continue;
+    const osc = Math.sin(agora / 110 + i * 1.3);
+    const alt = 5 + Math.round(Math.abs(osc) * 3);
+    const dx = Math.round(osc * 1.2);
+    c.fillStyle = corChama;
+    c.fillRect(cx - 3 + dx, fy - alt, 6, alt);
+    c.fillRect(cx - 2 + dx, fy - alt - 2, 4, 2);
+    c.fillStyle = corChamaCentro;
+    c.fillRect(cx - 1 + dx, fy - Math.max(2, alt - 2), 3, Math.max(2, alt - 2));
+  }
+}
+
+export function desenharLuzesArenaBossNoite(
+  c: CanvasRenderingContext2D,
+  landId: LandId,
+  camX: number,
+  camY: number,
+  vw: number,
+  vh: number,
+  forcaLuz: number,
+  bonito: boolean,
+): void {
+  const land = LANDS[landId];
+  if (!land?.temBoss) return;
+  const arena = obterArenaBoss(landId);
+  if (
+    arena.x + arena.raioPx + 40 < camX ||
+    arena.x - arena.raioPx - 40 > camX + vw ||
+    arena.y + arena.raioPx + 40 < camY ||
+    arena.y - arena.raioPx - 40 > camY + vh
+  ) {
+    return;
+  }
+  const fl = Math.max(0.22, forcaLuz);
+  const rgb =
+    landId === 'land_pantano'
+      ? '163,230,53'
+      : landId === 'land_deserto'
+        ? '251,191,36'
+        : '56,189,248';
+  c.save();
+  if (bonito) c.globalCompositeOperation = 'lighter';
+  for (const [tx, ty] of arena.tochas) {
+    const lx = tx * T + 8;
+    const ly = ty * T + 1;
+    if (lx < camX - 36 || lx > camX + vw + 36 || ly < camY - 36 || ly > camY + vh + 36) continue;
+    if (bonito) {
+      c.fillStyle = `rgba(${rgb},${(0.16 * fl).toFixed(3)})`;
+      c.beginPath();
+      c.arc(lx, ly, 30, 0, Math.PI * 2);
+      c.fill();
+      c.fillStyle = `rgba(255,255,255,${(0.24 * fl).toFixed(3)})`;
+      c.beginPath();
+      c.arc(lx, ly, 8, 0, Math.PI * 2);
+      c.fill();
+    } else {
+      c.fillStyle = `rgba(${rgb},${(0.18 * fl).toFixed(3)})`;
+      c.fillRect(lx - 14, ly - 14, 28, 28);
+    }
+  }
+  c.restore();
 }

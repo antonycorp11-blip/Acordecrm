@@ -1,10 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react';
 import { calcularStatus, type Atributos } from './atributos';
-import { formatarTempoRespawn, type BossHudEstado } from './boss';
+import {
+  BOSSES_LISTA,
+  formatarTempoRespawn,
+  obterDestaqueEstrelasBoss,
+  totalEstrelasBoss,
+  type BossHudEstado,
+  type EstrelasBoss,
+} from './boss';
 import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
 import { SALAS, desenharBoneco, type Npc, type Predio, type Visual } from './desenho';
 import type { KitInstrumento } from './instrumentos';
-import { obterLand } from './lands';
+import { LANDS, obterLand } from './lands';
 import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
 import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
 import { formatarXpCompacto, type AbaRanking } from './ranking';
@@ -83,6 +90,8 @@ export type HudAccordLandProps = {
   membrosGrupo: string[];
   conviteGrupo: ConviteGrupo | null;
   bossHud: BossHudEstado | null;
+  estrelasBoss?: EstrelasBoss;
+  fragmentosArmadura?: number;
   porta: Predio | null;
   portalPerto?: PortalPertoHud | null;
   lotePerto?: LotePertoHud | null;
@@ -101,6 +110,7 @@ export type HudAccordLandProps = {
   onAbrirMissoes: () => void;
   onAbrirGrupo: () => void;
   onAbrirAtributos: () => void;
+  onAbrirForjaArmaduras?: () => void;
   onAbrirVisual: () => void;
   onAlternarQualidade: () => void;
   onAbrirRanking: (aba?: AbaRanking) => void;
@@ -262,6 +272,8 @@ export function HudAccordLand({
   membrosGrupo,
   conviteGrupo,
   bossHud,
+  estrelasBoss,
+  fragmentosArmadura = 0,
   porta,
   portalPerto,
   lotePerto,
@@ -280,6 +292,7 @@ export function HudAccordLand({
   onAbrirMissoes,
   onAbrirGrupo,
   onAbrirAtributos,
+  onAbrirForjaArmaduras,
   onAbrirVisual,
   onAlternarQualidade,
   onAbrirRanking,
@@ -294,8 +307,11 @@ export function HudAccordLand({
   onRecusarConvite,
 }: HudAccordLandProps) {
   const [mostrarAjuda, setMostrarAjuda] = useState(false);
+  const [mostrarBosses, setMostrarBosses] = useState(false);
   const [objetivoVisivel, setObjetivoVisivel] = useState(true);
   const objetivoTimerRef = useRef<number | null>(null);
+  const totalEstrelas = totalEstrelasBoss(estrelasBoss);
+  const destaqueBoss = obterDestaqueEstrelasBoss(estrelasBoss);
 
   const naVila = cena === 'vila';
   const landAtual = obterLand(cena);
@@ -361,7 +377,10 @@ export function HudAccordLand({
   }, [objetivoChave]);
 
   useEffect(() => {
-    if (!abrirMenu) setMostrarAjuda(false);
+    if (!abrirMenu) {
+      setMostrarAjuda(false);
+      setMostrarBosses(false);
+    }
   }, [abrirMenu]);
 
   const corAtaque = classeInfo?.cor || '#ff7a1a';
@@ -577,13 +596,19 @@ export function HudAccordLand({
                 <div className="flex items-center gap-1.5 truncate">
                   <span>{bossHud.icone}</span>
                   <span className="text-amber-200 truncate">{bossHud.nome}</span>
-                  {bossHud.nivel && (
-                    <span className="px-1 py-0.5 rounded bg-white/15 text-[8.5px] text-white/90 font-extrabold shrink-0">
-                      Nv {bossHud.nivel}
-                    </span>
-                  )}
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[8.5px] font-black shrink-0 tabular-nums ${
+                      bossHud.run >= 7
+                        ? 'bg-rose-600 text-white'
+                        : bossHud.run >= 4
+                          ? 'bg-orange-500 text-white'
+                          : 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
+                    }`}
+                  >
+                    Run {bossHud.run}
+                  </span>
                   {bossHud.fase === 2 && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[8.5px] text-white font-black">
+                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[8.5px] text-white font-black shrink-0">
                       FASE 2
                     </span>
                   )}
@@ -610,7 +635,7 @@ export function HudAccordLand({
             </div>
           ) : (
             <div className="mx-auto w-fit px-3.5 py-1 rounded-full bg-[#180d22]/88 backdrop-blur-md border border-purple-400/45 text-[11px] font-black text-purple-200 shadow-lg text-center">
-              ⏳ {bossHud.nome} em {formatarTempoRespawn(bossHud.respawn)}
+              ⏳ {bossHud.nome} (Run {bossHud.run}) em {formatarTempoRespawn(bossHud.respawn)}
             </div>
           )}
         </div>
@@ -998,8 +1023,70 @@ export function HudAccordLand({
                     <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
                     <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
                     <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
-                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade e o Bosque das Cordas (24 lotes residenciais) são seguros; siga pelo Norte para o Pântano ou use os portais para Deserto e Picos (PVP e Bosses)</p>
-                    <p><b className="text-white">🪵 Recursos:</b> ataque ou toque em árvores, rochas, ferro e cristais na cidade e nas lands para construir sua casa no Bosque</p>
+                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade e o Bosque das Cordas são seguros e sem monstros; siga ao Norte para o Pântano ou use os portais para Deserto e Picos (PVP, monstros e Bosses)</p>
+                    <p><b className="text-white">👑 Bosses & Baús:</b> bosses ficam mais fortes a cada Run (renascem em 30s) e soltam Baú Especial com Fragmentos de Armadura</p>
+                  </div>
+                </div>
+              </div>
+            ) : mostrarBosses ? (
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => setMostrarBosses(false)}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-white/10 text-xs font-bold text-white active:scale-[0.99]"
+                >
+                  <span>←</span>
+                  <span>Voltar ao menu</span>
+                </button>
+
+                <div className="rounded-2xl bg-gradient-to-br from-[#2a1842] to-[#1a1126] border border-amber-400/35 p-3 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-black text-xs text-amber-200">👑 Registro de Bosses</p>
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black tabular-nums">
+                      ⭐ {totalEstrelas}
+                    </span>
+                  </div>
+                  {destaqueBoss ? (
+                    <p className="text-[10.5px] text-white/80">
+                      Selo na cabeça: <b className="text-amber-300">{destaqueBoss.icone} ⭐ x{destaqueBoss.total}</b> ({destaqueBoss.nome})
+                    </p>
+                  ) : (
+                    <p className="text-[10.5px] text-white/65">
+                      Ajude a derrotar um boss nas Lands para ganhar estrelas!
+                    </p>
+                  )}
+
+                  <div className="space-y-1.5 pt-1">
+                    {BOSSES_LISTA.map(b => {
+                      const qtd = estrelasBoss?.[b.id] || 0;
+                      const landInfo = LANDS[b.landId];
+                      return (
+                        <div
+                          key={b.id}
+                          className={`rounded-xl px-2.5 py-2 border flex items-center justify-between gap-2 ${
+                            qtd > 0
+                              ? 'bg-white/[0.07] border-amber-300/30'
+                              : 'bg-black/25 border-white/10 opacity-70'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <p className="font-black text-[11.5px] text-white truncate">
+                              {b.icone} {b.nome}
+                            </p>
+                            <p className="text-[9.5px] text-white/60 truncate">
+                              {landInfo?.nome || 'Land'} · Nv {b.nivel}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 rounded-lg text-[11px] font-black shrink-0 tabular-nums ${
+                              qtd > 0 ? 'bg-amber-400/20 text-[#fde047]' : 'bg-white/5 text-white/45'
+                            }`}
+                          >
+                            {qtd} ⭐
+                          </span>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               </div>
@@ -1083,6 +1170,42 @@ export function HudAccordLand({
                     </span>
                   )}
                 </button>
+
+                <button
+                  type="button"
+                  onClick={() => setMostrarBosses(true)}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <span className="text-base">👑</span>
+                    <span className="font-bold text-xs text-white truncate">Registro de Bosses</span>
+                  </span>
+                  <span className="flex items-center gap-1 shrink-0">
+                    <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black tabular-nums">
+                      ⭐ {totalEstrelas}
+                    </span>
+                    <span className="text-white/45 text-xs">›</span>
+                  </span>
+                </button>
+
+                {classeInfo && onAbrirForjaArmaduras && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      onFecharMenu();
+                      onAbrirForjaArmaduras();
+                    }}
+                    className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-base">🛡️</span>
+                      <span className="font-bold text-xs text-white truncate">Armaduras e Forja</span>
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-sky-400/20 border border-sky-300/40 text-sky-200 text-[10px] font-black tabular-nums shrink-0">
+                      🧩 {fragmentosArmadura}
+                    </span>
+                  </button>
+                )}
 
                 <button
                   type="button"

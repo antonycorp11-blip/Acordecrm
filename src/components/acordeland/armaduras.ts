@@ -3,6 +3,26 @@ export type RaridadeArmadura = 'comum' | 'rara' | 'epica' | 'lendaria';
 export type Armadura = { id: string; nome: string; peca: PecaArmadura; raridade: RaridadeArmadura; defesa: number; descricao: string };
 export type ArmadurasEquipadas = { capacete?: string; peito?: string; botas?: string };
 
+export type EstadoFragmentosArmadura = {
+  fragmentos: number;
+  especiais: number;
+  melhorRun: number;
+};
+
+export type ResultadoForjaArmadura =
+  | {
+      ok: true;
+      armadura: Armadura;
+      jaTinha: boolean;
+      reembolsoMoedas: number;
+      reembolsoFragmentos: number;
+      estado: EstadoFragmentosArmadura;
+    }
+  | { ok: false; motivo: string; estado: EstadoFragmentosArmadura };
+
+export const CUSTO_FORJAR_FRAGMENTOS = 20;
+export const CUSTO_FORJAR_ESPECIAIS = 5;
+
 const temas = [
   { id: 'fone', nome: ['Elmo de Fone', 'Peitoral de Caixa Acústica', 'Botas de Pedal'] },
   { id: 'maestro', nome: ['Capacete de Maestro', 'Casaca de Maestro', 'Sapatos de Regência'] },
@@ -14,6 +34,7 @@ const raridades: RaridadeArmadura[] = ['comum', 'rara', 'epica', 'lendaria'];
 const pecas: PecaArmadura[] = ['capacete', 'peito', 'botas'];
 const titulo: Record<RaridadeArmadura, string> = { comum: 'de Ensaio', rara: 'Afinado', epica: 'Virtuoso', lendaria: 'Celestial' };
 const defesa: Record<RaridadeArmadura, number> = { comum: 3, rara: 8, epica: 15, lendaria: 25 };
+const reembolsoRepetida: Record<RaridadeArmadura, number> = { comum: 40, rara: 120, epica: 280, lendaria: 600 };
 
 export const ARMADURAS: Armadura[] = raridades.flatMap((raridade, ri) =>
   temas.flatMap((tema, ti) => pecas.map((peca, pi) => ({
@@ -28,7 +49,21 @@ export const ARMADURAS: Armadura[] = raridades.flatMap((raridade, ri) =>
 
 const mapa = new Map(ARMADURAS.map(a => [a.id, a]));
 const CHAVE = 'accordland_v1';
-type SalvoArmadura = { armadurasDesbloqueadas?: string[]; armadurasEquipadas?: ArmadurasEquipadas; visual?: { armadura?: ArmadurasEquipadas }; [chave: string]: unknown };
+type SalvoArmadura = {
+  armadurasDesbloqueadas?: string[];
+  armadurasEquipadas?: ArmadurasEquipadas;
+  visual?: { armadura?: ArmadurasEquipadas };
+  fragmentosArmadura?: number;
+  fragmentosArmaduraEspeciais?: number;
+  melhorRunBoss?: number;
+  coins?: number;
+  [chave: string]: unknown;
+};
+
+function inteiroPositivo(v: unknown, min = 0): number {
+  const n = Math.floor(Number(v) || 0);
+  return Number.isFinite(n) && n >= min ? n : min;
+}
 
 function ler(): SalvoArmadura {
   try { return JSON.parse(localStorage.getItem(CHAVE) || '{}') as SalvoArmadura; }
@@ -39,14 +74,20 @@ function gravar(salvo: SalvoArmadura) {
   window.dispatchEvent(new Event('accordland_equip'));
 }
 
+// Drop direto de armadura inteira em monstros comuns ficou bem raro:
+// o caminho principal para armaduras agora é o Baú Especial do Boss (fragmentos + forja aleatória).
 export function sortearArmadura(nivel: number): string | null {
-  if (Math.random() > 0.13) return null;
+  if (Math.random() > 0.012) return null;
   const rolagem = Math.random();
-  const raridade: RaridadeArmadura = nivel >= 25 && rolagem < 0.025 ? 'lendaria'
-    : nivel >= 14 && rolagem < 0.16 ? 'epica'
-      : nivel >= 5 && rolagem < 0.45 ? 'rara' : 'comum';
+  const raridade: RaridadeArmadura = nivel >= 25 && rolagem < 0.015 ? 'lendaria'
+    : nivel >= 15 && rolagem < 0.09 ? 'epica'
+      : nivel >= 7 && rolagem < 0.34 ? 'rara' : 'comum';
   const opcoes = ARMADURAS.filter(a => a.raridade === raridade);
   return opcoes[Math.floor(Math.random() * opcoes.length)].id;
+}
+
+export function obterArmaduraPorId(id?: string): Armadura | undefined {
+  return id ? mapa.get(id) : undefined;
 }
 
 export function adicionarArmadura(id: string): void {
@@ -64,6 +105,109 @@ export function equiparArmadura(id: string): void {
   salvo.armadurasEquipadas = { ...salvo.armadurasEquipadas, [armadura.peca]: id };
   salvo.visual = { ...salvo.visual, armadura: { ...salvo.armadurasEquipadas } };
   gravar(salvo);
+}
+
+export function lerFragmentosArmadura(): EstadoFragmentosArmadura {
+  const salvo = ler();
+  return {
+    fragmentos: inteiroPositivo(salvo.fragmentosArmadura, 0),
+    especiais: inteiroPositivo(salvo.fragmentosArmaduraEspeciais, 0),
+    melhorRun: inteiroPositivo(salvo.melhorRunBoss, 1),
+  };
+}
+
+export function adicionarFragmentosArmadura(
+  qtd: number,
+  qtdEspeciais = 0,
+  runAtual = 1,
+): EstadoFragmentosArmadura {
+  const salvo = ler();
+  const fragAtual = inteiroPositivo(salvo.fragmentosArmadura, 0) + Math.max(0, Math.floor(qtd));
+  const espAtual = inteiroPositivo(salvo.fragmentosArmaduraEspeciais, 0) + Math.max(0, Math.floor(qtdEspeciais));
+  const melhorRun = Math.max(inteiroPositivo(salvo.melhorRunBoss, 1), Math.max(1, Math.floor(runAtual)));
+  salvo.fragmentosArmadura = fragAtual;
+  salvo.fragmentosArmaduraEspeciais = espAtual;
+  salvo.melhorRunBoss = melhorRun;
+  gravar(salvo);
+  return { fragmentos: fragAtual, especiais: espAtual, melhorRun };
+}
+
+export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaArmadura {
+  const salvo = ler();
+  const fragAtual = inteiroPositivo(salvo.fragmentosArmadura, 0);
+  const espAtual = inteiroPositivo(salvo.fragmentosArmaduraEspeciais, 0);
+  const melhorRun = inteiroPositivo(salvo.melhorRunBoss, 1);
+
+  if (fragAtual < CUSTO_FORJAR_FRAGMENTOS) {
+    return {
+      ok: false,
+      motivo: `Precisa de ${CUSTO_FORJAR_FRAGMENTOS} fragmentos de armadura.`,
+      estado: { fragmentos: fragAtual, especiais: espAtual, melhorRun },
+    };
+  }
+  if (usarEspeciais && espAtual < CUSTO_FORJAR_ESPECIAIS) {
+    return {
+      ok: false,
+      motivo: `Precisa de ${CUSTO_FORJAR_ESPECIAIS} fragmentos especiais (Run 3+).`,
+      estado: { fragmentos: fragAtual, especiais: espAtual, melhorRun },
+    };
+  }
+
+  // Sorteio de raridade: melhora conforme a melhor run alcançada e muito mais usando fragmentos especiais
+  const bonusRun = Math.min(0.22, Math.max(0, melhorRun - 1) * 0.025);
+  const r = Math.random();
+  let raridade: RaridadeArmadura;
+  if (usarEspeciais) {
+    const chLend = Math.min(0.32, 0.14 + bonusRun * 0.75);
+    const chEpica = Math.min(0.46, 0.38 + bonusRun * 0.35);
+    if (r < chLend) raridade = 'lendaria';
+    else if (r < chLend + chEpica) raridade = 'epica';
+    else raridade = 'rara';
+  } else {
+    const chLend = Math.min(0.10, 0.02 + bonusRun * 0.32);
+    const chEpica = Math.min(0.26, 0.12 + bonusRun * 0.6);
+    const chRara = Math.min(0.42, 0.34 + bonusRun * 0.35);
+    if (r < chLend) raridade = 'lendaria';
+    else if (r < chLend + chEpica) raridade = 'epica';
+    else if (r < chLend + chEpica + chRara) raridade = 'rara';
+    else raridade = 'comum';
+  }
+
+  // Peça (capacete, peito ou botas) e tema são totalmente aleatórios
+  const candidatas = ARMADURAS.filter(a => a.raridade === raridade);
+  const escolhida = candidatas[Math.floor(Math.random() * candidatas.length)];
+  const desbloqueadas = Array.isArray(salvo.armadurasDesbloqueadas) ? [...salvo.armadurasDesbloqueadas] : [];
+  const jaTinha = desbloqueadas.includes(escolhida.id);
+
+  let novoFrag = fragAtual - CUSTO_FORJAR_FRAGMENTOS;
+  const novoEsp = usarEspeciais ? espAtual - CUSTO_FORJAR_ESPECIAIS : espAtual;
+  let reembolsoMoedas = 0;
+  let reembolsoFragmentos = 0;
+
+  if (jaTinha) {
+    reembolsoMoedas = reembolsoRepetida[escolhida.raridade];
+    reembolsoFragmentos = 4;
+    novoFrag += reembolsoFragmentos;
+    salvo.coins = inteiroPositivo(salvo.coins, 0) + reembolsoMoedas;
+  }
+
+  salvo.fragmentosArmadura = novoFrag;
+  salvo.fragmentosArmaduraEspeciais = novoEsp;
+  if (!jaTinha) {
+    localStorage.setItem(CHAVE, JSON.stringify(salvo));
+    adicionarArmadura(escolhida.id);
+  } else {
+    gravar(salvo);
+  }
+
+  return {
+    ok: true,
+    armadura: escolhida,
+    jaTinha,
+    reembolsoMoedas,
+    reembolsoFragmentos,
+    estado: { fragmentos: novoFrag, especiais: novoEsp, melhorRun },
+  };
 }
 
 export function defesaTotal(equipadas?: ArmadurasEquipadas): number {

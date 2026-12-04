@@ -328,8 +328,9 @@ export async function enviarProgresso(opcoes: {
   const pend = lerProgressoPendente();
   const temIncremento = pend.xp > 0 || pend.kills > 0 || pend.pvpWins > 0;
   if (!temIncremento && !opcoes.forcar) return false;
-  // Totais atuais do jogador (XP de todos os níveis, abates, vitórias PVP)
+  // Totais atuais do jogador (XP de todos os níveis, abates, vitórias PVP, estrelas de boss)
   let xpTotal = 0, killsTotal = 0, pvpTotal = 0;
+  const estrelasBoss: Record<string, number> = {};
   try {
     const sv = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
     const niv = Math.max(1, Math.floor(Number(sv.nivel) || 1));
@@ -337,6 +338,12 @@ export async function enviarProgresso(opcoes: {
     xpTotal += inteiroNaoNegativo(sv.xp);
     killsTotal = inteiroNaoNegativo(sv.abatesTotal);
     pvpTotal = inteiroNaoNegativo(sv.pvpTotal);
+    if (sv.estrelasBoss && typeof sv.estrelasBoss === 'object' && !Array.isArray(sv.estrelasBoss)) {
+      for (const [k, v] of Object.entries(sv.estrelasBoss as Record<string, unknown>)) {
+        const val = inteiroNaoNegativo(v);
+        if (k && val > 0) estrelasBoss[String(k).slice(0, 40)] = val;
+      }
+    }
   } catch { /* */ }
 
   const token = obterToken();
@@ -369,7 +376,10 @@ export async function enviarProgresso(opcoes: {
         pvpWins: lotePvpWins,
         poder: Math.max(0, Math.round(Number(opcoes.poder) || 0)),
         nivel: Math.max(1, Math.round(Number(opcoes.nivel) || 1)),
-        xpTotal, killsTotal, pvpTotal,
+        xpTotal,
+        killsTotal,
+        pvpTotal,
+        estrelasBoss,
       }),
       keepalive: Boolean(opcoes.keepalive),
     });
