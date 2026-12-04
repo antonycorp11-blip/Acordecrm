@@ -45,6 +45,37 @@ export function xpParaNivel(nivel: number): number {
   return Math.round(120 * Math.pow(n, 1.55));
 }
 
+// ===== Conversão única para a curva nova (03/12/2026) =====
+// Quem subiu na curva antiga (40 + 30·n por nível) tem o XP TOTAL ganho convertido em nível + XP
+// na curva nova; os pontos de atributo voltam para distribuir de acordo com o novo nível.
+(function migrarCurvaXp() {
+  try {
+    const CHAVE = 'accordland_v1';
+    const sv = JSON.parse(localStorage.getItem(CHAVE) || 'null');
+    if (!sv || sv.curvaXp === 2) return;
+    // só o dono (Aquilles) é convertido; os demais jogadores ficam como estão
+    const usuario = JSON.parse(localStorage.getItem('acorde_user') || '{}');
+    if (!String(usuario?.nome || '').toLowerCase().includes('aquilles')) {
+      sv.curvaXp = 2;
+      localStorage.setItem(CHAVE, JSON.stringify(sv));
+      return;
+    }
+    const nivelAntigo = Math.max(1, Math.floor(Number(sv.nivel) || 1));
+    let total = Math.max(0, Math.floor(Number(sv.xp) || 0));
+    for (let n = 1; n < nivelAntigo; n++) total += 40 + n * 30;
+    let nivel = 1;
+    while (total >= xpParaNivel(nivel) && nivel < 999) { total -= xpParaNivel(nivel); nivel++; }
+    sv.nivel = nivel;
+    sv.xp = total;
+    if (nivel !== nivelAntigo) {
+      sv.atributos = { forca: 1, agilidade: 1, vida: 1, ritmo: 1 };
+      sv.pontosLivres = (nivel - 1) * 3;
+    }
+    sv.curvaXp = 2;
+    localStorage.setItem(CHAVE, JSON.stringify(sv));
+  } catch { /* sem localStorage */ }
+})();
+
 export const INFO_ATRIBUTOS: InfoAtributo[] = [
   {
     chave: 'forca',

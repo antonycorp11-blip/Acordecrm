@@ -5675,11 +5675,12 @@ async function startServer() {
                 estrelas_boss: estrelas,
                 tipo: eu.tipo, ref_id: eu.id, nome: eu.nome,
                 // totais do aparelho (xpTotal/killsTotal/pvpTotal): guarda o maior entre (atual + incremento) e o total informado
-                xp: Math.max(Number(atual?.xp || 0) + dXp, n(req.body?.xpTotal, 50_000_000)),
+                // XP total vem do aparelho (curva única); sem ele, soma o incremento
+                xp: req.body?.xpTotal !== undefined ? n(req.body.xpTotal, 50_000_000) : Number(atual?.xp || 0) + dXp,
                 kills: Math.max(Number(atual?.kills || 0) + dKills, n(req.body?.killsTotal, 10_000_000)),
                 pvp_wins: Math.max(Number(atual?.pvp_wins || 0) + dPvp, n(req.body?.pvpTotal, 1_000_000)),
                 poder: poder || Number(atual?.poder || 0),
-                nivel: Math.max(nivel, Number(atual?.nivel || 1)),
+                nivel,
                 updated_at: new Date().toISOString(),
             };
             const { error } = await supabase.from('accordland_stats').upsert(novo, { onConflict: 'tipo,ref_id' });
