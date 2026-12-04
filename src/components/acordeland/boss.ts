@@ -1,3 +1,4 @@
+import { xpParaNivel } from './atributos';
 // Sistema de Bosses musicais por Land (Pântano, Deserto e Picos do Eco) + desenho leve e imponente em canvas.
 // Suporta Runs infinitas (renasce em 30s mais forte, reset após 5 min sem ataques), escala pelo poder somado
 // do grupo na arena, Baú Especial de Fragmentos de Armadura e Estrelas de Boss.
@@ -759,7 +760,7 @@ export function sortearDropArmaBoss(landId: LandId, classe?: ClasseId, run = 1):
   return candidatas[Math.floor(Math.random() * candidatas.length)];
 }
 
-export function calcularRecompensaBaseBoss(landId: LandId, nivelJogador: number, run = 1): {
+function calcularRecompensaBaseBossInterno(landId: LandId, nivelJogador: number, run = 1): {
   xp: number;
   coins: number;
   qtdItensRaid: number;
@@ -1334,4 +1335,15 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
   c.fillRect(x - tw / 2, labelY + 11, tw, 1.5);
   c.fillStyle = atacando ? '#fef08a' : furia ? '#fca5a5' : '#fde047';
   c.fillText(rotulo, x, labelY + 8.5);
+}
+
+
+// XP do boss proporcional ao nível do jogador: cada vitória vale uma boa fatia de um nível
+// (run 1: 25–40% de um nível; cresce com a run até 120%).
+export function calcularRecompensaBaseBoss(landId: LandId, nivelJogador: number, run = 1): { xp: number; coins: number; qtdItensRaid: number } {
+  const base = calcularRecompensaBaseBossInterno(landId, nivelJogador, run);
+  const r = Math.max(1, Math.floor(run || 1));
+  const pctBase = landId === 'land_pantano' ? 0.25 : landId === 'land_deserto' ? 0.32 : 0.4;
+  const pct = Math.min(1.2, pctBase + (r - 1) * 0.06);
+  return { ...base, xp: Math.max(base.xp, Math.round(xpParaNivel(nivelJogador) * pct)) };
 }

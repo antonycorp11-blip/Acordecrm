@@ -397,6 +397,20 @@ const qualidadeInicial = (): Qualidade => {
 const normalizarTecla = (k: string) => (k.length === 1 ? k.toLowerCase() : k);
 // Cidade inteira (vila), salas e Bosque das Cordas são ZONA SEGURA (sem PVP). Lands de combate têm PVP ligado!
 const estaNaZonaSegura = (cenaId: string) => !ehLand(cenaId) || Boolean(LANDS[cenaId].zonaSegura);
+
+// Alcance real aproximado das skills, incluindo o raio dos golpes em área.
+const ALCANCE_MIRA_SKILL: Record<string, number> = {
+  arpejo: 155, batida_forte: 58, solo_rasgado: 198, distorcao: 46,
+  slap: 46, grave_profundo: 76, escala_ascendente: 150, acorde_maior: 56,
+  agudo: 118, vibrato: 62, rufo: 42, prato: 62, dedilhado: 164,
+  luau: 0, nota: 189, corte_staccato: 52, laminas_oitava: 58,
+  escudo_fermata: 56, golpe_fortissimo: 62, tempestade_clave: 146,
+  flecha_harmonica: 216, chuva_notas: 173, armadilha_acorde: 78,
+  disparo_crescendo: 145, orbe_melodia: 164, canto_curativo: 0,
+  eco_arcano: 76, falsete_astral: 66, coro_celestial: 144,
+  impacto_bumbo: 56, batida_sismica: 64, ritmo_ferro: 0,
+  solo_trovao: 58, terremoto_compasso: 78,
+};
 const estaNaPracaSegura = (x: number, y: number) => Math.hypot(x - PRACA.x, y - PRACA.y) < RAIO_ZONA_SEGURA;
 
 function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstrumento): Salvo | null {
@@ -1433,6 +1447,52 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const convidadosMap = new Map<string, number>();
 
     const ehDoGrupo = (id: string) => grupoMembros.length > 1 && grupoMembros.includes(id);
+    let ultimaDirecaoMira: [number, number] = [...(DIR_VETOR[p.dir] || DIR_VETOR[0])];
+    let alvoMarcado: { x: number; y: number } | null = null;
+
+    const buscarAlvo = (alcance: number): { x: number; y: number } | null => {
+      if (alcance <= 0) return null;
+      const ox = p.x, oy = p.y - 8;
+      let menorDist2 = alcance * alcance;
+      let melhor: { x: number; y: number } | null = null;
+      const considerar = (x: number, y: number) => {
+        const dx = x - ox, dy = y - oy;
+        const dist2 = dx * dx + dy * dy;
+        if (dist2 > menorDist2) return;
+        menorDist2 = dist2;
+        melhor = { x, y };
+      };
+      for (const m of obterMonstrosAtuais()) {
+        if (!m.morto) considerar(m.x, m.y - 8);
+      }
+      const bossCena = obterBossDaCena(cena.id);
+      if (bossCena && !bossCena.morto) considerar(bossCena.x, bossCena.y - 14);
+      if (!estaNaZonaSegura(cena.id)) {
+        const agora = performance.now();
+        outros.forEach((o, id) => {
+          if (o.cena === cena.id && o.hp > 0 && agora - o.visto < 9500 && !ehDoGrupo(id)) {
+            considerar(o.tx, o.ty - 8);
+          }
+        });
+      }
+      return melhor;
+    };
+
+    const mirar = (alcance: number, movX: number, movY: number): [number, number] => {
+      const alvo = buscarAlvo(alcance);
+      let dx = alvo ? alvo.x - p.x : movX;
+      let dy = alvo ? alvo.y - (p.y - 8) : movY;
+      let len = Math.hypot(dx, dy);
+      if (len <= 0.15) {
+        [dx, dy] = ultimaDirecaoMira;
+        len = 1;
+      }
+      const direcao: [number, number] = [dx / len, dy / len];
+      ultimaDirecaoMira = direcao;
+      p.dir = Math.abs(direcao[0]) > Math.abs(direcao[1])
+        ? (direcao[0] < 0 ? 1 : 3) : (direcao[1] < 0 ? 2 : 0);
+      return direcao;
+    };
     const sincronizarGrupoUI = () => {
       setMembrosGrupo([...grupoMembros]);
       setConviteGrupo(conviteAtual ? { ...conviteAtual } : null);
@@ -2819,7 +2879,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (!estaNaZonaSegura(cena.id)) {
         outros.forEach((o, id) => {
           if (o.cena !== cena.id || ehDoGrupo(id)) return;
-          const dx = o.x - ox, dy = o.y - 8 - oy;
+          const dx = o.tx - ox, dy = o.ty - 8 - oy;
           const dist = Math.hypot(dx, dy);
           if (dist <= alcance + 6 && (dist < 10 || (dx * dirX + dy * dirY) / dist >= cosMin)) {
             const { dano, crit } = rolarDano(multDano);
@@ -2865,7 +2925,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (!estaNaZonaSegura(cena.id)) {
         outros.forEach((o, id) => {
           if (o.cena !== cena.id || ehDoGrupo(id)) return;
-          if (noRaio(o.x, o.y - 8, 6)) {
+          if (noRaio(o.tx, o.ty - 8, 6)) {
             const { dano, crit } = rolarDano(multDano);
             enviarHit(id, o, dano, crit, empurrao, ox, oy);
           }
@@ -3838,6 +3898,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (livre(p.x - 5, ny) && livre(p.x + 5, ny)) p.y = ny;
         p.passo += dt * (12 * (velBase / 88));
         p.dir = Math.abs(mx) > Math.abs(my) ? (mx < 0 ? 1 : 3) : (my < 0 ? 2 : 0);
+        ultimaDirecaoMira = [mx / len, my / len];
         if (p.buffVel > 0 && Math.random() < dt * 10 && parts.length < MAX_PARTS) {
           parts.push({ x: p.x, y: p.y - 4, vx: (Math.random() - .5) * 18, vy: -12, vida: 0.25, cor: '#5eead4', tam: 2 });
         }
@@ -3896,14 +3957,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       let emMapaAberto = naVila || naLand;
       let bossAtual = obterBossDaCena(cena.id);
 
-      const frenteAtual = DIR_VETOR[p.dir] || DIR_VETOR[0];
       if (emMapaAberto && !pausado) {
         if ((botoes.current.atacar || k[' ']) && p.ataque <= 0) {
           const armaAtual = st.arma;
           const velArma = armaAtual?.velocidade || 1;
           const empExtra = st.bonusEmpurrao;
-          const fx = frenteAtual[0], fy = frenteAtual[1];
           const classeAtual = est.classe || 'espada';
+          const alcanceArma = armaAtual?.alcance || (classeAtual === 'arco' ? 115 : classeAtual === 'cajado' ? 100 : 24);
+          const alcanceBasico = classeAtual === 'martelo' ? alcanceArma + 18
+            : classeAtual === 'espada' ? alcanceArma + 8 : alcanceArma;
+          const [fx, fy] = mirar(alcanceBasico, mx, my);
 
           if (classeAtual === 'arco') {
             p.ataque = Math.max(0.22, 0.4 / velArma);
@@ -3968,7 +4031,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             }
           } else {
             p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
-            usarSkill(skillsEq[0], frenteAtual);
+            usarSkill(skillsEq[0], mirar(ALCANCE_MIRA_SKILL[skillsEq[0].id] ?? 58, mx, my));
           }
         }
         if ((botoes.current.skill2 || k.e) && p.cd2 <= 0) {
@@ -3979,9 +4042,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             }
           } else {
             p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
-            usarSkill(skillsEq[1], frenteAtual);
+            usarSkill(skillsEq[1], mirar(ALCANCE_MIRA_SKILL[skillsEq[1].id] ?? 58, mx, my));
           }
         }
+      }
+
+      if (emMapaAberto && !pausado) {
+        const classeAtual = est.classe || 'espada';
+        const alcanceArma = st.arma?.alcance || (classeAtual === 'arco' ? 115 : classeAtual === 'cajado' ? 100 : 24);
+        const alcanceBasico = classeAtual === 'martelo' ? alcanceArma + 18
+          : classeAtual === 'espada' ? alcanceArma + 8 : alcanceArma;
+        alvoMarcado = buscarAlvo(Math.max(alcanceBasico,
+          ALCANCE_MIRA_SKILL[skillsEq[0].id] ?? 0, ALCANCE_MIRA_SKILL[skillsEq[1].id] ?? 0));
+      } else {
+        alvoMarcado = null;
       }
 
       // Rajadas multi-golpe (Rufo / Dedilhado)
@@ -5156,6 +5230,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       desenharOutros(ents, agora, dt, camX, camY);
       enviar(agora);
       ents.sort((a, b) => a.y - b.y).forEach(e => e.d());
+      if (alvoMarcado && alvoMarcado.x >= camX && alvoMarcado.x <= camX + VW
+        && alvoMarcado.y >= camY && alvoMarcado.y <= camY + VH) {
+        c.strokeStyle = 'rgba(250,204,21,0.82)';
+        c.lineWidth = 1;
+        c.beginPath();
+        c.arc(alvoMarcado.x, alvoMarcado.y + 8, 10, 0, Math.PI * 2);
+        c.stroke();
+      }
 
       // Balões de fala do Chat sobre os personagens (por ~5s)
       if (meuBalao) {

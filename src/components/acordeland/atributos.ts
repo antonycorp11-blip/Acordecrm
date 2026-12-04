@@ -53,9 +53,10 @@ export function migrarCurvaXp() {
     const CHAVE = 'accordland_v1';
     const sv = JSON.parse(localStorage.getItem(CHAVE) || 'null');
     if (!sv) return;
-    // só o dono (Aquilles): os demais jogadores ficam exatamente como estão
+    // só o dono (Aquilles) e o Gustavo (subiu muito na curva antiga); os demais ficam como estão
     const usuario = JSON.parse(localStorage.getItem('acorde_user') || '{}');
-    if (!String(usuario?.nome || '').toLowerCase().includes('aquilles')) return;
+    const nomeUsuario = String(usuario?.nome || '').toLowerCase();
+    if (!nomeUsuario.includes('aquilles') && !nomeUsuario.includes('gustavo arruda')) return;
     const nivelAntigo = Math.max(1, Math.floor(Number(sv.nivel) || 1));
     // nível alto da curva antiga (chegar a 60 na curva nova levaria muito tempo): converte
     if (nivelAntigo < 60) return;

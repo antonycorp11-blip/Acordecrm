@@ -25,10 +25,10 @@ export const CORES_CASA = [
 ] as const;
 
 export const ETAPAS_CASA: { nome: string; custo: CustoRecursos; minutos: number }[] = [
-  { nome: 'Fundação e chão', custo: { madeira: 40, pedra: 30 }, minutos: 10 },
-  { nome: 'Paredes', custo: { madeira: 80, pedra: 60 }, minutos: 30 },
-  { nome: 'Telhado', custo: { madeira: 60, ferro: 20 }, minutos: 30 },
-  { nome: 'Porta e janelas', custo: { madeira: 20, cristal: 10 }, minutos: 15 },
+  { nome: 'Fundação e chão', custo: { madeira: 40, pedra: 30 }, minutos: 2 },
+  { nome: 'Paredes', custo: { madeira: 80, pedra: 60 }, minutos: 5 },
+  { nome: 'Telhado', custo: { madeira: 60, ferro: 20 }, minutos: 5 },
+  { nome: 'Porta e janelas', custo: { madeira: 20, cristal: 10 }, minutos: 3 },
 ];
 
 export function lerCasa(lote?: LoteServidor | null): CasaEstado {

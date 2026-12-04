@@ -1,3 +1,4 @@
+import { xpParaNivel } from './atributos';
 // Monstros variados por Land e Região: níveis, comportamentos, elites dourados e desenho leve.
 // Zero shadowBlur e baixo custo para rodar liso em Android fraco.
 
@@ -262,7 +263,8 @@ function calcularStatusPorNivel(
   let hp = (34 + n * 24 + n * n * 1.25) * def.hpMult;
   let dano = (7 + n * 2.1) * def.danoMult;
   // XP reduzido para progressão mais longa (horas/dias); moedas continuam generosas
-  let xp = ehLandMapa ? (4 + n * 1.4) * multLandXp * def.xpMult : (2 + n * 0.8) * def.xpMult;
+  // XP proporcional ao que o nível do monstro exige (~35 monstros comuns por nível nas lands)
+  let xp = ehLandMapa ? xpParaNivel(n) * 0.028 * multLandXp * def.xpMult : xpParaNivel(n) * 0.01 * def.xpMult;
   let coins = ehLandMapa ? (8 + n * 3.2) * multLandCoins : 5 + n * 1.8;
 
   if (!ehLandMapa) {
@@ -279,7 +281,7 @@ function calcularStatusPorNivel(
   if (elite) {
     hp *= 2.2;
     dano *= 1.35;
-    xp *= 2.0;
+    xp *= 2.6;
     coins *= 2.8;
   }
   if (invocadoBoss) {
