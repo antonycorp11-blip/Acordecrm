@@ -87,97 +87,58 @@ export function desenharArmaInstrumento(
   brilhoRaridade(c, arma.raridade, mx, my, s, agora, lado > 0 ? -3 : -8, -13, 11, 16);
 
   const fmt = arma.formato;
+  // armas maiores (e maiores ainda nas raridades altas) para ficarem visíveis na mão
+  if (arma.classe !== 'espada') s *= ({ comum: 1.25, incomum: 1.3, rara: 1.4, epica: 1.55, lendaria: 1.7 } as Record<string, number>)[arma.raridade] || 1.3;
 
   // =========================================================================
   // 1) TECLAS (espada) — Teclado / Keytar / Sintetizador / Piano de Cauda
   // =========================================================================
   if (arma.classe === 'espada') {
-    const dx = atacando ? lado * 2 : 0;
+    // Espadas-teclado GRANDES: cada formato tem comprimento, largura e silhueta próprios
+    const dims: Record<string, { L: number; W: number }> = {
+      teclado_compacto: { L: 16, W: 5 }, teclado_2oit: { L: 20, W: 6 }, keytar: { L: 21, W: 6 },
+      sintetizador: { L: 23, W: 7 }, piano_cauda: { L: 27, W: 8 },
+    };
+    const { L, W } = dims[fmt] || dims.teclado_2oit;
     const horiz = atacando && (dir === 1 || dir === 3);
-
-    if (horiz) {
-      // Golpe horizontal mostrando teclas brancas e pretas na lâmina!
-      const lx = lado > 0 ? 0 : -13;
-      R(lx - 1, -3.5, 14, 6, CONT);
-      R(lx, -3, 13, 5, cor);
-      // Teclas brancas
-      R(lx + 1, -2, 11, 3, '#ffffff');
-      // Divisórias e teclas pretas
-      for (let i = 0; i < 4; i++) {
-        R(lx + 2 + i * 2.5, -2, 1.2, 1.8, '#111827');
-      }
-      R(lado > 0 ? -2 : 0, -2, 2.5, 3, escuro);
-      return;
-    }
-
-    // Cabo / empunhadura
-    R(dx - 1, -0.5, 3, 3.5, '#5d3519');
-
+    // desenha a lâmina num sistema local (u = ao longo da lâmina, v = largura), depois gira
+    const P = (u: number, v: number, du: number, dv: number, corFill: string) => {
+      if (horiz) R(lado > 0 ? u : -u - du, v - W / 2 - 1, du, dv, corFill);
+      else R(v - W / 2 + 0.5, -u - du, dv, du, corFill);
+    };
+    // cabo e pomo
+    P(-4, W / 2 - 1, 4, 2, '#5d3519'); P(-5, W / 2 - 1.5, 1.5, 3, escuro);
+    // guarda (cruzeta) — maior nas raridades altas
+    const gw = W + (arma.raridade === 'lendaria' ? 6 : arma.raridade === 'epica' ? 4 : 2);
+    P(-0.5, W / 2 - gw / 2 - 0.5, 2.5, gw + 1, CONT); P(0, W / 2 - gw / 2, 1.5, gw, cor);
+    // corpo da lâmina
+    P(1.5, -0.5, L + 1, W + 1, CONT);
+    const corCorpo = fmt === 'piano_cauda' ? '#111827' : fmt === 'sintetizador' ? '#334155' : fmt === 'keytar' ? cor : escuro;
+    P(2, 0, L, W, corCorpo);
+    // teclas brancas com divisórias + pretas no padrão 2-3
+    const tw = fmt === 'piano_cauda' ? W - 3 : W - 2;
+    P(3, 1, L - 3, tw, '#f8fafc');
+    for (let k = 0; k < Math.floor((L - 3) / 2); k++) P(3.8 + k * 2, 1, 0.4, tw, '#cbd5e1');
+    const padrao = [1, 1, 0, 1, 1, 1, 0];
+    for (let k = 0; k < Math.floor((L - 4) / 2); k++) if (padrao[k % 7]) P(4.6 + k * 2, 1, 1, tw * 0.6, '#0f172a');
     if (fmt === 'keytar') {
-      // Keytar angular com braço inclinado + teclas brancas e pretas
-      R(dx - 2, -2, 6, 3, CONT);
-      R(dx - 1.5, -1.5, 5, 2, escuro);
-      // Corpo angular
-      R(dx - 2.5, -11, 6.5, 10, CONT);
-      R(dx - 2, -10.5, 5.5, 9, cor);
-      R(dx + (lado > 0 ? 2 : -4.5), -13, 3, 5, CONT);
-      R(dx + (lado > 0 ? 2.5 : -4), -12.5, 2, 4, claro);
-      // Teclas brancas + pretas visíveis
-      R(dx - 1.5, -9.5, 3.8, 7.5, '#ffffff');
-      R(dx - 1.5, -9, 2, 1, '#111827');
-      R(dx - 1.5, -7, 2, 1, '#111827');
-      R(dx - 1.5, -5, 2, 1, '#111827');
-      R(dx - 1.5, -3, 2, 1, '#111827');
+      // cabeça angular com botões e alça
+      P(L + 1, -1.5, 4, W + 3, CONT); P(L + 1.5, -1, 3, W + 2, claro);
+      P(L + 2.3, 0.5, 1, 1, '#ef4444'); P(L + 2.3, 2.5, 1, 1, '#22c55e');
+      P(4, W, L - 6, 1, escuro);
     } else if (fmt === 'sintetizador') {
-      // Sintetizador largo com knobs luminosos + 2 fileiras de teclas
-      R(dx - 3.5, -12.5, 8, 12, CONT);
-      R(dx - 3, -12, 7, 11, cor);
-      R(dx - 3, -12, 7, 2.5, escuro);
-      // Knobs/botões brilhantes no topo
-      R(dx - 2, -11.5, 1.2, 1.2, '#38bdf8');
-      R(dx, -11.5, 1.2, 1.2, '#facc15');
-      R(dx + 2, -11.5, 1.2, 1.2, '#f472b6');
-      // Teclas brancas e pretas
-      R(dx - 2, -9, 5, 7.5, '#ffffff');
-      for (let ky = -8.5; ky <= -2.5; ky += 2) {
-        R(dx - 2, ky, 2.4, 1, '#111827');
-      }
+      // fileira de botões e cabos pendurados
+      for (let k = 0; k < 4; k++) P(L - 6 + k * 1.6, W - 1.6, 1, 1, ['#f43f5e', '#facc15', '#22d3ee', '#a3e635'][k]);
+      P(6, W + 0.5, 1, 3, '#f97316'); P(10, W + 0.5, 1, 4, '#22d3ee'); P(14, W + 0.5, 1, 2.5, '#a855f7');
     } else if (fmt === 'piano_cauda') {
-      // Piano de cauda em miniatura com tampa dourada erguida + teclas
-      R(dx - 3, -2, 7, 2.5, CONT);
-      R(dx - 2.5, -1.5, 6, 1.5, escuro);
-      // Corpo curvo da cauda
-      R(dx - 3.5, -13.5, 8.5, 12, CONT);
-      R(dx - 3, -13, 7.5, 11, cor);
-      // Tampa aberta (asa)
-      R(dx + (lado > 0 ? 2.5 : -5.5), -14, 3.5, 9, CONT);
-      R(dx + (lado > 0 ? 3 : -5), -13.5, 2.5, 8, claro);
-      // Teclas brancas + pretas
-      R(dx - 2, -11.5, 4.5, 8.5, '#ffffff');
-      R(dx - 2, -11, 2.3, 1.1, '#111827');
-      R(dx - 2, -9, 2.3, 1.1, '#111827');
-      R(dx - 2, -6.5, 2.3, 1.1, '#111827');
-      R(dx - 2, -4.5, 2.3, 1.1, '#111827');
-    } else if (fmt === 'teclado_compacto') {
-      // Escaleta / teclado fino com bocal lateral
-      R(dx - 2, -11.5, 5, 11, CONT);
-      R(dx - 1.5, -11, 4, 10, cor);
-      R(dx + (lado > 0 ? 2 : -3.5), -2.5, 2, 1.5, claro);
-      R(dx - 1, -10, 3, 8, '#ffffff');
-      R(dx - 1, -9.5, 1.5, 1, '#111827');
-      R(dx - 1, -7.5, 1.5, 1, '#111827');
-      R(dx - 1, -5.5, 1.5, 1, '#111827');
-      R(dx - 1, -3.5, 1.5, 1, '#111827');
+      // tampa de piano curva na ponta, frisos dourados
+      P(L + 1, -0.5, 3, W + 1, CONT); P(L + 1.5, 0, 2.5, W - 2, '#111827'); P(L + 4, 0.5, 1.5, W - 4, '#111827');
+      P(2, 0, L, 0.8, claro); P(2, W - 0.8, L, 0.8, claro);
     } else {
-      // teclado_2oit (comum): lâmina reta de 2 oitavas
-      R(dx - 2.5, -12, 5.5, 11.5, CONT);
-      R(dx - 2, -11.5, 4.5, 10.5, cor);
-      R(dx - 1.5, -10.5, 3.5, 8.5, '#ffffff');
-      R(dx - 1.5, -10, 1.8, 1, '#111827');
-      R(dx - 1.5, -8, 1.8, 1, '#111827');
-      R(dx - 1.5, -5.5, 1.8, 1, '#111827');
-      R(dx - 1.5, -3.5, 1.8, 1, '#111827');
+      P(2, 0, L, 0.8, claro);
     }
+    // ponta
+    P(L + 1.5, 0.5, 1, W - 1, claro);
     return;
   }
 
@@ -430,7 +391,7 @@ function estiloAuraTop5(pos: number): EstiloAura | null {
   return null;
 }
 
-// Anel luminoso leve no chão sob os pés do personagem (desenhar ANTES do boneco)
+// Aura no chão (desenhar ANTES do boneco): disco de luz, dois anéis girando com runas e colunas de luz
 export function desenharAuraBaseTop5(
   c: CanvasRenderingContext2D,
   pos: number,
@@ -440,27 +401,37 @@ export function desenharAuraBaseTop5(
 ): void {
   const est = estiloAuraTop5(pos);
   if (!est) return;
-  const pulso = Math.sin(agora / 220) * 1.3;
-  const rx = 9.5 + pulso;
-  const ry = 4.2 + pulso * 0.45;
-
+  const forte = pos === 1 ? 1 : pos <= 3 ? 0.8 : 0.6;
+  const pulso = Math.sin(agora / 240);
+  const rx = 13 + pulso * 1.2, ry = 5.5 + pulso * 0.5;
   c.save();
-  c.globalAlpha = 0.24;
-  c.fillStyle = est.anel;
-  c.beginPath();
-  c.ellipse(x, y - 0.5, rx, ry, 0, 0, Math.PI * 2);
-  c.fill();
-
-  c.globalAlpha = 0.82;
-  c.strokeStyle = est.anel;
-  c.lineWidth = pos === 1 ? 1.8 : 1.3;
-  c.beginPath();
-  c.ellipse(x, y - 0.5, rx, ry, 0, 0, Math.PI * 2);
-  c.stroke();
+  // disco de luz
+  const g = c.createRadialGradient(x, y, 1, x, y, rx + 4);
+  g.addColorStop(0, est.part1); g.addColorStop(1, 'rgba(0,0,0,0)');
+  c.globalAlpha = 0.45 * forte; c.fillStyle = g;
+  c.beginPath(); c.ellipse(x, y, rx + 4, ry + 2, 0, 0, Math.PI * 2); c.fill();
+  // anéis com tracejado girando em sentidos opostos (efeito de runas)
+  c.globalAlpha = 0.95 * forte; c.strokeStyle = est.anel; c.lineWidth = pos === 1 ? 1.6 : 1.2;
+  c.setLineDash([3, 2]); c.lineDashOffset = -agora / 60;
+  c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); c.stroke();
+  c.strokeStyle = est.part2; c.lineDashOffset = agora / 45;
+  c.beginPath(); c.ellipse(x, y, rx - 4, ry - 1.8, 0, 0, Math.PI * 2); c.stroke();
+  c.setLineDash([]);
+  // colunas de luz subindo do anel
+  const qtd = pos === 1 ? 6 : 4;
+  for (let i = 0; i < qtd; i++) {
+    const ang = agora / 900 + i * (Math.PI * 2 / qtd);
+    const px = x + Math.cos(ang) * rx, py = y + Math.sin(ang) * ry;
+    const h = 10 + ((agora / 18 + i * 37) % 14);
+    const lg = c.createLinearGradient(px, py, px, py - h);
+    lg.addColorStop(0, est.anel); lg.addColorStop(1, 'rgba(0,0,0,0)');
+    c.globalAlpha = 0.55 * forte; c.fillStyle = lg;
+    c.fillRect(Math.round(px - 1), Math.round(py - h), 2, h);
+  }
   c.restore();
 }
 
-// Partículas sutis + coroa dourada para 1º lugar (desenhar APÓS o boneco)
+// Topo (desenhar APÓS o boneco): notas e brilhos orbitando + coroa animada no 1º
 export function desenharAuraTopoTop5(
   c: CanvasRenderingContext2D,
   pos: number,
@@ -470,39 +441,40 @@ export function desenharAuraTopoTop5(
 ): void {
   const est = estiloAuraTop5(pos);
   if (!est) return;
-
-  // 3 partículas leves subindo/orbitando ao redor do personagem
-  const t = agora / 340;
-  const qtd = pos === 1 ? 4 : 3;
+  const qtd = pos === 1 ? 6 : pos <= 3 ? 4 : 3;
   for (let i = 0; i < qtd; i++) {
-    const fase = (t + i * (6.28 / qtd)) % 6.28;
-    const cicloY = ((agora / 900 + i * 0.33) % 1);
-    const px = Math.round(x + Math.cos(fase) * 8.5);
-    const py = Math.round(y - 2 - cicloY * 22);
-    c.fillStyle = i % 2 === 0 ? est.part1 : est.part2;
-    c.fillRect(px, py, 1.5, 1.5);
+    const ang = agora / 520 + i * (Math.PI * 2 / qtd);
+    const px = Math.round(x + Math.cos(ang) * 11);
+    const py = Math.round(y - 12 + Math.sin(ang) * 5 - ((agora / 700 + i * .2) % 1) * 6);
+    const frente = Math.sin(ang) > 0;
+    c.globalAlpha = frente ? 1 : 0.55;
+    c.fillStyle = i % 2 ? est.part2 : est.part1;
+    if (i % 3 === 0) { // notinha
+      c.fillRect(px, py, 2, 2); c.fillRect(px + 1.5, py - 4, 1, 4); c.fillRect(px + 1.5, py - 4, 2, 1);
+    } else { // brilho em cruz
+      c.fillRect(px, py - 1, 1, 3); c.fillRect(px - 1, py, 3, 1);
+    }
   }
-
-  // Coroa dourada flutuante para o 1º lugar
+  c.globalAlpha = 1;
   if (est.coroa) {
-    const fl = Math.sin(agora / 260) * 1.1;
-    const cx = Math.round(x);
-    const cy = Math.round(y - 29 + fl);
+    const fl = Math.sin(agora / 260) * 1.2;
+    const cx = Math.round(x), cy = Math.round(y - 31 + fl);
+    // halo atrás da coroa
+    const g = c.createRadialGradient(cx, cy - 3, 1, cx, cy - 3, 10);
+    g.addColorStop(0, 'rgba(253,224,71,.65)'); g.addColorStop(1, 'rgba(253,224,71,0)');
+    c.fillStyle = g; c.fillRect(cx - 10, cy - 13, 20, 20);
     c.fillStyle = CONT;
-    c.fillRect(cx - 5, cy - 4, 10, 5);
-    c.fillRect(cx - 5, cy - 6, 3, 2);
-    c.fillRect(cx - 1.5, cy - 7, 3, 3);
-    c.fillRect(cx + 2, cy - 6, 3, 2);
-
+    c.fillRect(cx - 6, cy - 4, 12, 5); c.fillRect(cx - 6, cy - 7, 3, 3); c.fillRect(cx - 1.5, cy - 8, 3, 4); c.fillRect(cx + 3, cy - 7, 3, 3);
     c.fillStyle = '#facc15';
-    c.fillRect(cx - 4, cy - 3, 8, 3);
-    c.fillRect(cx - 4, cy - 5, 2, 2);
-    c.fillRect(cx - 1, cy - 6, 2, 3);
-    c.fillRect(cx + 2, cy - 5, 2, 2);
-
-    c.fillStyle = '#fef9c3';
-    c.fillRect(cx - 1, cy - 5, 1, 2);
-    c.fillStyle = '#ef4444';
-    c.fillRect(cx - 0.5, cy - 2, 1.5, 1.5);
+    c.fillRect(cx - 5, cy - 3, 10, 3); c.fillRect(cx - 5, cy - 6, 2, 3); c.fillRect(cx - 1, cy - 7, 2, 4); c.fillRect(cx + 3, cy - 6, 2, 3);
+    c.fillStyle = '#fef9c3'; c.fillRect(cx - 5, cy - 3, 10, 1);
+    c.fillStyle = '#ef4444'; c.fillRect(cx - 0.5, cy - 2, 1.5, 1.5);
+    c.fillStyle = '#22d3ee'; c.fillRect(cx - 4, cy - 2, 1.2, 1.2); c.fillRect(cx + 3, cy - 2, 1.2, 1.2);
+    if (Math.sin(agora / 150) > 0.6) { c.fillStyle = '#ffffff'; c.fillRect(cx + 4, cy - 8, 1, 1); }
+  } else if (pos <= 3) {
+    // 2º e 3º: diadema simples flutuante
+    const cy = Math.round(y - 29 + Math.sin(agora / 280));
+    c.fillStyle = CONT; c.fillRect(x - 5, cy - 1, 10, 3);
+    c.fillStyle = est.anel; c.fillRect(x - 4, cy, 8, 1.2); c.fillRect(x - 0.5, cy - 2, 1.2, 2);
   }
 }
