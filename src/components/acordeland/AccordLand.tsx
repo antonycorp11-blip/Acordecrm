@@ -6134,6 +6134,21 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     onAbrir(n.acao);
   };
 
+  // Foto do personagem para a Arena: confere a cada 3 s e só envia quando muda (hooks precisam ficar antes de qualquer return)
+  const perfilArenaRef = useRef<{ json: string; id: string } | null>(null);
+  const perfilArenaEnviadoRef = useRef('');
+  useEffect(() => {
+    const i = window.setInterval(() => {
+      const p = perfilArenaRef.current;
+      if (!p) return;
+      const chave = `${p.id}|${p.json}`;
+      if (chave === perfilArenaEnviadoRef.current) return;
+      perfilArenaEnviadoRef.current = chave;
+      try { void registrarPerfilArena(JSON.parse(p.json), p.id); } catch { /* */ }
+    }, 3000);
+    return () => window.clearInterval(i);
+  }, []);
+
   const raiz = 'fixed inset-0 z-[9999] bg-[#14100d] text-white select-none overflow-hidden';
   const estiloRaiz = { touchAction: 'none' as const, WebkitUserSelect: 'none' as const, fontFamily: "'DM Sans', Arial, sans-serif" };
   const seguro = { paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))' };
@@ -6162,21 +6177,6 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       </div>
     );
   }
-
-  // Foto do personagem para a Arena: confere a cada 3 s e só envia quando muda (hooks precisam ficar antes de qualquer return)
-  const perfilArenaRef = useRef<{ json: string; id: string } | null>(null);
-  const perfilArenaEnviadoRef = useRef('');
-  useEffect(() => {
-    const i = window.setInterval(() => {
-      const p = perfilArenaRef.current;
-      if (!p) return;
-      const chave = `${p.id}|${p.json}`;
-      if (chave === perfilArenaEnviadoRef.current) return;
-      perfilArenaEnviadoRef.current = chave;
-      try { void registrarPerfilArena(JSON.parse(p.json), p.id); } catch { /* */ }
-    }, 3000);
-    return () => window.clearInterval(i);
-  }, []);
 
   if (criando) {
     const salvoEditor = lerJSON<Salvo>(CHAVE);
