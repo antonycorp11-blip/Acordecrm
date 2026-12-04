@@ -335,7 +335,7 @@ export const ARMAS: ArmaDef[] = [
     cor: '#4ade80',
     corDetalhe: '#bbf7d0',
     nivelMin: 3,
-    moedas: 60,
+    moedas: 12_000,
     itensRaid: { fragmento_clave: 1 },
   },
   {
@@ -352,7 +352,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#bae6fd',
     brilho: '#7dd3fc',
     nivelMin: 5,
-    moedas: 140,
+    moedas: 50_000,
     itensRaid: { fragmento_clave: 2, cristal_ressonancia: 1 },
   },
   {
@@ -369,7 +369,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#e879f9',
     brilho: '#d8b4fe',
     nivelMin: 8,
-    moedas: 280,
+    moedas: 200_000,
     itensRaid: { fragmento_clave: 3, cristal_ressonancia: 2 },
   },
   {
@@ -386,7 +386,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#fef08a',
     brilho: '#fde047',
     nivelMin: 12,
-    moedas: 500,
+    moedas: 500_000,
     itensRaid: { fragmento_clave: 5, cristal_ressonancia: 3, corda_encantada: 2 },
   },
 
@@ -420,7 +420,7 @@ export const ARMAS: ArmaDef[] = [
     cor: '#4ade80',
     corDetalhe: '#bbf7d0',
     nivelMin: 3,
-    moedas: 60,
+    moedas: 12_000,
     itensRaid: { corda_encantada: 1 },
   },
   {
@@ -437,7 +437,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#bae6fd',
     brilho: '#7dd3fc',
     nivelMin: 5,
-    moedas: 140,
+    moedas: 50_000,
     itensRaid: { corda_encantada: 2, fragmento_clave: 1 },
   },
   {
@@ -454,7 +454,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#e879f9',
     brilho: '#d8b4fe',
     nivelMin: 8,
-    moedas: 280,
+    moedas: 200_000,
     itensRaid: { corda_encantada: 3, cristal_ressonancia: 2 },
   },
   {
@@ -471,7 +471,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#fef08a',
     brilho: '#fde047',
     nivelMin: 12,
-    moedas: 500,
+    moedas: 500_000,
     itensRaid: { corda_encantada: 5, cristal_ressonancia: 3, fragmento_clave: 2 },
   },
 
@@ -505,7 +505,7 @@ export const ARMAS: ArmaDef[] = [
     cor: '#4ade80',
     corDetalhe: '#bbf7d0',
     nivelMin: 3,
-    moedas: 60,
+    moedas: 12_000,
     itensRaid: { cristal_ressonancia: 1 },
   },
   {
@@ -522,7 +522,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#bae6fd',
     brilho: '#7dd3fc',
     nivelMin: 5,
-    moedas: 140,
+    moedas: 50_000,
     itensRaid: { cristal_ressonancia: 2, fragmento_clave: 1 },
   },
   {
@@ -539,7 +539,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#e879f9',
     brilho: '#d8b4fe',
     nivelMin: 8,
-    moedas: 280,
+    moedas: 200_000,
     itensRaid: { cristal_ressonancia: 3, corda_encantada: 2 },
   },
   {
@@ -556,7 +556,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#fef08a',
     brilho: '#fde047',
     nivelMin: 12,
-    moedas: 500,
+    moedas: 500_000,
     itensRaid: { cristal_ressonancia: 5, fragmento_clave: 3, pele_tambor: 2 },
   },
 
@@ -590,7 +590,7 @@ export const ARMAS: ArmaDef[] = [
     cor: '#4ade80',
     corDetalhe: '#bbf7d0',
     nivelMin: 3,
-    moedas: 60,
+    moedas: 12_000,
     itensRaid: { pele_tambor: 1 },
   },
   {
@@ -607,7 +607,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#bae6fd',
     brilho: '#7dd3fc',
     nivelMin: 5,
-    moedas: 140,
+    moedas: 50_000,
     itensRaid: { pele_tambor: 2, fragmento_clave: 1 },
   },
   {
@@ -624,7 +624,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#e879f9',
     brilho: '#d8b4fe',
     nivelMin: 8,
-    moedas: 280,
+    moedas: 200_000,
     itensRaid: { pele_tambor: 3, cristal_ressonancia: 2 },
   },
   {
@@ -641,7 +641,7 @@ export const ARMAS: ArmaDef[] = [
     corDetalhe: '#fef08a',
     brilho: '#fde047',
     nivelMin: 12,
-    moedas: 500,
+    moedas: 500_000,
     itensRaid: { pele_tambor: 5, cristal_ressonancia: 3, corda_encantada: 2 },
   },
 ];
@@ -676,7 +676,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 2.1,
     descricao: 'Corte veloz em cone largo que empurra inimigos à frente.',
     nivelMin: 2,
-    moedas: 45,
+    moedas: 8_000,
     itensRaid: {},
   },
   laminas_oitava: {
@@ -690,7 +690,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 3.6,
     descricao: 'Giro cortante de 360° que acerta todos ao redor.',
     nivelMin: 4,
-    moedas: 95,
+    moedas: 25_000,
     itensRaid: { fragmento_clave: 1 },
   },
   escudo_fermata: {
@@ -704,7 +704,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.0,
     descricao: 'Cura 32% da vida e afasta inimigos com pulso defensivo.',
     nivelMin: 6,
-    moedas: 150,
+    moedas: 60_000,
     itensRaid: { fragmento_clave: 2 },
   },
   golpe_fortissimo: {
@@ -718,7 +718,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 4.8,
     descricao: 'Espadada poderosa que causa alto dano e atordoa.',
     nivelMin: 8,
-    moedas: 220,
+    moedas: 120_000,
     itensRaid: { fragmento_clave: 2, cristal_ressonancia: 2 },
   },
   tempestade_clave: {
@@ -733,7 +733,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.2,
     descricao: 'Dispara 8 notas cortantes em círculo ao seu redor.',
     nivelMin: 11,
-    moedas: 340,
+    moedas: 250_000,
     itensRaid: { fragmento_clave: 4, cristal_ressonancia: 3 },
   },
 
@@ -750,7 +750,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 2.0,
     descricao: 'Flecha veloz que perfura todos os inimigos na linha.',
     nivelMin: 2,
-    moedas: 45,
+    moedas: 8_000,
     itensRaid: {},
   },
   chuva_notas: {
@@ -764,7 +764,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 3.8,
     descricao: 'Dispara 5 flechas musicais em leque amplo.',
     nivelMin: 5,
-    moedas: 120,
+    moedas: 40_000,
     itensRaid: { corda_encantada: 2 },
   },
   armadilha_acorde: {
@@ -778,7 +778,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 5.2,
     descricao: 'Cria campo musical que dá dano contínuo e desacelera inimigos.',
     nivelMin: 7,
-    moedas: 190,
+    moedas: 90_000,
     itensRaid: { corda_encantada: 2, cristal_ressonancia: 1 },
   },
   disparo_crescendo: {
@@ -792,7 +792,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 5.6,
     descricao: 'Raio perfurante de longo alcance com dano devastador.',
     nivelMin: 10,
-    moedas: 320,
+    moedas: 220_000,
     itensRaid: { corda_encantada: 4, cristal_ressonancia: 3 },
   },
 
@@ -808,7 +808,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 2.2,
     descricao: 'Lança 3 bolas de energia arcana em leque à frente.',
     nivelMin: 2,
-    moedas: 45,
+    moedas: 8_000,
     itensRaid: {},
   },
   canto_curativo: {
@@ -822,7 +822,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.0,
     descricao: 'Cura 30% da vida e aumenta sua velocidade por 4s.',
     nivelMin: 4,
-    moedas: 95,
+    moedas: 25_000,
     itensRaid: { cristal_ressonancia: 1 },
   },
   eco_arcano: {
@@ -836,7 +836,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 5.0,
     descricao: 'Zona mágica no chão que pulsa causando dano contínuo.',
     nivelMin: 6,
-    moedas: 150,
+    moedas: 60_000,
     itensRaid: { cristal_ressonancia: 2 },
   },
   falsete_astral: {
@@ -850,7 +850,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 4.8,
     descricao: 'Onda vocal poderosa que atordoa e afasta inimigos.',
     nivelMin: 8,
-    moedas: 220,
+    moedas: 120_000,
     itensRaid: { cristal_ressonancia: 2, fragmento_clave: 2 },
   },
   coro_celestial: {
@@ -865,7 +865,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.5,
     descricao: '8 esferas celestiais em todas as direções + cura leve.',
     nivelMin: 11,
-    moedas: 350,
+    moedas: 250_000,
     itensRaid: { cristal_ressonancia: 4, fragmento_clave: 3 },
   },
 
@@ -881,7 +881,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 2.5,
     descricao: 'Martelada no chão que arremessa inimigos para longe.',
     nivelMin: 2,
-    moedas: 45,
+    moedas: 8_000,
     itensRaid: {},
   },
   batida_sismica: {
@@ -895,7 +895,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 3.9,
     descricao: 'Onda sísmica em cone à frente que atordoa e empurra.',
     nivelMin: 4,
-    moedas: 95,
+    moedas: 25_000,
     itensRaid: { pele_tambor: 1 },
   },
   ritmo_ferro: {
@@ -909,7 +909,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.0,
     descricao: 'Recupera 35% da vida e dá impulso de velocidade.',
     nivelMin: 6,
-    moedas: 150,
+    moedas: 60_000,
     itensRaid: { pele_tambor: 2 },
   },
   solo_trovao: {
@@ -923,7 +923,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 5.2,
     descricao: 'Aura de trovões ao redor que causa dano contínuo.',
     nivelMin: 8,
-    moedas: 220,
+    moedas: 120_000,
     itensRaid: { pele_tambor: 2, cristal_ressonancia: 2 },
   },
   terremoto_compasso: {
@@ -938,7 +938,7 @@ const SKILLS_EXTRAS: Record<string, SkillCatalogo> = {
     recarga: 6.5,
     descricao: 'Explosão colossal ao redor com dano altíssimo e atordoamento.',
     nivelMin: 11,
-    moedas: 350,
+    moedas: 250_000,
     itensRaid: { pele_tambor: 4, cristal_ressonancia: 3 },
   },
 };
@@ -1002,9 +1002,9 @@ export function obterSkillsDaClasse(classe: ClasseId, kit: KitInstrumento): Skil
     add(SKILLS_EXTRAS.golpe_fortissimo);
     add(SKILLS_EXTRAS.tempestade_clave);
   } else if (classe === 'arco') {
-    add(converterSkillInstrumento(KITS_INSTRUMENTOS.violao.skill1, 1, 30, {}));
-    add(converterSkillInstrumento(KITS_INSTRUMENTOS.violao.skill2, 2, 50, {}));
-    add(converterSkillInstrumento(KITS_INSTRUMENTOS.guitarra.skill1, 3, 75, { corda_encantada: 1 }));
+    add(converterSkillInstrumento(KITS_INSTRUMENTOS.violao.skill1, 1, 5_000, {}));
+    add(converterSkillInstrumento(KITS_INSTRUMENTOS.violao.skill2, 2, 10_000, {}));
+    add(converterSkillInstrumento(KITS_INSTRUMENTOS.guitarra.skill1, 3, 18_000, { corda_encantada: 1 }));
     add(SKILLS_EXTRAS.flecha_harmonica);
     add(SKILLS_EXTRAS.chuva_notas);
     add(SKILLS_EXTRAS.armadilha_acorde);

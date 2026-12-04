@@ -1,7 +1,7 @@
 // Rankings próprios da Accord Land, cálculo de Nível de Poder e envio em lotes de progresso.
 
 import { defesaTotal } from './armaduras';
-import type { Atributos } from './atributos';
+import { xpParaNivel, type Atributos } from './atributos';
 import type { ArmaDef } from './classes';
 
 export type AbaRanking = 'xp' | 'kills' | 'pvp' | 'poder';
@@ -334,7 +334,7 @@ export async function enviarProgresso(opcoes: {
   try {
     const sv = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
     const niv = Math.max(1, Math.floor(Number(sv.nivel) || 1));
-    for (let n = 1; n < niv; n++) xpTotal += 40 + n * 30;
+    for (let n = 1; n < niv; n++) xpTotal += xpParaNivel(n);
     xpTotal += inteiroNaoNegativo(sv.xp);
     killsTotal = inteiroNaoNegativo(sv.abatesTotal);
     pvpTotal = inteiroNaoNegativo(sv.pvpTotal);

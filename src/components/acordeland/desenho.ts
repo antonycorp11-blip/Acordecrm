@@ -6,7 +6,17 @@ import { desenharArmaInstrumento } from './armasDesenho';
 import { ARMADURAS } from './armaduras';
 const ARMADURAS_POR_ID = new Map(ARMADURAS.map(a => [a.id, a]));
 
-export type Visual = { pele: string; cabelo: number; corCabelo: string; camisa: string; calca: string; olhos: number; armadura?: { capacete?: string; peito?: string; botas?: string } };
+export type Visual = {
+  pele: string;
+  cabelo: number;
+  corCabelo: string;
+  camisa: string;
+  calca: string;
+  olhos: number;
+  barba?: number;
+  costas?: string;
+  armadura?: { capacete?: string; peito?: string; botas?: string };
+};
 export type Predio = { id: string; nome: string; icone: string; x: number; y: number; w: number; h: number; parede: string; telhado: string };
 export type Npc = { nome: string; fala: string; acao: string; rotulo: string; visual: Visual; x: number; y: number };
 export type Sala = { id: string; nome: string; w: number; h: number; piso: string; parede: string; npcs: Npc[] };
@@ -175,7 +185,7 @@ export const SALAS: Record<string, Sala> = {
     { nome: 'Professor', fala: 'Assista às aulas e libere prêmios!', acao: 'aulas', rotulo: 'Ver vídeo-aulas', visual: npcV('#c68642', 0, '#2b2118', '#ff6b00'), x: 8, y: 4 },
   ] },
   loja: { id: 'loja', nome: 'Loja', w: 14, h: 10, piso: '#a5d6a7', parede: '#d6f5e2', npcs: [
-    { nome: 'Seu Zé', fala: 'Estou arrumando as prateleiras. Volta logo!', acao: 'embreve', rotulo: 'Loja em breve', visual: npcV('#f9d7b5', 4, '#2b2118', '#1b8a4a'), x: 7, y: 4 },
+    { nome: 'Seu Zé', fala: 'Bem-vindo à Loja de Visual! Peles, cabelos, barbas e asas!', acao: 'loja_visual', rotulo: 'Abrir Loja', visual: { ...npcV('#f9d7b5', 12, '#f5f5f5', '#1b8a4a'), olhos: 2, barba: 5 }, x: 7, y: 4 },
   ] },
   magias: { id: 'magias', nome: 'Sala das Magias', w: 16, h: 11, piso: '#4b326d', parede: '#ede7ff', npcs: [
     { nome: 'Arquimaga Clave', fala: 'Quer aprender novas magias e equipar seu grimório?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
@@ -184,12 +194,205 @@ export const SALAS: Record<string, Sala> = {
   casa: { id: 'casa', nome: 'Sua Casa', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [] },
 };
 
+// Acessório de costas: fica atrás quando de frente (dir=0) e bem visível de costas (dir=2) ou de lado (dir=1/3).
+function desenharCostasBoneco(
+  R: (cx: number, cy: number, w: number, h: number, cor: string) => void,
+  costas: string | undefined,
+  dir: number,
+  passo: number,
+) {
+  if (!costas) return;
+  const t = performance.now();
+  const flap = Math.sin(t / 280 + passo) * 1.1;
+  // Quando de lado: desloca para o lado das costas do personagem (dir=1 olha esq -> costas na dir; dir=3 olha dir -> costas na esq)
+  const side = dir === 1 ? 4.5 : dir === 3 ? -4.5 : 0;
+
+  if (costas === 'asas_anjo') {
+    if (dir === 1 || dir === 3) {
+      const sx = dir === 1 ? 9 : -5;
+      R(sx - 0.5, 6.5 + flap, 8.5, 9, CONT);
+      R(sx, 7 + flap, 7.5, 7.5, '#ffffff');
+      R(sx + 1, 9 + flap, 5.5, 5, '#e0f2fe');
+      R(sx + 2, 13 + flap, 4, 3, '#bae6fd');
+      return;
+    }
+    R(-8.5, 5.5 + flap, 9, 9.5, CONT);
+    R(11.5, 5.5 + flap, 9, 9.5, CONT);
+    R(-8, 6 + flap, 8, 8, '#ffffff');
+    R(12, 6 + flap, 8, 8, '#ffffff');
+    R(-7, 8.5 + flap, 6.5, 5, '#e0f2fe');
+    R(12.5, 8.5 + flap, 6.5, 5, '#e0f2fe');
+    R(-5, 13 + flap, 4.5, 3, '#bae6fd');
+    R(12.5, 13 + flap, 4.5, 3, '#bae6fd');
+    return;
+  }
+
+  if (costas === 'asas_demonio') {
+    if (dir === 1 || dir === 3) {
+      const sx = dir === 1 ? 9 : -5.5;
+      R(sx - 0.5, 5.5 + flap, 9, 9.5, CONT);
+      R(sx, 6.5 + flap, 8, 7, '#7f1d1d');
+      R(sx + 1, 8 + flap, 6, 4.5, '#dc2626');
+      R(sx + (dir === 1 ? 6.5 : 0), 4.5 + flap, 2, 3, '#1d120d');
+      return;
+    }
+    R(-9.5, 5 + flap, 10, 9.5, CONT);
+    R(11.5, 5 + flap, 10, 9.5, CONT);
+    R(-9, 6 + flap, 9, 7.5, '#7f1d1d');
+    R(12, 6 + flap, 9, 7.5, '#7f1d1d');
+    R(-7.5, 7.5 + flap, 6.5, 4.5, '#dc2626');
+    R(13, 7.5 + flap, 6.5, 4.5, '#dc2626');
+    R(-9.5, 4 + flap, 2.5, 2.5, CONT);
+    R(19, 4 + flap, 2.5, 2.5, CONT);
+    return;
+  }
+
+  if (costas === 'asas_dragao') {
+    if (dir === 1 || dir === 3) {
+      const sx = dir === 1 ? 8.5 : -6.5;
+      R(sx - 0.5, 4.5 + flap, 10.5, 11, CONT);
+      R(sx, 5.5 + flap, 9.5, 9, '#0f766e');
+      R(sx + 1, 7.5 + flap, 7, 5.5, '#2dd4bf');
+      R(sx, 5.5 + flap, 9.5, 1.5, '#facc15');
+      return;
+    }
+    R(-10.5, 4 + flap, 11, 11.5, CONT);
+    R(11.5, 4 + flap, 11, 11.5, CONT);
+    R(-10, 5 + flap, 10, 9.5, '#0f766e');
+    R(12, 5 + flap, 10, 9.5, '#0f766e');
+    R(-8.5, 7 + flap, 7.5, 6, '#2dd4bf');
+    R(13, 7 + flap, 7.5, 6, '#2dd4bf');
+    R(-10, 4.5 + flap, 9.5, 1.8, '#facc15');
+    R(12.5, 4.5 + flap, 9.5, 1.8, '#facc15');
+    return;
+  }
+
+  if (costas === 'capa_maestro') {
+    const sway = Math.sin(passo) * 0.9;
+    if (dir === 1 || dir === 3) {
+      const sx = dir === 1 ? 8.5 : -2.5;
+      R(sx - 0.5, 10.5, 6, 10.5, CONT);
+      R(sx, 11, 5, 9.5, '#b91c1c');
+      R(sx, 19, 5, 1.5, '#facc15');
+      return;
+    }
+    R(-1 + sway, 10.5, 14, 11, CONT);
+    R(-0.5 + sway, 11, 13, 10, '#b91c1c');
+    R(0.5 + sway, 11, 11, 8, '#dc2626');
+    R(-0.5 + sway, 19.5, 13, 1.5, '#facc15');
+    R(1, 10.5, 2, 1.5, '#fde047');
+    R(9, 10.5, 2, 1.5, '#fde047');
+    return;
+  }
+
+  if (costas === 'mochila') {
+    const ox = dir === 1 ? 7.5 : dir === 3 ? -3.5 : 1.5;
+    const w = dir === 1 || dir === 3 ? 6 : 9;
+    R(ox - 0.5, 10.5, w + 1, 8.5, CONT);
+    R(ox, 11, w, 7.5, '#b45309');
+    R(ox, 11, w, 2.5, '#d97706');
+    R(ox + 1, 14.5, Math.max(2, w - 2), 3, '#92400e');
+    R(ox + Math.floor(w / 2) - 0.5, 13.5, 2, 1.5, '#fde047');
+    return;
+  }
+
+  if (costas === 'violao') {
+    const ox = side;
+    // Braço do violão aparecendo acima do ombro direito
+    R(8.5 + ox, 3, 3.5, 9, CONT);
+    R(9 + ox, 3.5, 2.5, 8, '#78350f');
+    R(8.5 + ox, 2, 4, 2, '#451a03');
+    R(9.2 + ox, 2.4, 1, 1, '#fde047');
+    R(11 + ox, 2.4, 1, 1, '#fde047');
+    // Corpo acústico diagonal nas costas
+    R(0.5 + ox, 11, 9, 8.5, CONT);
+    R(1 + ox, 11.5, 8, 7.5, '#d97706');
+    R(2 + ox, 12.5, 6, 5.5, '#f59e0b');
+    R(3.5 + ox, 13.5, 3, 3, '#451a03');
+    R(3.5 + ox, 17, 3, 1, '#78350f');
+    return;
+  }
+
+  if (costas === 'guitarra') {
+    const ox = side;
+    R(9 + ox, 2, 3, 10, CONT);
+    R(9.5 + ox, 2.5, 2, 9, '#334155');
+    R(9 + ox, 1, 3.5, 2, '#ef4444');
+    // Corpo elétrico estiloso
+    R(-0.5 + ox, 11.5, 10, 8, CONT);
+    R(0 + ox, 12, 9, 7, '#dc2626');
+    R(1 + ox, 12.5, 6, 4.5, '#ef4444');
+    R(3 + ox, 13.5, 3.5, 4, '#f8fafc');
+    R(4 + ox, 14.5, 1.5, 2, '#1e293b');
+    return;
+  }
+
+  if (costas === 'teclado') {
+    const ox = side;
+    R(-1.5 + ox, 10.5, 15, 6.5, CONT);
+    R(-1 + ox, 11, 14, 5.5, '#1e293b');
+    R(0 + ox, 12.5, 12, 3.2, '#f8fafc');
+    R(1.5 + ox, 12.5, 1.3, 2, '#0f172a');
+    R(4 + ox, 12.5, 1.3, 2, '#0f172a');
+    R(7 + ox, 12.5, 1.3, 2, '#0f172a');
+    R(9.5 + ox, 12.5, 1.3, 2, '#0f172a');
+    R(1 + ox, 11.4, 2, 0.8, '#38bdf8');
+    R(4 + ox, 11.4, 2, 0.8, '#f43f5e');
+    return;
+  }
+
+  if (costas === 'jetpack') {
+    const ox = dir === 1 ? 8 : dir === 3 ? -4 : 0;
+    const chama = (Math.floor(t / 90) % 2) ? 3.2 : 2.1;
+    if (dir === 1 || dir === 3) {
+      R(ox - 0.5, 10, 6.5, 8.5, CONT);
+      R(ox, 10.5, 5.5, 7.5, '#94a3b8');
+      R(ox + 1, 11.5, 3.5, 4.5, '#e2e8f0');
+      R(ox + 1.5, 12.5, 2.5, 2, '#38bdf8');
+      R(ox + 1, 18.5, 3.5, chama, '#f97316');
+      R(ox + 1.8, 18.5, 1.8, chama * 0.65, '#fef08a');
+      return;
+    }
+    R(-0.5, 10, 5, 8.5, CONT);
+    R(7.5, 10, 5, 8.5, CONT);
+    R(0, 10.5, 4, 7.5, '#94a3b8');
+    R(8, 10.5, 4, 7.5, '#94a3b8');
+    R(1, 11.5, 2, 5, '#e2e8f0');
+    R(9, 11.5, 2, 5, '#e2e8f0');
+    R(4, 12, 4, 3.5, '#38bdf8');
+    R(0.5, 18.5, 3, chama, '#f97316');
+    R(8.5, 18.5, 3, chama, '#f97316');
+    R(1.2, 18.5, 1.6, chama * 0.65, '#fef08a');
+    R(9.2, 18.5, 1.6, chama * 0.65, '#fef08a');
+    return;
+  }
+
+  if (costas === 'aura_notas') {
+    const a = t / 520;
+    const cores = ['#fde047', '#38bdf8', '#f472b6'];
+    for (let i = 0; i < 3; i++) {
+      const ang = a + (i * Math.PI * 2) / 3;
+      const nx = 6 + Math.cos(ang) * 10.5;
+      const ny = 10 + Math.sin(ang) * 5.5;
+      R(nx - 1.5, ny - 1, 3, 2.5, CONT);
+      R(nx + 0.5, ny - 4.5, 1.5, 4.5, CONT);
+      R(nx - 1, ny - 0.5, 2, 1.6, cores[i]);
+      R(nx + 0.8, ny - 4, 1, 4, cores[i]);
+      R(nx + 1.2, ny - 4.2, 2.2, 1.2, cores[i]);
+    }
+  }
+}
+
 // Bonequinho quadradinho com contorno escuro e sombreado (x,y = pés)
 export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number, y: number, dir: number, passo: number, s = 1) {
   const bob = Math.abs(Math.sin(passo)) * 1.2 * s;
   const px = Math.round(x - 6 * s), py = Math.round(y - 23 * s - bob);
   const R = (cx: number, cy: number, w: number, h: number, cor: string) => { c.fillStyle = cor; c.fillRect(px + cx * s, py + cy * s, w * s, h * s); };
   c.fillStyle = 'rgba(0,0,0,.28)'; c.fillRect(x - 6 * s, y - 1.5 * s, 12 * s, 3 * s);
+  // Acessório de costas ATRÁS do corpo quando olhando de frente (dir=0)
+  if (v.costas && dir === 0 && v.costas !== 'aura_notas') {
+    desenharCostasBoneco(R, v.costas, dir, passo);
+  }
   const perna = Math.sin(passo) * 1.8;
   R(1.5, 18, 4, 4 + perna, CONT); R(6.5, 18, 4, 4 - perna, CONT);
   R(2, 18, 3, 3 + perna, v.calca); R(7, 18, 3, 3 - perna, v.calca);
@@ -202,19 +405,143 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
   R(-1, 12 - braco, 2, 5.5, v.pele); R(11, 12 + braco, 2, 5.5, v.pele);
   R(-0.5, -0.5, 13, 12, CONT);
   R(0, 0, 12, 11, v.pele); R(0, 9, 12, 2, escurecer(v.pele, .88));
+  const cc = v.corCabelo, ce = escurecer(cc);
   if (dir !== 2) {
     const ox = dir === 1 ? -1.5 : dir === 3 ? 1.5 : 0;
-    if (v.olhos === 1) { R(2.5 + ox, 5, 2.5, 1, '#1a0f0a'); R(7 + ox, 5, 2.5, 1, '#1a0f0a'); }
-    else { R(2.5 + ox, 4, 2.5, 3, '#1a0f0a'); R(7 + ox, 4, 2.5, 3, '#1a0f0a'); R(2.5 + ox, 4, 1, 1, '#fff'); R(7 + ox, 4, 1, 1, '#fff'); }
+    if (v.olhos === 1) {
+      // Fechadinhos
+      R(2.5 + ox, 5, 2.5, 1, '#1a0f0a'); R(7 + ox, 5, 2.5, 1, '#1a0f0a');
+    } else if (v.olhos === 2) {
+      // Óculos
+      R(2.5 + ox, 4.2, 2.2, 2.5, '#1a0f0a'); R(7.2 + ox, 4.2, 2.2, 2.5, '#1a0f0a');
+      R(2.5 + ox, 4.2, 1, 1, '#fff'); R(7.2 + ox, 4.2, 1, 1, '#fff');
+      R(1.5 + ox, 3.2, 4.2, 0.8, '#334155'); R(6.3 + ox, 3.2, 4.2, 0.8, '#334155');
+      R(1.5 + ox, 6.7, 4.2, 0.8, '#334155'); R(6.3 + ox, 6.7, 4.2, 0.8, '#334155');
+      R(1.5 + ox, 3.2, 0.8, 4.3, '#334155'); R(4.9 + ox, 3.2, 0.8, 4.3, '#334155');
+      R(6.3 + ox, 3.2, 0.8, 4.3, '#334155'); R(9.7 + ox, 3.2, 0.8, 4.3, '#334155');
+      R(5.5 + ox, 4.5, 1, 0.8, '#334155');
+      R(2.2 + ox, 4, 3, 2.4, 'rgba(125,211,252,0.22)'); R(7 + ox, 4, 3, 2.4, 'rgba(125,211,252,0.22)');
+    } else if (v.olhos === 3) {
+      // Óculos escuros
+      R(1.2 + ox, 3.4, 4.5, 3.6, '#0f172a'); R(6.3 + ox, 3.4, 4.5, 3.6, '#0f172a');
+      R(5.5 + ox, 4.4, 1.2, 1, '#0f172a');
+      R(2 + ox, 4, 1.5, 1, 'rgba(255,255,255,0.65)'); R(7.1 + ox, 4, 1.5, 1, 'rgba(255,255,255,0.65)');
+    } else if (v.olhos === 4) {
+      // Olhos brilhantes
+      R(2.2 + ox, 3.5, 3, 3.6, '#0c4a6e'); R(6.8 + ox, 3.5, 3, 3.6, '#0c4a6e');
+      R(2.6 + ox, 4.5, 2.2, 2.2, '#38bdf8'); R(7.2 + ox, 4.5, 2.2, 2.2, '#38bdf8');
+      R(2.4 + ox, 3.8, 1.4, 1.4, '#ffffff'); R(7 + ox, 3.8, 1.4, 1.4, '#ffffff');
+      R(4 + ox, 5.8, 0.9, 0.9, '#e0f2fe'); R(8.6 + ox, 5.8, 0.9, 0.9, '#e0f2fe');
+    } else if (v.olhos === 5) {
+      // Piscando
+      R(2.5 + ox, 4, 2.5, 3, '#1a0f0a'); R(2.5 + ox, 4, 1, 1, '#fff');
+      R(6.8 + ox, 5, 2.8, 1, '#1a0f0a'); R(7.2 + ox, 4.2, 2, 0.9, '#1a0f0a');
+    } else if (v.olhos === 6) {
+      // Estrelinhas
+      R(2 + ox, 4.5, 3.4, 1.4, '#f59e0b'); R(3 + ox, 3.5, 1.4, 3.4, '#f59e0b');
+      R(3 + ox, 4.5, 1.4, 1.4, '#fef08a');
+      R(6.6 + ox, 4.5, 3.4, 1.4, '#f59e0b'); R(7.6 + ox, 3.5, 1.4, 3.4, '#f59e0b');
+      R(7.6 + ox, 4.5, 1.4, 1.4, '#fef08a');
+    } else {
+      R(2.5 + ox, 4, 2.5, 3, '#1a0f0a'); R(7 + ox, 4, 2.5, 3, '#1a0f0a'); R(2.5 + ox, 4, 1, 1, '#fff'); R(7 + ox, 4, 1, 1, '#fff');
+    }
     R(1.5 + ox, 7.5, 1.5, 1, 'rgba(255,120,120,.55)'); R(9 + ox, 7.5, 1.5, 1, 'rgba(255,120,120,.55)');
     R(5 + ox, 8, 2, 1, '#7a3b2e');
+
+    // Barbas (1=bigode, 2=cavanhaque, 3=barba cheia, 4=barba lenhador, 5=bigode maestro)
+    const barba = v.barba || 0;
+    if (barba === 1) {
+      R(2.8 + ox, 7.1, 6.4, 1.3, ce);
+      R(3.3 + ox, 6.9, 5.4, 1, cc);
+    } else if (barba === 2) {
+      R(3.2 + ox, 7.1, 5.6, 1.2, cc);
+      R(3.8 + ox, 9, 4.4, 2.3, ce);
+      R(4.2 + ox, 9.2, 3.6, 1.6, cc);
+    } else if (barba === 3) {
+      R(0.5 + ox * 0.6, 7.5, 11, 4, CONT);
+      R(1 + ox * 0.6, 7.8, 10, 3.4, cc);
+      R(1 + ox * 0.6, 10, 10, 1.2, ce);
+      R(4.5 + ox, 8.2, 3, 0.9, v.pele);
+    } else if (barba === 4) {
+      R(0.2 + ox * 0.6, 7.3, 11.6, 6.8, CONT);
+      R(0.8 + ox * 0.6, 7.8, 10.4, 5.8, cc);
+      R(1.8 + ox * 0.6, 11.5, 8.4, 2.2, ce);
+      R(4.5 + ox, 8.2, 3, 0.9, v.pele);
+    } else if (barba === 5) {
+      R(1.5 + ox, 7, 9, 1.4, CONT);
+      R(2 + ox, 7.1, 8, 1.1, cc);
+      R(1 + ox, 6.2, 1.6, 1.6, cc);
+      R(9.4 + ox, 6.2, 1.6, 1.6, cc);
+    }
   }
-  const cc = v.corCabelo, ce = escurecer(cc);
   if (v.cabelo === 0) { R(-0.5, -1.5, 13, 4.5, CONT); R(0, -1, 12, 3.5, cc); R(0, 1.5, 12, 1, ce); }
   else if (v.cabelo === 1) { R(-0.5, -1.5, 13, 4, CONT); R(1.5, -4.5, 9, 3.5, CONT); R(0, -1, 12, 3, cc); R(2, -4, 8, 3, cc); R(2, -4, 8, 1, 'rgba(255,255,255,.25)'); }
   else if (v.cabelo === 2) { R(-1.5, -1.5, 15, 4.5, CONT); R(-1.5, 2, 3, 11, CONT); R(10.5, 2, 3, 11, CONT); R(-1, -1, 14, 3.5, cc); R(-1, 2, 2, 10.5, cc); R(11, 2, 2, 10.5, cc); }
   else if (v.cabelo === 3) { R(3.5, -5.5, 5, 7.5, CONT); R(4, -5, 4, 7, cc); R(4, -5, 4, 1, 'rgba(255,255,255,.3)'); }
-  if (dir === 2 && v.cabelo !== 4) { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
+  else if (v.cabelo === 5) {
+    // Black Power
+    R(-3, -4.5, 18, 9.5, CONT); R(-1.5, -6, 15, 2.5, CONT);
+    R(-2.5, -4, 17, 8.5, cc); R(-1, -5.5, 14, 2, cc);
+    R(-2.5, 2, 17, 2.5, ce); R(0, -4.5, 8, 1.5, 'rgba(255,255,255,.18)');
+  } else if (v.cabelo === 6) {
+    // Rabo de Cavalo
+    R(-0.5, -1.5, 13, 4.5, CONT); R(0, -1, 12, 3.5, cc); R(0, 1.5, 12, 1, ce);
+    const rx = dir === 3 ? -3.5 : 11.5;
+    if (dir === 2) { R(3.5, 4, 5, 9, CONT); R(4, 4.5, 4, 8, cc); R(4, 4, 4, 1.4, '#f43f5e'); }
+    else { R(rx, 0, 3.5, 9.5, CONT); R(rx + 0.5, 0.5, 2.5, 8.5, cc); R(rx + 0.5, 0.8, 2.5, 1.2, '#f43f5e'); }
+  } else if (v.cabelo === 7) {
+    // Tranças
+    R(-1, -1.5, 14, 4.5, CONT); R(-0.5, -1, 13, 3.5, cc);
+    R(-2, 2, 3, 10, CONT); R(11, 2, 3, 10, CONT);
+    R(-1.5, 2.5, 2, 9, cc); R(11.5, 2.5, 2, 9, cc);
+    R(-1.5, 4.5, 2, 1.2, ce); R(-1.5, 7.5, 2, 1.2, ce);
+    R(11.5, 4.5, 2, 1.2, ce); R(11.5, 7.5, 2, 1.2, ce);
+    R(-1.5, 10.5, 2, 1.3, '#facc15'); R(11.5, 10.5, 2, 1.3, '#facc15');
+  } else if (v.cabelo === 8) {
+    // Coque
+    R(-0.5, -1.5, 13, 4.2, CONT); R(0, -1, 12, 3.2, cc);
+    R(3, -5.5, 6, 4.5, CONT); R(3.5, -5, 5, 3.5, cc); R(3.5, -2.5, 5, 1, '#f472b6');
+  } else if (v.cabelo === 9) {
+    // Franja Emo
+    R(-1, -2, 14, 5, CONT); R(-0.5, -1.5, 13, 4, cc);
+    if (dir !== 2) {
+      R(0, 1.5, 7.5, 3, cc); R(0, 3.5, 5, 2.2, ce); R(10, 1.5, 2.5, 5, cc);
+    }
+  } else if (v.cabelo === 10) {
+    // Espetado
+    R(-0.5, -1.5, 13, 4, CONT);
+    R(0, -5, 3, 4, CONT); R(4.5, -6, 3.5, 5, CONT); R(9, -5, 3, 4, CONT);
+    R(0, -1, 12, 3, cc);
+    R(0.5, -4.5, 2, 3.8, cc); R(5, -5.5, 2.5, 4.8, cc); R(9.5, -4.5, 2, 3.8, cc);
+    R(5, -5.5, 2.5, 1, 'rgba(255,255,255,.3)');
+  } else if (v.cabelo === 11) {
+    // Longo Ondulado
+    R(-2, -1.8, 16, 5, CONT);
+    R(-2.5, 2.5, 3.5, 12.5, CONT); R(11, 2.5, 3.5, 12.5, CONT);
+    R(-1.5, -1.2, 15, 4, cc);
+    R(-2, 2.5, 2.5, 11.8, cc); R(11.5, 2.5, 2.5, 11.8, cc);
+    R(-2.5, 6, 2, 3, ce); R(12.5, 6, 2, 3, ce);
+    R(-2.5, 11, 2, 3, cc); R(12.5, 11, 2, 3, cc);
+  } else if (v.cabelo === 12) {
+    // Raspado Lateral
+    R(1.5, -3.5, 9, 5.5, CONT);
+    R(2, -3, 8, 4.5, cc);
+    R(2, -3, 8, 1, 'rgba(255,255,255,.25)');
+    R(0, 0, 1.5, 3, ce); R(10.5, 0, 1.5, 3, ce);
+  } else if (v.cabelo === 13) {
+    // Cabelo Rockstar / Chama
+    R(-1.5, -2.5, 15, 5, CONT);
+    R(-1, -6.5, 4, 4.5, CONT); R(3.5, -7.5, 5, 5.5, CONT); R(9, -6.5, 4, 4.5, CONT);
+    R(-1, -2, 14, 4, cc);
+    R(-0.5, -6, 3, 4.2, cc); R(4, -7, 4, 5.2, cc); R(9.5, -6, 3, 4.2, cc);
+    R(4.5, -6.5, 3, 1.6, '#fde047'); R(0, -5.5, 2, 1.2, '#fde047'); R(10, -5.5, 2, 1.2, '#fde047');
+  }
+  if (dir === 2 && v.cabelo !== 4) {
+    if (v.cabelo === 11) { R(-1.5, 0, 15, 14, cc); R(-1.5, 11, 15, 3, ce); }
+    else if (v.cabelo === 2 || v.cabelo === 7) { R(-1, 0, 14, 11, cc); R(-1, 8.5, 14, 2.5, ce); }
+    else { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
+    if (v.cabelo === 6) { R(3.5, 4, 5, 9, CONT); R(4, 4.5, 4, 8, cc); R(4, 4, 4, 1.4, '#f43f5e'); }
+  }
   // Peças de armadura: silhuetas próprias que continuam legíveis na escala 1.
   const equip = v.armadura;
   if (equip) {
@@ -264,6 +591,10 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
     desenhoPeca(equip.peito, 'peito');
     desenhoPeca(equip.botas, 'botas');
     desenhoPeca(equip.capacete, 'capacete');
+  }
+  // Acessório de costas VISÍVEL quando de costas (dir=2), de lado (dir=1/3) ou aura de notas
+  if (v.costas && (dir !== 0 || v.costas === 'aura_notas')) {
+    desenharCostasBoneco(R, v.costas, dir, passo);
   }
 }
 

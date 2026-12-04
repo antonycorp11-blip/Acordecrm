@@ -119,6 +119,7 @@ import {
   PONTOS_POR_NIVEL,
   calcularStatus,
   normalizarAtributos,
+  xpParaNivel,
   type Atributos,
 } from './atributos';
 import { PainelAtributosPoder } from './PainelAtributosPoder';
@@ -233,6 +234,24 @@ import {
   type FerramentaConstrucao,
   type StatusSalvoLote,
 } from './PainelConstrucao';
+import {
+  ITENS_LOJA_VISUAL,
+  NOMES_CABELO_BASICOS,
+  NOMES_OLHOS_BASICOS,
+  PELES_BASICAS,
+  aplicarCosmeticoNoVisual,
+  normalizarCosmeticos,
+  type ItemCosmetico,
+} from './cosmeticos';
+import { ModalLojaVisual } from './ModalLojaVisual';
+import {
+  ChatAccordLand,
+  DURACAO_BALAO_MS,
+  MAX_HIST_CHAT,
+  desenharBalaoChat,
+  limparTextoChat,
+  type MensagemChat,
+} from './ChatAccordLand';
 
 // ACCORD LAND (MVP) — vila 2D vista de cima. Só na horizontal.
 // Modo "Leve" para celular fraco (resolução baixa, poucos efeitos) e "Bonito" para celular bom
@@ -261,6 +280,7 @@ type Salvo = {
   fragmentosArmadura?: number;
   fragmentosArmaduraEspeciais?: number;
   melhorRunBoss?: number;
+  cosmeticos?: string[];
 };
 
 type Tiro = {
@@ -338,6 +358,7 @@ type HudEstado = {
   recursos: InventarioRecursos;
   estrelasBoss: EstrelasBoss;
   fragmentosArmadura: number;
+  cosmeticos: string[];
   regiaoNome: string;
   regiaoIcone: string;
   regiaoCor: string;
@@ -349,10 +370,9 @@ const CHAVE_QUAL = 'accordland_qualidade';
 const VISTA = 220;
 const RAIO_ZONA_SEGURA = 120;
 
-const PELES = ['#f9d7b5', '#e8b48a', '#c68642', '#8d5524', '#5c3a1e'];
+const PELES = PELES_BASICAS;
 const CORES_CABELO = ['#2b2118', '#6b3e1e', '#e0b13a', '#c0392b', '#7d3cff', '#1e88e5', '#f5f5f5'];
 const CORES_ROUPA = ['#ff6b00', '#1e88e5', '#2ecc71', '#e91e63', '#ffcc22', '#3b2a22', '#f2f2f2', '#8e44ad'];
-const NOMES_CABELO = ['Curto', 'Topete', 'Longo', 'Moicano', 'Careca'];
 const MONSTROS = [
   { cor: '#a259ff', claro: '#cfa8ff', escuro: '#6a2fc0' },
   { cor: '#ff5a5f', claro: '#ffa3a6', escuro: '#b8282d' },
@@ -362,7 +382,6 @@ const PRACA = { x: 44.5 * T, y: 34 * T };
 const POS_INICIO_TUTORIAL = { x: 44.5 * T, y: 43 * T };
 const JANELAS_VILA = PREDIOS.flatMap(janelasDe);
 
-const xpParaNivel = (n: number) => 40 + n * 30;
 const lerJSON = <X,>(k: string): X | null => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch { return null; } };
 const visualPadrao = (): Visual => ({ pele: PELES[1], cabelo: 0, corCabelo: CORES_CABELO[0], camisa: CORES_ROUPA[0], calca: CORES_ROUPA[5], olhos: 0 });
 const qualidadeInicial = (): Qualidade => {
@@ -409,6 +428,7 @@ function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstr
     fragmentosArmadura: Math.max(0, Math.floor(Number(raw.fragmentosArmadura) || 0)),
     fragmentosArmaduraEspeciais: Math.max(0, Math.floor(Number(raw.fragmentosArmaduraEspeciais) || 0)),
     melhorRunBoss: Math.max(1, Math.floor(Number(raw.melhorRunBoss) || 1)),
+    cosmeticos: normalizarCosmeticos(raw.cosmeticos),
   };
 }
 
@@ -483,6 +503,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       recursos: s?.recursos || { ...RECURSOS_VAZIO },
       estrelasBoss: normalizarEstrelasBoss(s?.estrelasBoss),
       fragmentosArmadura: Math.max(0, Math.floor(Number(s?.fragmentosArmadura) || 0)),
+      cosmeticos: normalizarCosmeticos(s?.cosmeticos),
       regiaoNome: 'Vila Central',
       regiaoIcone: '🏘️',
       regiaoCor: '#fde047',
@@ -505,6 +526,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
+  const [abrirLojaVisual, setAbrirLojaVisual] = useState(false);
+  const [abrirChat, setAbrirChat] = useState(false);
+  const [mensagensChat, setMensagensChat] = useState<MensagemChat[]>([]);
+  const [dirPreviewCriando, setDirPreviewCriando] = useState(0);
   const [abrirGrupo, setAbrirGrupo] = useState(false);
   const [meuIdHud, setMeuIdHud] = useState('');
   const [membrosGrupo, setMembrosGrupo] = useState<string[]>([]);
@@ -546,6 +571,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     entrarModoConstruir: () => void;
     sairModoConstruir: () => void;
     toqueCanvas: (clientX: number, clientY: number) => void;
+    comprarCosmetico: (item: ItemCosmetico) => void;
+    equiparCosmetico: (item: ItemCosmetico) => void;
+    enviarChat: (texto: string, soGrupo: boolean) => boolean;
   } | null>(null);
   const modoConstruirRef = useRef(false);
   modoConstruirRef.current = modoConstruir;
@@ -558,7 +586,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   missoesRef.current = missoes;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -708,13 +736,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const timerRanking = window.setInterval(() => {
       void carregar();
-    }, 60_000);
+    }, 20_000);
 
     const timerProgresso = window.setInterval(() => {
       void tentarEnviar(false).then(enviou => {
         if (enviou && ativoMontadoRef.current) void carregar();
       });
-    }, 30_000);
+    }, 15_000);
 
     const aoSairPagina = () => {
       const { poder, nivel } = poderNivelRef.current;
@@ -852,6 +880,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           : ({} as EquipArmaduras),
       estrelasBoss: normalizarEstrelasBoss(salvoAtual.estrelasBoss),
       fragmentosArmadura: Math.max(0, Math.floor(Number(salvoAtual.fragmentosArmadura) || 0)),
+      cosmeticos: normalizarCosmeticos(salvoAtual.cosmeticos),
     };
     const atualizarPoderRef = () => {
       poderNivelRef.current = {
@@ -1158,6 +1187,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         fragmentosArmadura: fragLs.fragmentos,
         fragmentosArmaduraEspeciais: fragLs.especiais,
         melhorRunBoss: fragLs.melhorRun,
+        cosmeticos: [...est.cosmeticos],
       }));
     };
     const salvarPos = () => localStorage.setItem(CHAVE_POS, JSON.stringify({ cena: cena.id, x: p.x, y: p.y }));
@@ -1206,6 +1236,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         recursos: { ...est.recursos },
         estrelasBoss: { ...est.estrelasBoss },
         fragmentosArmadura: est.fragmentosArmadura,
+        cosmeticos: [...est.cosmeticos],
         regiaoNome: cena.id === 'vila' ? reg.nome : landHud ? landHud.nome : (SALAS[cena.id]?.nome || 'Sala'),
         regiaoIcone: cena.id === 'vila' ? reg.icone : landHud ? landHud.icone : '🏠',
         regiaoCor: cena.id === 'vila' ? reg.cor : landHud ? landHud.cor : '#fde047',
@@ -1217,8 +1248,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       acumularProgresso({ xp });
       const txtCoins = coins > 0 ? `  +${coins}` : '';
       textos.push({ x, y: y - 20, txt: `+${xp} XP${txtCoins}${sufixo}`, cor: sufixo ? '#4ade80' : '#ffe066', vida: 1.05 });
-      while (est.xp >= xpParaNivel(est.nivel)) {
-        est.xp -= xpParaNivel(est.nivel);
+      const xpNec = xpParaNivel(est.nivel);
+      if (est.xp >= xpNec) {
+        est.xp -= xpNec;
         est.nivel++;
         est.pontosLivres += PONTOS_POR_NIVEL;
         const stNovo = statusComArma();
@@ -1345,8 +1377,22 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       aura: number;
       poder: number;
       estrelasTop?: { t: number; i: string } | null;
+      balao?: { texto: string; ate: number; soGrupo?: boolean } | null;
     };
     const outros = new Map<string, Outro>();
+    let meuBalao: { texto: string; ate: number; soGrupo?: boolean } | null = null;
+    let ultimoChatEm = 0;
+    const registrarMensagemChat = (autorId: string, nome: string, texto: string, soGrupo: boolean) => {
+      const item: MensagemChat = {
+        uid: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        autorId,
+        nome,
+        texto,
+        soGrupo,
+        em: Date.now(),
+      };
+      setMensagensChat(prev => [...prev.slice(-(MAX_HIST_CHAT - 1)), item]);
+    };
     let ultimoAtacante: { id: string; nome: string; em: number } | null = null;
     let grupoId: string | null = null;
     let grupoMembros: string[] = [];
@@ -1400,7 +1446,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const armChave = visualRuntime.armadura
         ? `${visualRuntime.armadura.capacete || ''},${visualRuntime.armadura.peito || ''},${visualRuntime.armadura.botas || ''}`
         : '';
-      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}|${poderEnvio}|${estChave}|${armChave}`;
+      const visChave = `${visualRuntime.pele},${visualRuntime.cabelo},${visualRuntime.corCabelo},${visualRuntime.camisa},${visualRuntime.calca},${visualRuntime.olhos},${visualRuntime.barba || 0},${visualRuntime.costas || ''}`;
+      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}|${poderEnvio}|${estChave}|${armChave}|${visChave}`;
       const mudou = chave !== ultimaPos;
       if (!forcar) {
         // servidor próprio (Cloudflare) não tem limite: ~11 envios/s andando; no Supabase (reserva) fica mais econômico
@@ -1614,7 +1661,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         return `🎁 ARMA ${rarInfo.nome.toUpperCase()}: ${arma.nome} (equipe na Forja!)`;
       }
       const bonusCoins =
-        arma.raridade === 'lendaria' ? 320 : arma.raridade === 'epica' ? 180 : arma.raridade === 'rara' ? 95 : 50;
+        arma.raridade === 'lendaria' ? 5000 : arma.raridade === 'epica' ? 2000 : arma.raridade === 'rara' ? 800 : 300;
       est.coins += bonusCoins;
       const itemExtra = sortearItemRaid();
       est.itensRaid[itemExtra] = (est.itensRaid[itemExtra] || 0) + 1;
@@ -1893,7 +1940,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         mostrarAvisoRef.current(`⚔️ ${nomeVencedor} derrotou ${nomeDerrotado}`);
         if (payload.de === meuId) {
           if (payload.alvo !== meuId) acumularProgresso({ pvpWins: 1 });
-          ganhar(25 + est.nivel * 3, 15, p.x, p.y);
+          ganhar(8 + Math.min(20, Math.floor(est.nivel * 0.5)), 25, p.x, p.y);
           atualizarHudAgora();
         }
       })
@@ -2107,6 +2154,28 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         } else {
           ultimoRefreshLotes = 0;
         }
+      })
+      .on('broadcast', { event: 'chat' }, ({ payload }: { payload: any }) => {
+        if (!payload || payload.id === meuId || typeof payload.texto !== 'string') return;
+        if (payload.cena && payload.cena !== cena.id) return;
+        const limpo = limparTextoChat(payload.texto);
+        if (!limpo) return;
+        const deId = String(payload.id || '');
+        const o = outros.get(deId);
+        const nomeAutor = String(payload.nome || o?.nome || 'Músico').slice(0, 24);
+        if (o) o.balao = { texto: limpo, ate: performance.now() + DURACAO_BALAO_MS, soGrupo: false };
+        registrarMensagemChat(deId, nomeAutor, limpo, false);
+      })
+      .on('broadcast', { event: 'chatPt' }, ({ payload }: { payload: any }) => {
+        if (!payload || payload.id === meuId || typeof payload.texto !== 'string') return;
+        if (!grupoId || payload.grupoId !== grupoId) return;
+        const limpo = limparTextoChat(payload.texto);
+        if (!limpo) return;
+        const deId = String(payload.id || '');
+        const o = outros.get(deId);
+        const nomeAutor = String(payload.nome || o?.nome || 'Músico').slice(0, 24);
+        if (o) o.balao = { texto: limpo, ate: performance.now() + DURACAO_BALAO_MS, soGrupo: true };
+        registrarMensagemChat(deId, nomeAutor, limpo, true);
       })
       .subscribe();
 
@@ -3407,6 +3476,60 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           }
         }
       },
+      comprarCosmetico: (item: ItemCosmetico) => {
+        if (est.cosmeticos.includes(item.id)) return;
+        if (est.coins < item.preco) {
+          mostrarAvisoRef.current(`🪙 Moedas insuficientes! Precisa de ${item.preco.toLocaleString('pt-BR')} moedas.`);
+          return;
+        }
+        est.coins = Math.max(0, est.coins - item.preco);
+        est.cosmeticos = [...est.cosmeticos, item.id];
+        visualRuntime = aplicarCosmeticoNoVisual(visualRuntime, item);
+        setVisual({ ...visualRuntime });
+        setVisualEquip({ ...visualRuntime });
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        estourar(p.x, p.y - 12, '#facc15', 14);
+        mostrarAvisoRef.current(`🛍️ Comprado e equipado: ${item.nome}!`);
+      },
+      equiparCosmetico: (item: ItemCosmetico) => {
+        if (!est.cosmeticos.includes(item.id)) return;
+        visualRuntime = aplicarCosmeticoNoVisual(visualRuntime, item);
+        setVisual({ ...visualRuntime });
+        setVisualEquip({ ...visualRuntime });
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        mostrarAvisoRef.current(`✨ Equipado: ${item.nome}!`);
+      },
+      enviarChat: (textoBruto: string, soGrupo: boolean): boolean => {
+        const agora = performance.now();
+        if (agora - ultimoChatEm < 1000) {
+          mostrarAvisoRef.current('⏳ Aguarde 1 segundo para enviar outra mensagem.');
+          return false;
+        }
+        const limpo = limparTextoChat(textoBruto);
+        if (!limpo) return false;
+        ultimoChatEm = agora;
+        const enviarGrupo = Boolean(soGrupo && grupoId && grupoMembros.length > 1);
+        meuBalao = { texto: limpo, ate: agora + DURACAO_BALAO_MS, soGrupo: enviarGrupo };
+        registrarMensagemChat(meuId, meuNome, limpo, enviarGrupo);
+        if (enviarGrupo) {
+          canal.send({
+            type: 'broadcast',
+            event: 'chatPt',
+            payload: { id: meuId, nome: meuNome, texto: limpo, grupoId },
+          });
+        } else {
+          canal.send({
+            type: 'broadcast',
+            event: 'chat',
+            payload: { id: meuId, nome: meuNome, texto: limpo, cena: cena.id },
+          });
+        }
+        return true;
+      },
     };
 
     const alvoTutorial = (): { x: number; y: number } | null => {
@@ -3809,7 +3932,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (!pausado && Math.hypot(p.x - nt.x, p.y - nt.y) < 16) {
           nt.respawn = 25;
           estourar(nt.x, nt.y - 6, '#ffe066', 8);
-          const xpN = landAtual ? Math.round(3 * landAtual.multXp) : 3;
+          const xpN = landAtual ? Math.max(1, Math.round(1.5 * landAtual.multXp)) : 1;
           const coinsN = landAtual ? Math.round(2 * landAtual.multCoins) : 2;
           ganhar(xpN, coinsN, nt.x, nt.y);
           dispararMissaoRef.current({ tipo: 'coletou_nota' });
@@ -3837,7 +3960,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const minM = landAtual ? landAtual.moedasBauMin : 8;
           const maxM = landAtual ? landAtual.moedasBauMax : 14;
           const moedasBau = minM + Math.floor(Math.random() * (maxM - minM + 1));
-          const xpBau = landAtual ? Math.round(8 * landAtual.multXp) : 6;
+          const xpBau = landAtual ? Math.max(2, Math.round(3 * landAtual.multXp)) : 2;
           estourar(b.x, b.y - 6, '#facc15', 14);
           ganhar(xpBau, moedasBau, b.x, b.y);
           const chanceItem = landAtual ? landAtual.chanceRaidBau : 0.35;
@@ -3862,7 +3985,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           est.fragmentosArmadura = estadoFrag.fragmentos;
           estourar(bb.x, bb.y - 8, '#facc15', 22);
           estourar(bb.x, bb.y - 12, '#e879f9', 12);
-          ganhar(12 + bb.run * 6, cont.moedas, bb.x, bb.y);
+          ganhar(8 + bb.run * 4, cont.moedas, bb.x, bb.y);
           textos.push({
             x: bb.x,
             y: bb.y - 36,
@@ -4857,6 +4980,31 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       enviar(agora);
       ents.sort((a, b) => a.y - b.y).forEach(e => e.d());
 
+      // Balões de fala do Chat sobre os personagens (por ~5s)
+      if (meuBalao) {
+        if (agora >= meuBalao.ate) {
+          meuBalao = null;
+        } else {
+          const meuDest = obterDestaqueEstrelasBoss(est.estrelasBoss);
+          const offC = minhaAuraRef.current === 1 ? 5 : 0;
+          const yBalao = p.y - (meuDest ? 47 : 38) - offC;
+          desenharBalaoChat(c, p.x, yBalao, meuBalao.texto, meuBalao.ate - agora, meuBalao.soGrupo);
+        }
+      }
+      outros.forEach((o, id) => {
+        if (!o.balao) return;
+        if (agora >= o.balao.ate) {
+          o.balao = null;
+          return;
+        }
+        if (o.cena !== cena.id) return;
+        const doG = ehDoGrupo(id);
+        const offC = o.aura === 1 ? 5 : 0;
+        const temEst = Boolean(o.estrelasTop && o.estrelasTop.t > 0);
+        const yBalao = o.y - (temEst ? (doG ? 57 : 52) : (doG ? 49 : 44)) - offC;
+        desenharBalaoChat(c, o.x, yBalao, o.balao.texto, o.balao.ate - agora, o.balao.soGrupo);
+      });
+
       efeitos.forEach(ef => desenharEfeitoVisual(c, ef));
       if (bossAtual) desenharNotasBoss(c, bossAtual);
       if (tirosMonstro.length > 0) desenharTirosMonstro(c, tirosMonstro);
@@ -5151,8 +5299,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     raf = requestAnimationFrame(loop);
-    const kd = (e: KeyboardEvent) => { teclas.current[normalizarTecla(e.key)] = true; };
-    const ku = (e: KeyboardEvent) => { teclas.current[normalizarTecla(e.key)] = false; };
+    const kd = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      teclas.current[normalizarTecla(e.key)] = true;
+    };
+    const ku = (e: KeyboardEvent) => {
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      teclas.current[normalizarTecla(e.key)] = false;
+    };
     const limparTeclas = () => { teclas.current = {}; };
     const aoEquipar = () => {
       const fresh = lerJSON<Salvo>(CHAVE);
@@ -5216,6 +5372,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       setModoConstruir(false);
       setInfoConstruir(null);
       setBossHud(null);
+      setAbrirLojaVisual(false);
+      setAbrirChat(false);
     };
   }, [criando, salvo, retrato, qualidade]);
 
@@ -5250,7 +5408,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     aplicarEventoMissao({ tipo: 'falou_npc', nome: MAESTRO_QUIZ.nome, salaId: 'vila' });
   };
   const responderQuiz = (acertou: boolean) => {
-    if (acertou) comandos.current?.ganhar(15, 10);
+    if (acertou) comandos.current?.ganhar(4, 15);
     aplicarEventoMissao({ tipo: 'respondeu_quiz' });
   };
   const proximaPergunta = () => {
@@ -5277,6 +5435,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       setAbaSalaMagias(n.acao);
       return;
     }
+    if (n.acao === 'loja_visual') {
+      setAbrirLojaVisual(true);
+      return;
+    }
     if (n.acao === 'embreve' || !onAbrir) { mostrarAviso(n.fala); return; }
     comandos.current?.salvarPos();
     onAbrir(n.acao);
@@ -5301,6 +5463,40 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   }
 
   if (criando) {
+    const salvoEditor = lerJSON<Salvo>(CHAVE);
+    const cosmSet = new Set(normalizarCosmeticos(salvoEditor?.cosmeticos || hud.cosmeticos));
+    const pelesDisponiveis = [
+      ...PELES,
+      ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'pele' && cosmSet.has(it.id)).map(it => String(it.valor)),
+    ];
+    const cabelosDisponiveis = [
+      ...NOMES_CABELO_BASICOS,
+      ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'cabelo' && cosmSet.has(it.id)).map(it => ({
+        id: Number(it.valor),
+        nome: it.nome,
+      })),
+    ];
+    const olhosDisponiveis = [
+      ...NOMES_OLHOS_BASICOS,
+      ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'olhos' && cosmSet.has(it.id)).map(it => ({
+        id: Number(it.valor),
+        nome: it.nome,
+      })),
+    ];
+    const barbasDisponiveis = [
+      { id: 0, nome: 'Sem barba' },
+      ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'barba' && cosmSet.has(it.id)).map(it => ({
+        id: Number(it.valor),
+        nome: it.nome,
+      })),
+    ];
+    const costasDisponiveis = [
+      { id: '', nome: 'Nenhum' },
+      ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'costas' && cosmSet.has(it.id)).map(it => ({
+        id: String(it.valor),
+        nome: `${it.icone} ${it.nome}`,
+      })),
+    ];
     const opc = (lista: string[], atual: string, set: (v: string) => void) => (
       <div className="flex flex-wrap gap-2">{lista.map(cor => (
         <button key={cor} type="button" onClick={() => set(cor)} className={`w-9 h-9 rounded-xl border-[3px] transition-transform ${atual === cor ? 'border-[#ffcc22] scale-110' : 'border-white/10'}`} style={{ background: cor }} aria-label={cor} />
@@ -5313,7 +5509,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           <div className="w-[38%] min-w-[180px] flex flex-col gap-3">
             <div className="flex-1 rounded-3xl flex items-center justify-center relative overflow-hidden" style={{ background: 'radial-gradient(circle at 50% 70%, #8bd36a, #2e7d32)' }}>
               <div className="absolute bottom-0 left-0 right-0 h-1/4 bg-black/10" />
-              <BonecoPreview visual={visual} classe={hud.classe} armaId={hud.armaEquipada} />
+              <BonecoPreview visual={visual} classe={hud.classe} armaId={hud.armaEquipada} dir={dirPreviewCriando} />
+              <button
+                type="button"
+                onClick={() => setDirPreviewCriando(d => (d + 1) % 4)}
+                className="absolute bottom-2 right-2 px-2.5 h-8 rounded-xl bg-black/55 border border-white/20 text-xs font-black text-white active:scale-95"
+              >
+                🔄 Girar
+              </button>
             </div>
             <button type="button" onClick={() => {
               const atual = normalizarSalvo(lerJSON<Salvo>(CHAVE) || salvo, instrumento, kit);
@@ -5325,6 +5528,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 ...(atual?.visual?.armadura ? { armadura: atual.visual.armadura } : {}),
               };
               const novo: Salvo = {
+                ...(salvoEditor || {}),
                 nome: nomeJogador || atual?.nome || 'Músico',
                 visual: visualComArm,
                 nivel,
@@ -5345,6 +5549,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 fragmentosArmadura: atual?.fragmentosArmadura || 0,
                 fragmentosArmaduraEspeciais: atual?.fragmentosArmaduraEspeciais || 0,
                 melhorRunBoss: atual?.melhorRunBoss || 1,
+                cosmeticos: normalizarCosmeticos(atual?.cosmeticos || hud.cosmeticos),
               };
               localStorage.setItem(CHAVE, JSON.stringify(novo));
               setVisualEquip(visualComArm);
@@ -5357,6 +5562,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 skillsDesbloqueadas: prog.skillsDesbloqueadas,
                 skillsEquipadas: prog.skillsEquipadas,
                 itensRaid: prog.itensRaid,
+                cosmeticos: novo.cosmeticos || [],
               }));
               setCriando(false);
             }} className="h-12 rounded-2xl bg-[#ff6b00] text-base font-black shadow-lg shrink-0">{salvo ? 'Salvar e voltar ▶' : 'Entrar na Accord Land ▶'}</button>
@@ -5367,16 +5573,27 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               <button type="button" onClick={onSair} className="w-9 h-9 rounded-full bg-white/10 text-lg shrink-0" aria-label="Sair">✕</button>
             </div>
             <div className="space-y-3 text-sm">
-              <div><p className="font-bold mb-1.5 text-white/80">Pele</p>{opc(PELES, visual.pele, v => setVisual({ ...visual, pele: v }))}</div>
+              <div><p className="font-bold mb-1.5 text-white/80">Pele</p>{opc(pelesDisponiveis, visual.pele, v => setVisual({ ...visual, pele: v }))}</div>
               <div><p className="font-bold mb-1.5 text-white/80">Cabelo</p>
-                <div className="flex flex-wrap gap-2">{NOMES_CABELO.map((n, i) => <button key={n} type="button" onClick={() => setVisual({ ...visual, cabelo: i })} className={chip(visual.cabelo === i)}>{n}</button>)}</div>
+                <div className="flex flex-wrap gap-2">{cabelosDisponiveis.map(item => <button key={item.id} type="button" onClick={() => setVisual({ ...visual, cabelo: item.id })} className={chip(visual.cabelo === item.id)}>{item.nome}</button>)}</div>
               </div>
               <div><p className="font-bold mb-1.5 text-white/80">Cor do cabelo</p>{opc(CORES_CABELO, visual.corCabelo, v => setVisual({ ...visual, corCabelo: v }))}</div>
               <div><p className="font-bold mb-1.5 text-white/80">Olhos</p>
-                <div className="flex gap-2">{['Abertos', 'Fechadinhos'].map((n, i) => <button key={n} type="button" onClick={() => setVisual({ ...visual, olhos: i })} className={chip(visual.olhos === i)}>{n}</button>)}</div>
+                <div className="flex flex-wrap gap-2">{olhosDisponiveis.map(item => <button key={item.id} type="button" onClick={() => setVisual({ ...visual, olhos: item.id })} className={chip(visual.olhos === item.id)}>{item.nome}</button>)}</div>
               </div>
+              {barbasDisponiveis.length > 1 && (
+                <div><p className="font-bold mb-1.5 text-white/80">Barba</p>
+                  <div className="flex flex-wrap gap-2">{barbasDisponiveis.map(item => <button key={item.id} type="button" onClick={() => setVisual({ ...visual, barba: item.id })} className={chip((visual.barba || 0) === item.id)}>{item.nome}</button>)}</div>
+                </div>
+              )}
+              {costasDisponiveis.length > 1 && (
+                <div><p className="font-bold mb-1.5 text-white/80">Acessório de costas</p>
+                  <div className="flex flex-wrap gap-2">{costasDisponiveis.map(item => <button key={item.id || 'nenhum'} type="button" onClick={() => { setVisual({ ...visual, costas: item.id || undefined }); if (item.id) setDirPreviewCriando(2); }} className={chip((visual.costas || '') === item.id)}>{item.nome}</button>)}</div>
+                </div>
+              )}
               <div><p className="font-bold mb-1.5 text-white/80">Camisa</p>{opc(CORES_ROUPA, visual.camisa, v => setVisual({ ...visual, camisa: v }))}</div>
               <div><p className="font-bold mb-1.5 text-white/80">Calça</p>{opc(CORES_ROUPA, visual.calca, v => setVisual({ ...visual, calca: v }))}</div>
+              <p className="text-xs text-white/55 pt-1">🛍️ Compre mais peles, cabelos, olhos, barbas e asas na Loja do Seu Zé!</p>
             </div>
           </div>
         </div>
@@ -5389,7 +5606,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -5604,6 +5821,25 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           onFechar={() => setAbrirGrupo(false)}
         />
       )}
+      {abrirLojaVisual && (
+        <ModalLojaVisual
+          visualAtual={visualEquip}
+          moedas={hud.coins}
+          cosmeticosComprados={hud.cosmeticos}
+          onComprar={item => comandos.current?.comprarCosmetico(item)}
+          onEquipar={item => comandos.current?.equiparCosmetico(item)}
+          onFechar={() => setAbrirLojaVisual(false)}
+        />
+      )}
+      <ChatAccordLand
+        aberto={abrirChat}
+        ocultarBotao={modoConstruir || (modalAberto && !abrirChat)}
+        emGrupo={membrosGrupo.length > 1}
+        mensagens={mensagensChat}
+        onAbrir={() => setAbrirChat(true)}
+        onFechar={() => setAbrirChat(false)}
+        onEnviar={(txt, soG) => comandos.current?.enviarChat(txt, soG) ?? false}
+      />
       {precisaEscolherClasse && (
         <ModalEscolhaClasse
           onEscolher={cl => comandos.current?.definirClasse(cl)}
@@ -5613,7 +5849,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   );
 }
 
-function BonecoPreview({ visual, classe, armaId }: { visual: Visual; classe?: ClasseId; armaId?: string }) {
+function BonecoPreview({ visual, classe, armaId, dir = 0 }: { visual: Visual; classe?: ClasseId; armaId?: string; dir?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const cv = ref.current; if (!cv) return;
@@ -5621,12 +5857,12 @@ function BonecoPreview({ visual, classe, armaId }: { visual: Visual; classe?: Cl
     let raf = 0;
     const tick = (t: number) => {
       c.clearRect(0, 0, cv.width, cv.height);
-      desenharBoneco(c, visual, 40, 72, 0, t / 170, 2.6);
-      desenharArmaNaMao(c, classe, armaId, 40, 72, 0, t / 170, false, 2.6, t);
+      desenharBoneco(c, visual, 52, 78, dir, t / 170, 2.5);
+      desenharArmaNaMao(c, classe, armaId, 52, 78, dir, t / 170, false, 2.5, t);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [visual, classe, armaId]);
-  return <canvas ref={ref} width={80} height={84} className="w-36 h-36" style={{ imageRendering: 'pixelated' }} />;
+  }, [visual, classe, armaId, dir]);
+  return <canvas ref={ref} width={104} height={92} className="w-40 h-36" style={{ imageRendering: 'pixelated' }} />;
 }

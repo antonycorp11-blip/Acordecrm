@@ -261,9 +261,9 @@ function calcularStatusPorNivel(
   // HP cresce bem com o nível (monstros deixam de ser papel!)
   let hp = (34 + n * 24 + n * n * 1.25) * def.hpMult;
   let dano = (7 + n * 2.1) * def.danoMult;
-  // XP bem mais generoso nas Lands para incentivar exploração e upar rápido
-  let xp = ehLandMapa ? (24 + n * 13) * multLandXp * def.xpMult : (14 + n * 6) * def.xpMult;
-  let coins = ehLandMapa ? (6 + n * 2.4) * multLandCoins : 4 + n * 1.5;
+  // XP reduzido para progressão mais longa (horas/dias); moedas continuam generosas
+  let xp = ehLandMapa ? (4 + n * 1.4) * multLandXp * def.xpMult : (2 + n * 0.8) * def.xpMult;
+  let coins = ehLandMapa ? (8 + n * 3.2) * multLandCoins : 5 + n * 1.8;
 
   if (!ehLandMapa) {
     // Na cidade segura, monstros são um pouco mais tranquilos (treino)
@@ -273,27 +273,27 @@ function calcularStatusPorNivel(
   if (ehNoite) {
     hp *= 1.15;
     dano *= 1.18;
-    xp *= 1.18;
-    coins *= 1.15;
+    xp *= 1.15;
+    coins *= 1.18;
   }
   if (elite) {
     hp *= 2.2;
     dano *= 1.35;
-    xp *= 2.85;
-    coins *= 2.6;
+    xp *= 2.0;
+    coins *= 2.8;
   }
   if (invocadoBoss) {
     hp *= 0.55;
     dano *= 0.85;
-    xp *= 0.45;
-    coins *= 0.45;
+    xp *= 0.35;
+    coins *= 0.5;
   }
 
   return {
     hpMax: Math.max(20, Math.round(hp)),
     danoBase: Math.max(4, Math.round(dano)),
-    xpBase: Math.max(10, Math.round(xp)),
-    coinsBase: Math.max(3, Math.round(coins)),
+    xpBase: Math.max(2, Math.round(xp)),
+    coinsBase: Math.max(4, Math.round(coins)),
   };
 }
 
@@ -430,14 +430,14 @@ export function criarGuardaBossLand(
   const r = Math.max(1, Math.floor(run || 1));
   const multHp = Math.pow(1.22, r - 1);
   const multDano = Math.pow(1.13, r - 1);
-  const multXp = 1 + (r - 1) * 0.22;
-  const multCoins = 1 + (r - 1) * 0.18;
+  const multXp = 1 + (r - 1) * 0.14;
+  const multCoins = 1 + (r - 1) * 0.2;
   const hpNovo = Math.max(30, Math.round(m.max * multHp));
   m.hp = hpNovo;
   m.max = hpNovo;
   m.danoBase = Math.max(5, Math.round(m.danoBase * multDano));
-  m.xpBase = Math.max(12, Math.round(m.xpBase * multXp));
-  m.coinsBase = Math.max(4, Math.round(m.coinsBase * multCoins));
+  m.xpBase = Math.max(3, Math.round(m.xpBase * multXp));
+  m.coinsBase = Math.max(5, Math.round(m.coinsBase * multCoins));
   m.velMult = m.velMult * Math.min(1.4, 1 + (r - 1) * 0.04);
   m.escala = m.escala * 1.08;
   m.guardaBoss = true;

@@ -18,9 +18,9 @@ export const ROWS_LOTE_Y = [4, 19, 35, 50] as const;
 
 export const PRECO_COMPRA_LOTE = 10_000;
 export const PRECOS_EXPANSAO: Record<number, number> = {
-  1: 15_000,
-  2: 25_000,
-  3: 40_000,
+  1: 50_000,
+  2: 150_000,
+  3: 400_000,
 };
 
 // Postes de luz nas esquinas das calçadas do Bosque (brilham à noite)

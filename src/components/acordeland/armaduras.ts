@@ -22,6 +22,8 @@ export type ResultadoForjaArmadura =
 
 export const CUSTO_FORJAR_FRAGMENTOS = 20;
 export const CUSTO_FORJAR_ESPECIAIS = 5;
+export const CUSTO_FORJAR_MOEDAS = 15_000;
+export const CUSTO_FORJAR_ESPECIAL_MOEDAS = 60_000;
 
 const temas = [
   { id: 'fone', nome: ['Elmo de Fone', 'Peitoral de Caixa Acústica', 'Botas de Pedal'] },
@@ -34,7 +36,7 @@ const raridades: RaridadeArmadura[] = ['comum', 'rara', 'epica', 'lendaria'];
 const pecas: PecaArmadura[] = ['capacete', 'peito', 'botas'];
 const titulo: Record<RaridadeArmadura, string> = { comum: 'de Ensaio', rara: 'Afinado', epica: 'Virtuoso', lendaria: 'Celestial' };
 const defesa: Record<RaridadeArmadura, number> = { comum: 3, rara: 8, epica: 15, lendaria: 25 };
-const reembolsoRepetida: Record<RaridadeArmadura, number> = { comum: 40, rara: 120, epica: 280, lendaria: 600 };
+const reembolsoRepetida: Record<RaridadeArmadura, number> = { comum: 1_500, rara: 4_000, epica: 12_000, lendaria: 30_000 };
 
 export const ARMADURAS: Armadura[] = raridades.flatMap((raridade, ri) =>
   temas.flatMap((tema, ti) => pecas.map((peca, pi) => ({
@@ -137,6 +139,8 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
   const fragAtual = inteiroPositivo(salvo.fragmentosArmadura, 0);
   const espAtual = inteiroPositivo(salvo.fragmentosArmaduraEspeciais, 0);
   const melhorRun = inteiroPositivo(salvo.melhorRunBoss, 1);
+  const moedasAtuais = inteiroPositivo(salvo.coins, 0);
+  const custoMoedas = usarEspeciais ? CUSTO_FORJAR_ESPECIAL_MOEDAS : CUSTO_FORJAR_MOEDAS;
 
   if (fragAtual < CUSTO_FORJAR_FRAGMENTOS) {
     return {
@@ -149,6 +153,13 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
     return {
       ok: false,
       motivo: `Precisa de ${CUSTO_FORJAR_ESPECIAIS} fragmentos especiais (Run 3+).`,
+      estado: { fragmentos: fragAtual, especiais: espAtual, melhorRun },
+    };
+  }
+  if (moedasAtuais < custoMoedas) {
+    return {
+      ok: false,
+      motivo: `Precisa de ${custoMoedas.toLocaleString('pt-BR')} moedas para forjar.`,
       estado: { fragmentos: fragAtual, especiais: espAtual, melhorRun },
     };
   }
@@ -181,6 +192,7 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
 
   let novoFrag = fragAtual - CUSTO_FORJAR_FRAGMENTOS;
   const novoEsp = usarEspeciais ? espAtual - CUSTO_FORJAR_ESPECIAIS : espAtual;
+  let novasMoedas = Math.max(0, moedasAtuais - custoMoedas);
   let reembolsoMoedas = 0;
   let reembolsoFragmentos = 0;
 
@@ -188,9 +200,10 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
     reembolsoMoedas = reembolsoRepetida[escolhida.raridade];
     reembolsoFragmentos = 4;
     novoFrag += reembolsoFragmentos;
-    salvo.coins = inteiroPositivo(salvo.coins, 0) + reembolsoMoedas;
+    novasMoedas += reembolsoMoedas;
   }
 
+  salvo.coins = novasMoedas;
   salvo.fragmentosArmadura = novoFrag;
   salvo.fragmentosArmaduraEspeciais = novoEsp;
   if (!jaTinha) {

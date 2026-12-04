@@ -19,7 +19,9 @@ import type { KitInstrumento } from './instrumentos';
 import {
   ARMADURAS,
   CUSTO_FORJAR_ESPECIAIS,
+  CUSTO_FORJAR_ESPECIAL_MOEDAS,
   CUSTO_FORJAR_FRAGMENTOS,
+  CUSTO_FORJAR_MOEDAS,
   defesaTotal,
   equiparArmadura,
   forjarArmaduraAleatoria,
@@ -120,7 +122,7 @@ function ChipsCusto({
             moedas >= custoMoedas ? 'bg-amber-950/70 text-[#ffe066]' : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
           }`}
         >
-          🪙 {custoMoedas}
+          🪙 {custoMoedas.toLocaleString('pt-BR')}
         </span>
       )}
       {entradas.map(([id, qtd]) => {
@@ -261,7 +263,7 @@ export function ModalSalaMagias({
         <div className="px-3.5 py-1.5 bg-black/30 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-400/40 text-[#ffe066] font-black">
-              🪙 {aba === 'armaduras' ? (inventarioArmaduras.coins ?? moedas) : moedas}
+              🪙 {(aba === 'armaduras' ? (inventarioArmaduras.coins ?? moedas) : moedas).toLocaleString('pt-BR')}
             </span>
             {ITENS_RAID_LISTA.map(it => (
               <span
@@ -560,32 +562,38 @@ export function ModalSalaMagias({
                 <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
-                    disabled={inventarioArmaduras.frag.fragmentos < CUSTO_FORJAR_FRAGMENTOS}
+                    disabled={
+                      inventarioArmaduras.frag.fragmentos < CUSTO_FORJAR_FRAGMENTOS ||
+                      (inventarioArmaduras.coins ?? moedas) < CUSTO_FORJAR_MOEDAS
+                    }
                     onClick={() => handleForjarArmadura(false)}
                     className={`px-3.5 h-9 rounded-xl text-xs font-black transition active:scale-95 ${
-                      inventarioArmaduras.frag.fragmentos >= CUSTO_FORJAR_FRAGMENTOS
+                      inventarioArmaduras.frag.fragmentos >= CUSTO_FORJAR_FRAGMENTOS &&
+                      (inventarioArmaduras.coins ?? moedas) >= CUSTO_FORJAR_MOEDAS
                         ? 'bg-gradient-to-b from-[#ffe066] to-[#f59e0b] text-[#2b1a00] shadow'
                         : 'bg-white/10 text-white/40'
                     }`}
                   >
-                    ⚒️ Forjar peça ({CUSTO_FORJAR_FRAGMENTOS} 🧩)
+                    ⚒️ Forjar peça ({CUSTO_FORJAR_FRAGMENTOS} 🧩 + {CUSTO_FORJAR_MOEDAS.toLocaleString('pt-BR')} 🪙)
                   </button>
                   <button
                     type="button"
                     disabled={
                       inventarioArmaduras.frag.fragmentos < CUSTO_FORJAR_FRAGMENTOS ||
-                      inventarioArmaduras.frag.especiais < CUSTO_FORJAR_ESPECIAIS
+                      inventarioArmaduras.frag.especiais < CUSTO_FORJAR_ESPECIAIS ||
+                      (inventarioArmaduras.coins ?? moedas) < CUSTO_FORJAR_ESPECIAL_MOEDAS
                     }
                     onClick={() => handleForjarArmadura(true)}
                     className={`px-3.5 h-9 rounded-xl text-xs font-black transition active:scale-95 ${
                       inventarioArmaduras.frag.fragmentos >= CUSTO_FORJAR_FRAGMENTOS &&
-                      inventarioArmaduras.frag.especiais >= CUSTO_FORJAR_ESPECIAIS
+                      inventarioArmaduras.frag.especiais >= CUSTO_FORJAR_ESPECIAIS &&
+                      (inventarioArmaduras.coins ?? moedas) >= CUSTO_FORJAR_ESPECIAL_MOEDAS
                         ? 'bg-gradient-to-b from-[#e879f9] to-[#9333ea] text-white shadow'
                         : 'bg-white/10 text-white/40'
                     }`}
                     title="Usa fragmentos especiais de Run 3+ e garante Rara, Épica ou Lendária"
                   >
-                    ✨ Forjar especial ({CUSTO_FORJAR_FRAGMENTOS} 🧩 + {CUSTO_FORJAR_ESPECIAIS} ✨)
+                    ✨ Forjar especial ({CUSTO_FORJAR_FRAGMENTOS} 🧩 + {CUSTO_FORJAR_ESPECIAIS} ✨ + {CUSTO_FORJAR_ESPECIAL_MOEDAS.toLocaleString('pt-BR')} 🪙)
                   </button>
                 </div>
 
@@ -610,7 +618,7 @@ export function ModalSalaMagias({
                           <p className="text-[10.5px] font-bold" style={{ color: ARMADURA_RARIDADE[ultimaForja.armadura.raridade].cor }}>
                             {ARMADURA_RARIDADE[ultimaForja.armadura.raridade].nome} · 🛡️ +{ultimaForja.armadura.defesa} defesa
                             {ultimaForja.jaTinha
-                              ? ` · Convertida em +${ultimaForja.reembolsoMoedas} 🪙 e +${ultimaForja.reembolsoFragmentos} 🧩`
+                              ? ` · Convertida em +${ultimaForja.reembolsoMoedas.toLocaleString('pt-BR')} 🪙 e +${ultimaForja.reembolsoFragmentos} 🧩`
                               : ''}
                           </p>
                         </div>

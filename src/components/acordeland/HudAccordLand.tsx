@@ -441,9 +441,12 @@ export function HudAccordLand({
 
               <div className="flex items-center justify-between gap-1 pt-[1px] leading-none">
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#fde047] tabular-nums">
+                  <span
+                    className="inline-flex items-center gap-1 text-[10px] font-extrabold text-[#fde047] tabular-nums"
+                    title={`${Number(coins || 0).toLocaleString('pt-BR')} moedas`}
+                  >
                     <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
-                    <span>{coins}</span>
+                    <span>{formatarXpCompacto(coins)}</span>
                   </span>
                   <span
                     className="inline-flex items-center gap-0.5 text-[9.5px] font-extrabold text-sky-300 tabular-nums"
@@ -753,7 +756,9 @@ export function HudAccordLand({
                       ? '🔮'
                       : npc.acao === 'forja'
                         ? '⚒️'
-                        : '🎮'}
+                        : npc.acao === 'loja_visual'
+                          ? '🛍️'
+                          : '🎮'}
                 </span>
                 <span>{npc.rotulo}</span>
               </button>

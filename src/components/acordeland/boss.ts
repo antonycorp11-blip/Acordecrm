@@ -291,7 +291,7 @@ export function calcularConteudoBauBoss(run: number): {
   const r = Math.max(1, Math.floor(run || 1));
   const fragmentos = 6 + (r - 1) * 3 + Math.floor(Math.random() * 4);
   const especiais = r >= 3 ? Math.max(1, Math.floor((r - 1) / 2)) + (Math.random() < 0.35 ? 1 : 0) : 0;
-  const moedas = 28 + (r - 1) * 18;
+  const moedas = 90 + (r - 1) * 65;
   const chanceItemRaid = Math.min(0.95, 0.4 + (r - 1) * 0.1);
   return { fragmentos, especiais, moedas, chanceItemRaid };
 }
@@ -765,27 +765,27 @@ export function calcularRecompensaBaseBoss(landId: LandId, nivelJogador: number,
   qtdItensRaid: number;
 } {
   const r = Math.max(1, Math.floor(run || 1));
-  const multXp = 1 + (r - 1) * 0.25;
-  const multCoins = 1 + (r - 1) * 0.22;
+  const multXp = 1 + (r - 1) * 0.22;
+  const multCoins = 1 + (r - 1) * 0.28;
   const extraRaid = Math.min(5, Math.floor((r - 1) / 2));
 
   if (landId === 'land_pantano') {
     return {
-      xp: Math.round((260 + nivelJogador * 22) * multXp),
-      coins: Math.round((95 + nivelJogador * 9) * multCoins),
+      xp: Math.round((55 + Math.min(35, nivelJogador * 1.1)) * multXp),
+      coins: Math.round((160 + nivelJogador * 12) * multCoins),
       qtdItensRaid: (Math.random() < 0.45 ? 3 : 2) + extraRaid,
     };
   }
   if (landId === 'land_deserto') {
     return {
-      xp: Math.round((420 + nivelJogador * 28) * multXp),
-      coins: Math.round((155 + nivelJogador * 12) * multCoins),
+      xp: Math.round((95 + Math.min(50, nivelJogador * 1.4)) * multXp),
+      coins: Math.round((260 + nivelJogador * 16) * multCoins),
       qtdItensRaid: (Math.random() < 0.5 ? 4 : 3) + extraRaid,
     };
   }
   return {
-    xp: Math.round((620 + nivelJogador * 35) * multXp),
-    coins: Math.round((230 + nivelJogador * 15) * multCoins),
+    xp: Math.round((150 + Math.min(70, nivelJogador * 1.8)) * multXp),
+    coins: Math.round((390 + nivelJogador * 22) * multCoins),
     qtdItensRaid: (Math.random() < 0.55 ? 5 : 4) + extraRaid,
   };
 }

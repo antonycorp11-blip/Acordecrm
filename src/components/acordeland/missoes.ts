@@ -54,8 +54,8 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     descricao: 'Use o joystick para caminhar até a fonte na Praça.',
     icone: '⛲',
     meta: 1,
-    xp: 25,
-    coins: 15,
+    xp: 10,
+    coins: 50,
   },
   {
     id: 'tut_professor',
@@ -64,8 +64,8 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     descricao: 'Entre na Escola (📚) e converse com o Professor.',
     icone: '📚',
     meta: 1,
-    xp: 35,
-    coins: 20,
+    xp: 14,
+    coins: 75,
   },
   {
     id: 'tut_monstro',
@@ -74,8 +74,8 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     descricao: 'Siga pela estrada ao Norte até o Pântano Dissonante e derrote 1 monstro Desafinado.',
     icone: '⚔️',
     meta: 1,
-    xp: 40,
-    coins: 25,
+    xp: 18,
+    coins: 100,
   },
   {
     id: 'tut_ritmo',
@@ -84,8 +84,8 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     descricao: 'Entre na Casa do Ritmo (🥁) e complete 1 partida de um jogo.',
     icone: '🥁',
     meta: 1,
-    xp: 50,
-    coins: 30,
+    xp: 22,
+    coins: 120,
   },
   {
     id: 'tut_notas',
@@ -94,8 +94,8 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     descricao: 'Explore a vila e colete 3 notas musicais douradas.',
     icone: '🎵',
     meta: 3,
-    xp: 60,
-    coins: 40,
+    xp: 26,
+    coins: 150,
   },
 ];
 
@@ -107,8 +107,8 @@ export const MISSOES_DIARIAS: DefMissao<MissaoDiariaId>[] = [
     descricao: 'Complete 2 partidas nos minigames musicais hoje.',
     icone: '🎮',
     meta: 2,
-    xp: 45,
-    coins: 30,
+    xp: 18,
+    coins: 120,
   },
   {
     id: 'dia_npc',
@@ -117,8 +117,8 @@ export const MISSOES_DIARIAS: DefMissao<MissaoDiariaId>[] = [
     descricao: 'Converse com qualquer personagem nas salas ou na praça.',
     icone: '💬',
     meta: 1,
-    xp: 20,
-    coins: 15,
+    xp: 8,
+    coins: 60,
   },
   {
     id: 'dia_notas',
@@ -127,8 +127,8 @@ export const MISSOES_DIARIAS: DefMissao<MissaoDiariaId>[] = [
     descricao: 'Encontre 5 notas musicais douradas espalhadas pela vila.',
     icone: '✨',
     meta: 5,
-    xp: 35,
-    coins: 25,
+    xp: 14,
+    coins: 90,
   },
   {
     id: 'dia_monstros',
@@ -137,8 +137,8 @@ export const MISSOES_DIARIAS: DefMissao<MissaoDiariaId>[] = [
     descricao: 'Vença 5 monstros Desafinados nas Lands de combate (Pântano, Deserto ou Picos).',
     icone: '⚔️',
     meta: 5,
-    xp: 50,
-    coins: 35,
+    xp: 22,
+    coins: 140,
   },
   {
     id: 'dia_quiz',
@@ -147,15 +147,15 @@ export const MISSOES_DIARIAS: DefMissao<MissaoDiariaId>[] = [
     descricao: 'Fale com o Maestro Quiz na praça e responda 3 perguntas.',
     icone: '🎼',
     meta: 3,
-    xp: 40,
-    coins: 30,
+    xp: 16,
+    coins: 100,
   },
 ];
 
 export const BONUS_DIARIO = {
   titulo: 'Bônus de todas as diárias',
-  xp: 100,
-  coins: 80,
+  xp: 40,
+  coins: 350,
 };
 
 export function hojeLocal(ref = new Date()): string {

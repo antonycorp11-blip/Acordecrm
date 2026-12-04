@@ -15,8 +15,8 @@ export function visualDaVila(): Visual {
 
 export function registrarJogo(jogo: string, pontos: number): { xp: number; coins: number } {
   const valor = Math.max(0, Number.isFinite(pontos) ? pontos : 0);
-  const xp = Math.min(60, 5 + Math.floor(valor / 10));
-  const coins = Math.min(25, 2 + Math.floor(valor / 25));
+  const xp = Math.min(18, 2 + Math.floor(valor / 40));
+  const coins = Math.min(40, 5 + Math.floor(valor / 20));
   try {
     const salvo = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
     const jogador = salvo && typeof salvo === 'object' && !Array.isArray(salvo) ? salvo : {};

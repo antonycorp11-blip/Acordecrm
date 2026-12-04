@@ -332,7 +332,7 @@ export function ModalQuiz({
             <div className="rounded-2xl p-2.5 bg-black/35 border border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs leading-snug flex-1 min-w-[180px]">
                 <p className={`font-black ${acertou ? 'text-emerald-300' : 'text-rose-300'}`}>
-                  {acertou ? '✅ Acertou! +15 XP · +10 moedas' : '❌ Quase lá!'}
+                  {acertou ? '✅ Acertou! +4 XP · +15 moedas' : '❌ Quase lá!'}
                 </p>
                 <p className="text-white/80 mt-0.5">{pergunta.dica}</p>
               </div>

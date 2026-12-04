@@ -39,6 +39,12 @@ export const ATRIBUTOS_BASE: Atributos = {
 
 export const PONTOS_POR_NIVEL = 3;
 
+// Curva única de XP por nível (usada no jogo e no cálculo de xpTotal do ranking).
+export function xpParaNivel(nivel: number): number {
+  const n = Math.max(1, Math.floor(Number(nivel) || 1));
+  return Math.round(120 * Math.pow(n, 1.55));
+}
+
 export const INFO_ATRIBUTOS: InfoAtributo[] = [
   {
     chave: 'forca',
