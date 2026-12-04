@@ -1279,7 +1279,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       m.hp = m.max = Math.round(st.danoBase * (1.6 + t / 22) * (forte ? 4 : 1));
       m.danoBase = Math.max(1, Math.round(st.hpMax * (0.035 + t / 2600) * (forte ? 1.6 : 1)));
       m.xpBase = 0; m.chanceRaid = 0;
-      m.coinsBase = Math.round((8 + t * 0.2) * (forte ? 5 : 1));
+      // cresce com o nível do jogador e com o tempo: uma corrida de ~3 min rende bem mais que um Boss
+      m.coinsBase = Math.round((15 + est.nivel * 2 + t * 0.7) * (forte ? 6 : 1));
       m.velMult = Math.min(2.3, m.velMult * (1 + t / 140));
       m.escala = Math.min(1.6, m.escala * (forte ? 1.35 : 1));
       m.alertaBossT = 99999; // sempre enxerga o jogador
