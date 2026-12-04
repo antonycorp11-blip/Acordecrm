@@ -5243,12 +5243,22 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         }
         c.font = 'bold 7px sans-serif'; c.textAlign = 'center';
         PREDIOS.forEach(pr => {
-          const X = (pr.x + pr.w / 2) * T, Y = pr.y * T - 9;
-          if (X < camX - 100 || X > camX + VW + 100 || Y < camY - 30 || Y > camY + VH + 120) return;
-          const tw = c.measureText(pr.nome).width + 10;
-          c.fillStyle = 'rgba(29,18,13,.9)'; c.fillRect(X - tw / 2, Y - 9, tw, 12);
-          c.fillStyle = '#ffcc22'; c.fillRect(X - tw / 2, Y + 2, tw, 1);
-          c.fillStyle = '#fff'; c.fillText(pr.nome, X, Y);
+          // Placa no chão, na frente do prédio (à esquerda da porta), em pé sobre dois postes
+          c.font = 'bold 7px sans-serif';
+          const tw = Math.round(c.measureText(pr.nome).width) + 24;
+          const X = Math.round(pr.x * T + tw / 2 + 2), Y = (pr.y + pr.h) * T + 24;
+          if (X < camX - 100 || X > camX + VW + 100 || Y < camY - 30 || Y > camY + VH + 40) return;
+          const L = X - tw / 2, topo = Y - 22;
+          c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(L + 2, Y - 1, tw - 4, 3);
+          c.fillStyle = '#3b2412'; c.fillRect(L + 5, topo + 14, 3, 8); c.fillRect(L + tw - 8, topo + 14, 3, 8);
+          c.fillStyle = '#1d120d'; c.fillRect(L - 1, topo - 1, tw + 2, 17);
+          c.fillStyle = '#7c4a1e'; c.fillRect(L, topo, tw, 15);
+          c.fillStyle = '#9a5f2a'; c.fillRect(L + 1, topo + 1, tw - 2, 2);
+          c.fillStyle = '#ffcc22'; c.fillRect(L, topo + 13, tw, 2);
+          desenharIcone(c, pr.icone, L + 3, topo + 3, 9);
+          c.textAlign = 'left'; c.fillStyle = '#1d120d'; c.fillText(pr.nome, L + 15, topo + 11);
+          c.fillStyle = '#fff7d6'; c.fillText(pr.nome, L + 14, topo + 10);
+          c.textAlign = 'center';
         });
         // Placas de nome das regiões
         PLACAS_REGIOES.forEach(pl => {
@@ -6138,7 +6148,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       return;
     }
     if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
-    if (n.acao === 'arena') { setAbrirArena(true); return; }
+    // Coliseu bloqueado: em reforma (vai virar cena com o mesmo controle do mapa)
+    if (n.acao === 'arena') { mostrarAviso('O Coliseu está em reforma. Volta em breve, bem melhor!'); return; }
     if (n.acao === 'eventos') { setAbrirEventos(true); return; }
     if (n.acao === 'moveis') { setAbrirMoveis('loja'); return; }
     if (n.acao === 'loja_visual') {
