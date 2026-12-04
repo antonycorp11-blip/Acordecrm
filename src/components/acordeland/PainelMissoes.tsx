@@ -10,6 +10,7 @@ import {
 } from './missoes';
 import type { PerguntaQuiz } from './quiz';
 
+import { Icone } from './Icone';
 export function PainelMissoes({
   missoes,
   onResgatar,
@@ -38,7 +39,7 @@ export function PainelMissoes({
       >
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#2a1b12] border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-lg">📜</span>
+            <span className="text-lg"><Icone n="pergaminho" /></span>
             <h2 className="font-black text-base">Missões Musicais</h2>
           </div>
           <div className="flex items-center gap-1.5">
@@ -49,7 +50,7 @@ export function PainelMissoes({
                 aba === 'tutorial' ? 'bg-[#ff6b00] text-white' : 'bg-white/10 text-white/80'
               }`}
             >
-              🧭 Tutorial {tutTerminado ? '✅' : ''}
+              <Icone n="pino" /> Tutorial {tutTerminado ? 'ok' : ''}
             </button>
             <button
               type="button"
@@ -58,7 +59,7 @@ export function PainelMissoes({
                 aba === 'diarias' ? 'bg-[#ff6b00] text-white' : 'bg-white/10 text-white/80'
               }`}
             >
-              ☀️ Diárias ({completasDiarias}/{MISSOES_DIARIAS.length})
+              <Icone n="sol" /> Diárias ({completasDiarias}/{MISSOES_DIARIAS.length})
             </button>
             <button
               type="button"
@@ -94,7 +95,7 @@ export function PainelMissoes({
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-9 h-9 rounded-xl bg-black/30 flex items-center justify-center text-lg shrink-0">
-                        {bloqueada ? '🔒' : def.icone}
+                        <Icone n={bloqueada ? 'cadeado' : def.icone} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
@@ -113,7 +114,7 @@ export function PainelMissoes({
                             {it.prog}/{def.meta}
                           </span>
                           <span className="text-[10px] font-bold text-[#ffe066]">
-                            ⭐+{def.xp} · 🪙+{def.coins}
+                            <Icone n="estrela" />+{def.xp} · <Icone n="moeda" />+{def.coins}
                           </span>
                         </div>
                       </div>
@@ -121,7 +122,7 @@ export function PainelMissoes({
                     <div className="shrink-0">
                       {it.resgatada ? (
                         <span className="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 text-[11px] font-black">
-                          ✅ Feito
+                          <Icone n="ok" /> Feito
                         </span>
                       ) : completa ? (
                         <button
@@ -152,19 +153,19 @@ export function PainelMissoes({
               >
                 <div className="flex items-center gap-2.5 min-w-0">
                   <div className="w-9 h-9 rounded-xl bg-[#ffcc22]/20 flex items-center justify-center text-lg shrink-0">
-                    🎁
+                    <Icone n="presente" />
                   </div>
                   <div className="min-w-0">
                     <p className="font-black text-xs text-[#ffe066]">{BONUS_DIARIO.titulo}</p>
                     <p className="text-[11px] text-white/75">
-                      Complete todas as {MISSOES_DIARIAS.length} diárias de hoje ({completasDiarias}/{MISSOES_DIARIAS.length}) · ⭐+{BONUS_DIARIO.xp} · 🪙+{BONUS_DIARIO.coins}
+                      Complete todas as {MISSOES_DIARIAS.length} diárias de hoje ({completasDiarias}/{MISSOES_DIARIAS.length}) · <Icone n="estrela" />+{BONUS_DIARIO.xp} · <Icone n="moeda" />+{BONUS_DIARIO.coins}
                     </p>
                   </div>
                 </div>
                 <div className="shrink-0">
                   {missoes.bonusDiarioResgatado ? (
                     <span className="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 text-[11px] font-black">
-                      ✅ Resgatado
+                      <Icone n="ok" /> Resgatado
                     </span>
                   ) : todasDiariasOk ? (
                     <button
@@ -198,7 +199,7 @@ export function PainelMissoes({
                   >
                     <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-9 h-9 rounded-xl bg-black/30 flex items-center justify-center text-lg shrink-0">
-                        {def.icone}
+                        <Icone n={def.icone} />
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="font-black text-xs truncate">{def.titulo}</p>
@@ -214,7 +215,7 @@ export function PainelMissoes({
                             {it.prog}/{def.meta}
                           </span>
                           <span className="text-[10px] font-bold text-[#ffe066]">
-                            ⭐+{def.xp} · 🪙+{def.coins}
+                            <Icone n="estrela" />+{def.xp} · <Icone n="moeda" />+{def.coins}
                           </span>
                         </div>
                       </div>
@@ -222,7 +223,7 @@ export function PainelMissoes({
                     <div className="shrink-0">
                       {it.resgatada ? (
                         <span className="px-2.5 py-1.5 rounded-xl bg-emerald-600/30 text-emerald-300 text-[11px] font-black">
-                          ✅ Feito
+                          <Icone n="ok" /> Feito
                         </span>
                       ) : completa ? (
                         <button
@@ -281,7 +282,7 @@ export function ModalQuiz({
       >
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#2c2440] border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-lg">🎼</span>
+            <span className="text-lg"><Icone n="nota" /></span>
             <h2 className="font-black text-sm">Maestro Quiz · Pergunta Musical</h2>
           </div>
           <button
@@ -332,7 +333,7 @@ export function ModalQuiz({
             <div className="rounded-2xl p-2.5 bg-black/35 border border-white/10 flex flex-wrap items-center justify-between gap-2">
               <div className="text-xs leading-snug flex-1 min-w-[180px]">
                 <p className={`font-black ${acertou ? 'text-emerald-300' : 'text-rose-300'}`}>
-                  {acertou ? '✅ Acertou! +4 XP · +15 moedas' : '❌ Quase lá!'}
+                  {acertou ? 'Acertou! +4 XP · +15 moedas' : 'Quase lá!'}
                 </p>
                 <p className="text-white/80 mt-0.5">{pergunta.dica}</p>
               </div>
@@ -352,7 +353,7 @@ export function ModalQuiz({
                   }}
                   className="px-3.5 h-9 rounded-xl bg-[#ff6b00] border border-[#ffcc22] text-white font-black text-xs"
                 >
-                  Próxima ▶
+                  Próxima <Icone n="play" />
                 </button>
               </div>
             </div>

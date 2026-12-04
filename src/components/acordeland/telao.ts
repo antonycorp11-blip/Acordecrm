@@ -1,3 +1,4 @@
+import { desenharIcone } from './icones';
 // 4 Telões de LED estilo estádio ao redor da praça principal da Accord Land:
 // XP (SE), Monstros abatidos (NE), Vitórias PVP (NW) e Nível de poder (SW).
 // Cada telão é pré-renderizado num canvas fora da tela e só redesenha quando os dados mudam.
@@ -34,9 +35,9 @@ export type TelaoDef = {
 export const TELOES: TelaoDef[] = [
   {
     id: 'xp',
-    titulo: '🏆 RANKING XP',
+    titulo: 'RANKING XP',
     tituloCurto: 'XP',
-    icone: '🏆',
+    icone: 'trofeu',
     x: 758,
     y: 512,
     peY: 576,
@@ -51,9 +52,9 @@ export const TELOES: TelaoDef[] = [
   },
   {
     id: 'kills',
-    titulo: '⚔️ MONSTROS ABATIDOS',
+    titulo: 'MONSTROS ABATIDOS',
     tituloCurto: 'Monstros',
-    icone: '⚔️',
+    icone: 'espada',
     x: 758,
     y: 346,
     peY: 410,
@@ -68,9 +69,9 @@ export const TELOES: TelaoDef[] = [
   },
   {
     id: 'pvp',
-    titulo: '🏆 VITÓRIAS PVP',
+    titulo: 'VITÓRIAS PVP',
     tituloCurto: 'PVP',
-    icone: '🏆',
+    icone: 'trofeu',
     x: 562,
     y: 346,
     peY: 410,
@@ -85,9 +86,9 @@ export const TELOES: TelaoDef[] = [
   },
   {
     id: 'poder',
-    titulo: '💪 NÍVEL DE PODER',
+    titulo: 'NÍVEL DE PODER',
     tituloCurto: 'Poder',
-    icone: '💪',
+    icone: 'forca',
     x: 550,
     y: 512,
     peY: 576,
@@ -111,7 +112,7 @@ const ESCALA = 2; // canvas offscreen 192x138 para texto nítido
 const CW = TELAO_W * ESCALA;
 const CH = TELAO_H * ESCALA;
 
-const MEDALHAS = ['🥇', '🥈', '🥉', '4º', '5º'];
+const MEDALHAS = ['medalha', 'medalha_prata', 'medalha_bronze', '4º', '5º'];
 
 export function encontrarTelaoPerto(x: number, y: number): TelaoDef | null {
   let melhor: TelaoDef | null = null;
@@ -137,8 +138,8 @@ export function criarCanvasTelao(): HTMLCanvasElement {
 
 function formatarValorTelao(aba: AbaRanking, item: ItemRanking): string {
   if (aba === 'xp') return `${formatarXpCompacto(item.xp)} XP`;
-  if (aba === 'kills') return `${formatarXpCompacto(item.kills)} ⚔️`;
-  if (aba === 'pvp') return `${formatarXpCompacto(item.pvp)} 🏆`;
+  if (aba === 'kills') return `${formatarXpCompacto(item.kills)}`;
+  if (aba === 'pvp') return `${formatarXpCompacto(item.pvp)}`;
   return `${formatarXpCompacto(item.poder)}`;
 }
 
@@ -267,7 +268,7 @@ export function atualizarCanvasTelao(
 
       const cy = ry + altLinha / 2;
 
-      // Posição (🥇🥈🥉 4º 5º)
+ // Posição ( 4º 5º)
       c.textAlign = 'center';
       c.textBaseline = 'middle';
       if (i < 3) {
@@ -277,12 +278,12 @@ export function atualizarCanvasTelao(
         c.font = '900 9.5px sans-serif';
         c.fillStyle = '#93c5fd';
       }
-      c.fillText(MEDALHAS[i], sx + 12, cy);
+      if (i < 3) desenharIcone(c, MEDALHAS[i], sx + 7, cy - 5, 10); else c.fillText(MEDALHAS[i], sx + 12, cy);
 
-      // Nome (+ 🎓 para professor)
+ // Nome (+ para professor)
       const nomeExibido =
         item.tipo === 'professor'
-          ? `🎓 ${formatarNomeCurto(item.nome)}`
+          ? `${formatarNomeCurto(item.nome)}`
           : formatarNomeCurto(item.nome);
       c.textAlign = 'left';
       c.font = i === 0 ? '900 9.5px sans-serif' : 'bold 9.5px sans-serif';
@@ -347,10 +348,7 @@ export function desenharTelaoNoMapa(
     c.fillRect(cx - 8, ay - 9, 16, 11);
     c.fillStyle = telao.corBordaClara;
     c.fillRect(cx - 7, ay - 8, 14, 9);
-    c.font = 'bold 7px sans-serif';
-    c.textAlign = 'center';
-    c.fillStyle = '#1d120d';
-    c.fillText(telao.icone, cx, ay - 1);
+    desenharIcone(c, telao.icone, cx - 4, ay - 7.5, 8);
   }
 }
 

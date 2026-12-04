@@ -1,5 +1,6 @@
 import { CLASSES_INFO, type ClasseId } from './classes';
 
+import { Icone } from './Icone';
 export type JogadorOnlineItem = {
   id: string;
   nome: string;
@@ -70,7 +71,7 @@ export function ModalGrupo({
         {/* Cabeçalho */}
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#291d17] border-b border-white/10 shrink-0">
           <div className="flex items-center gap-2">
-            <span className="text-lg">👥</span>
+            <span className="text-lg"><Icone n="pessoas" /></span>
             <h2 className="font-black text-sm sm:text-base">Grupo (PT)</h2>
             <span
               className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
@@ -96,7 +97,7 @@ export function ModalGrupo({
         {conviteRecebido && (
           <div className="mx-3 mt-2.5 px-3 py-2 rounded-2xl bg-emerald-950/80 border border-emerald-400/60 flex flex-wrap items-center justify-between gap-2 shrink-0">
             <div className="text-xs font-bold">
-              <span className="text-emerald-300 font-black">📩 {conviteRecebido.deNome}</span> convidou você para o grupo!
+              <span className="text-emerald-300 font-black"><Icone n="envelope" /> {conviteRecebido.deNome}</span> convidou você para o grupo!
             </div>
             <div className="flex items-center gap-1.5">
               <button
@@ -119,10 +120,10 @@ export function ModalGrupo({
 
         {/* Benefícios rápidos */}
         <div className="px-4 pt-2 pb-1 text-[10px] text-emerald-200/90 font-bold flex flex-wrap gap-x-3 gap-y-0.5 shrink-0">
-          <span>🛡️ Sem dano PVP entre membros</span>
-          <span>⭐ XP compartilhado por perto</span>
-          <span>📍 Marcador verde no mapa</span>
-          <span>👑 Ideal para o Boss</span>
+          <span><Icone n="escudo" /> Sem dano PVP entre membros</span>
+          <span><Icone n="estrela" /> XP compartilhado por perto</span>
+          <span><Icone n="pino" /> Marcador verde no mapa</span>
+          <span><Icone n="coroa" /> Ideal para o Boss</span>
         </div>
 
         {/* Corpo em duas colunas */}
@@ -144,7 +145,7 @@ export function ModalGrupo({
 
             {!emGrupo ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-4 px-2 text-xs text-white/65 gap-1">
-                <span className="text-2xl">🤝</span>
+                <span className="text-2xl"><Icone n="mao" /></span>
                 <p className="font-bold text-white/85">Você está jogando sozinho</p>
                 <p className="text-[11px]">Convide até 3 músicos online ao lado para formar um grupo.</p>
               </div>
@@ -166,7 +167,7 @@ export function ModalGrupo({
                     >
                       <div className="flex items-center justify-between gap-1 text-xs">
                         <span className="font-black text-emerald-200 truncate">
-                          {idx === 0 ? '⭐ ' : ''}{cl ? `${CLASSES_INFO[cl].icone} ` : ''}{nome}
+                          {idx === 0 ? '' : ''}{cl ? `` : ''}{nome}
                         </span>
                         <span className="text-[10px] text-white/65 shrink-0">{local}</span>
                       </div>
@@ -195,7 +196,7 @@ export function ModalGrupo({
 
             {jogadoresOnline.length === 0 ? (
               <div className="flex-1 flex flex-col items-center justify-center text-center py-4 px-2 text-xs text-white/65 gap-1">
-                <span className="text-2xl">🌎</span>
+                <span className="text-2xl"><Icone n="pino" /></span>
                 <p className="font-bold text-white/85">Nenhum outro músico online</p>
                 <p className="text-[11px]">Assim que alguém entrar na Accord Land, aparece aqui.</p>
               </div>
@@ -210,7 +211,7 @@ export function ModalGrupo({
                     >
                       <div className="min-w-0">
                         <div className="text-xs font-black text-white truncate">
-                          {j.classe ? `${CLASSES_INFO[j.classe].icone} ` : ''}{j.nome}
+                          {j.classe ? `` : ''}{j.nome}
                         </div>
                         <div className="text-[10px] text-white/65 truncate">{j.localNome}</div>
                       </div>

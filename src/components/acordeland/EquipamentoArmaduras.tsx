@@ -8,6 +8,7 @@ import {
 } from './armaduras';
 import { ITENS_RAID_MAPA, type InventarioRaid } from './classes';
 
+import { Icone } from './Icone';
 type Estado = { ids: string[]; equipadas: ArmadurasEquipadas; coins: number; fragmentos: number; especiais: number; itensRaid: Partial<InventarioRaid>; visual: Visual };
 const VISUAL_PADRAO: Visual = { pele: '#d79b70', cabelo: 1, corCabelo: '#362a29', camisa: '#516272', calca: '#35313b', olhos: 0 };
 const SLOTS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
@@ -81,10 +82,10 @@ export function EquipamentoArmaduras() {
 
   return <div className="space-y-3 text-white">
     <div className="grid grid-cols-2 sm:flex gap-1.5 text-[11px] font-black">
-      <span className="rounded-lg bg-amber-400/15 border border-amber-400/30 px-2 py-1">🪙 {estado.coins.toLocaleString('pt-BR')}</span>
-      <span className="rounded-lg bg-sky-400/15 border border-sky-400/30 px-2 py-1">🧩 {estado.fragmentos} fragmentos</span>
-      <span className="rounded-lg bg-fuchsia-400/15 border border-fuchsia-400/30 px-2 py-1">✨ {estado.especiais} especiais</span>
-      <span className="rounded-lg bg-emerald-400/15 border border-emerald-400/30 px-2 py-1">🛡️ {defesaTotal(estado.equipadas)} defesa {bonusConjunto(estado.equipadas) > 0 && `(+${bonusConjunto(estado.equipadas)} conjunto)`}</span>
+      <span className="rounded-lg bg-amber-400/15 border border-amber-400/30 px-2 py-1"><Icone n="moeda" /> {estado.coins.toLocaleString('pt-BR')}</span>
+      <span className="rounded-lg bg-sky-400/15 border border-sky-400/30 px-2 py-1"><Icone n="peca" /> {estado.fragmentos} fragmentos</span>
+      <span className="rounded-lg bg-fuchsia-400/15 border border-fuchsia-400/30 px-2 py-1"><Icone n="brilho" /> {estado.especiais} especiais</span>
+      <span className="rounded-lg bg-emerald-400/15 border border-emerald-400/30 px-2 py-1"><Icone n="escudo" /> {defesaTotal(estado.equipadas)} defesa {bonusConjunto(estado.equipadas) > 0 && `(+${bonusConjunto(estado.equipadas)} conjunto)`}</span>
     </div>
     <div className="flex flex-wrap justify-center gap-2 rounded-xl bg-white/5 border border-white/10 p-2">
       <Preview visual={estado.visual} equipadas={estado.equipadas} titulo="Seu visual" />
@@ -92,12 +93,12 @@ export function EquipamentoArmaduras() {
       {focada && <div className="flex-1 min-w-[170px] text-xs space-y-1.5">
         <p className="font-black text-sm" style={{ color: COR_RARIDADE[focada.raridade] }}>{focada.nome} {possuida ? `+${nivelArmadura(focada.id)}` : ''}</p>
         <p>{focada.conjunto} · {NOMES_SLOT[focada.peca]} · {focada.raridade}</p>
-        <p>🛡️ {defesaArmadura(focada.id)} defesa {possuida ? '' : '· Ainda não forjada'}</p>
+        <p><Icone n="escudo" /> {defesaArmadura(focada.id)} defesa {possuida ? '' : '· Ainda não forjada'}</p>
         {possuida && <button type="button" onClick={() => { if (equipada) removerArmadura(focada.peca); else equiparArmadura(focada.id); resultado(equipada ? 'Peça removida.' : 'Peça equipada.'); }}
           className="rounded-lg bg-amber-400 text-amber-950 px-3 py-1.5 font-black">{equipada ? 'Remover' : 'Equipar'}</button>}
         {possuida && custoUp && <div className="border-t border-white/15 pt-1.5 space-y-1">
           <p className="font-black">Aprimorar para +{nivelArmadura(focada.id)+1} · {Math.round(custoUp.chance*100)}% de chance</p>
-          <p className="text-white/75">🪙 {custoUp.moedas.toLocaleString('pt-BR')} · 🧩 {custoUp.fragmentos}{custoUp.especiais > 0 ? ` · ✨ ${custoUp.especiais}` : ''}{custoUp.item ? ` · ${custoUp.quantidade} ${ITENS_RAID_MAPA[custoUp.item].nome}` : ''}</p>
+          <p className="text-white/75"><Icone n="moeda" /> {custoUp.moedas.toLocaleString('pt-BR')} · <Icone n="peca" /> {custoUp.fragmentos}{custoUp.especiais > 0 ? ` · ${custoUp.especiais}` : ''}{custoUp.item ? ` · ${custoUp.quantidade} ${ITENS_RAID_MAPA[custoUp.item].nome}` : ''}</p>
           <button type="button" disabled={!podeUpar} onClick={() => resultado(aprimorarArmadura(focada.id).motivo)}
             className="rounded-lg bg-sky-500 px-3 py-1.5 font-black disabled:opacity-35">Aprimorar</button>
         </div>}
@@ -115,7 +116,7 @@ export function EquipamentoArmaduras() {
             style={{ borderColor: COR_RARIDADE[a.raridade], opacity: tenho ? 1 : .72 }}>
             <Miniatura armadura={a} visual={VISUAL_PADRAO} />
             <span className="min-w-0"><strong className="block text-[10px] leading-tight">{a.nome} {tenho && `+${nivelArmadura(a.id)}`}</strong>
-              <small className="block text-[9px] text-white/70 capitalize">{a.raridade} · 🛡️ {defesaArmadura(a.id)}</small>
+              <small className="block text-[9px] text-white/70 capitalize">{a.raridade} · <Icone n="escudo" /> {defesaArmadura(a.id)}</small>
               <small className="block text-[9px] font-bold" style={{ color: COR_RARIDADE[a.raridade] }}>{eq ? 'Equipada' : tenho ? 'Sua peça' : 'Por forjar'}</small></span>
           </button>; })}
       </div>
@@ -132,7 +133,7 @@ export function EquipamentoArmaduras() {
       <button type="button" disabled={!valido || estado.coins < custoSintese} onClick={() => {
         const indices = selecao.map(id => estado.ids.indexOf(id)), res = sintetizarArmaduras(indices);
         setSelecao([]); { const r = res as any; resultado(!r.ok ? r.motivo : r.sucesso ? `Peça obtida: ${r.armadura.nome}` : `Falhou. ${r.devolvida.nome} voltou.`); }
-      }} className="w-full rounded-lg bg-violet-500 py-1.5 font-black disabled:opacity-35">Sintetizar {selecao.length}/3 · 🪙 {custoSintese.toLocaleString('pt-BR')}</button>
+      }} className="w-full rounded-lg bg-violet-500 py-1.5 font-black disabled:opacity-35">Sintetizar {selecao.length}/3 · <Icone n="moeda" /> {custoSintese.toLocaleString('pt-BR')}</button>
     </div>
     {aviso && <p role="status" className="text-xs font-black text-amber-200">{aviso}</p>}
   </div>;

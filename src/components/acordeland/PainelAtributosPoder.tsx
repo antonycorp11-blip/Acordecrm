@@ -11,6 +11,7 @@ import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
 import type { KitInstrumento } from './instrumentos';
 import { calcularPoder, type EquipArmaduras } from './ranking';
 
+import { Icone } from './Icone';
 export function PainelAtributosPoder({
   nivel,
   atributos,
@@ -73,10 +74,10 @@ export function PainelAtributosPoder({
       >
         <div className="flex items-center justify-between px-4 py-2 bg-[#2a1b12] border-b border-white/10 shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">📊</span>
+            <span className="text-lg"><Icone n="grafico" /></span>
             <h2 className="font-black text-sm sm:text-base truncate">Atributos · Nível {nivel}</h2>
             <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-bold text-white/90 shrink-0">
-              {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
+              {classeInfo ? `${classeInfo.nome}` : `${kit.nome}`}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -84,7 +85,7 @@ export function PainelAtributosPoder({
               className="px-2.5 py-1 rounded-xl bg-sky-500/20 border border-sky-400/45 text-sky-200 text-xs font-black tabular-nums flex items-center gap-1"
               title="Nível de Poder"
             >
-              <span>💪</span>
+              <span><Icone n="forca" /></span>
               <span>{poderPreview.toLocaleString('pt-BR')}</span>
               {ganhoPoder > 0 && (
                 <span className="text-emerald-300 text-[10px]">+{ganhoPoder}</span>
@@ -126,7 +127,7 @@ export function PainelAtributosPoder({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2 min-w-0">
                       <span className="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 bg-black/35 border border-white/10">
-                        {info.icone}
+                        <Icone n={info.icone} />
                       </span>
                       <div className="min-w-0">
                         <p className="font-black text-xs sm:text-sm leading-tight flex items-center gap-1.5">
@@ -186,25 +187,25 @@ export function PainelAtributosPoder({
           <div className="rounded-2xl px-3 py-2 bg-black/30 border border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/85">
               <span>
-                <b className="text-sky-300">💪 Nível de Poder:</b> {poderPreview.toLocaleString('pt-BR')}
+                <b className="text-sky-300"><Icone n="forca" /> Nível de Poder:</b> {poderPreview.toLocaleString('pt-BR')}
               </span>
               <span>
-                <b className="text-emerald-300">🛡️ Armadura:</b> {defesa} def (-{reducaoPct}% dano)
+                <b className="text-emerald-300"><Icone n="escudo" /> Armadura:</b> {defesa} def (-{reducaoPct}% dano)
               </span>
               {arma && (
                 <span>
-                  <b className="text-[#7dd3fc]">⚔️ {arma.nome}:</b> +{arma.dano} dano ({arma.bonus.descricao})
+                  <b className="text-[#7dd3fc]"><Icone n="espada" /> {arma.nome}:</b> +{arma.dano} dano ({arma.bonus.descricao})
                 </span>
               )}
               <span>
                 <b className="text-[#ffe066]">
-                  {(skillsEquipadas?.[0] || kit.skill1).icone} {(skillsEquipadas?.[0] || kit.skill1).nome}:
+                  <Icone n={(skillsEquipadas?.[0] || kit.skill1).icone} /> {(skillsEquipadas?.[0] || kit.skill1).nome}:
                 </b>{' '}
                 {(skillsEquipadas?.[0] || kit.skill1).descricao}
               </span>
               <span>
                 <b className="text-[#ffe066]">
-                  {(skillsEquipadas?.[1] || kit.skill2).icone} {(skillsEquipadas?.[1] || kit.skill2).nome}:
+                  <Icone n={(skillsEquipadas?.[1] || kit.skill2).icone} /> {(skillsEquipadas?.[1] || kit.skill2).nome}:
                 </b>{' '}
                 {(skillsEquipadas?.[1] || kit.skill2).descricao}
               </span>

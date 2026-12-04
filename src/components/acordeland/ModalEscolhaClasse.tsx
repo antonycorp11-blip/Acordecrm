@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { LISTA_CLASSES, armaInicialDaClasse, type ClasseId } from './classes';
 
+import { Icone } from './Icone';
 export function ModalEscolhaClasse({
   onEscolher,
 }: {
@@ -13,7 +14,7 @@ export function ModalEscolhaClasse({
       <div className="w-full max-w-2xl max-h-[92vh] bg-[#1e140e] text-white rounded-3xl border-2 border-[#ffcc22]/60 shadow-2xl flex flex-col overflow-hidden">
         <div className="px-4 py-2.5 bg-[#2a1b12] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-xl">✨</span>
+            <span className="text-xl"><Icone n="brilho" /></span>
             <div className="min-w-0">
               <h2 className="font-black text-sm sm:text-base leading-tight truncate">
                 Escolha sua Classe de Combate
@@ -49,7 +50,7 @@ export function ModalEscolhaClasse({
                       className="w-9 h-9 rounded-xl flex items-center justify-center text-xl shrink-0 border border-white/15"
                       style={{ background: cl.corEscura }}
                     >
-                      {cl.icone}
+                      <Icone n={cl.icone} />
                     </span>
                     <div className="min-w-0">
                       <p className="font-black text-sm leading-tight truncate" style={{ color: cl.cor }}>
@@ -77,14 +78,14 @@ export function ModalEscolhaClasse({
 
         <div className="px-4 py-2.5 bg-[#2a1b12] border-t border-white/10 flex items-center justify-between gap-2 shrink-0">
           <span className="text-[11px] text-white/70">
-            Você desbloqueia novas magias e armas na 🔮 Sala das Magias.
+            Você desbloqueia novas magias e armas na <Icone n="orbe" /> Sala das Magias.
           </span>
           <button
             type="button"
             onClick={() => onEscolher(selecionada)}
             className="px-5 h-10 rounded-2xl bg-gradient-to-b from-[#ffe066] to-[#f9a825] text-[#2b1a00] font-black text-xs sm:text-sm shadow shrink-0"
           >
-            Confirmar Classe ▶
+            Confirmar Classe <Icone n="play" />
           </button>
         </div>
       </div>

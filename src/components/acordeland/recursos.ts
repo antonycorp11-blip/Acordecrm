@@ -41,10 +41,10 @@ export const RECURSOS_VAZIO: InventarioRecursos = {
 };
 
 export const RECURSOS_LISTA: RecursoDef[] = [
-  { id: 'madeira', nome: 'Madeira', icone: '🪵', cor: '#d97706', corClara: '#fde68a', corEscura: '#78350f' },
-  { id: 'pedra', nome: 'Pedra', icone: '🪨', cor: '#94a3b8', corClara: '#e2e8f0', corEscura: '#475569' },
-  { id: 'ferro', nome: 'Ferro', icone: '⛓️', cor: '#cbd5e1', corClara: '#f8fafc', corEscura: '#64748b' },
-  { id: 'cristal', nome: 'Cristal', icone: '💎', cor: '#38bdf8', corClara: '#bae6fd', corEscura: '#0369a1' },
+  { id: 'madeira', nome: 'Madeira', icone: 'tronco', cor: '#d97706', corClara: '#fde68a', corEscura: '#78350f' },
+  { id: 'pedra', nome: 'Pedra', icone: 'pedra', cor: '#94a3b8', corClara: '#e2e8f0', corEscura: '#475569' },
+  { id: 'ferro', nome: 'Ferro', icone: 'cadeado', cor: '#cbd5e1', corClara: '#f8fafc', corEscura: '#64748b' },
+  { id: 'cristal', nome: 'Cristal', icone: 'gema', cor: '#38bdf8', corClara: '#bae6fd', corEscura: '#0369a1' },
 ];
 
 export const RECURSOS_MAPA: Record<RecursoId, RecursoDef> = {

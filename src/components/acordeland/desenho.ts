@@ -4,6 +4,7 @@
 import { obterArma, type ClasseId } from './classes';
 import { desenharArmaInstrumento } from './armasDesenho';
 import { desenharPecaArmadura } from './armadurasDesenho';
+import { desenharIcone } from './icones';
 
 export type Visual = {
   pele: string;
@@ -48,7 +49,7 @@ export const REGIOES_INFO: Record<RegiaoId, RegiaoInfo> = {
   vila: {
     id: 'vila',
     nome: 'Vila Central',
-    icone: '🏘️',
+    icone: 'casa',
     cor: '#fde047',
     multHp: 1,
     multDano: 1,
@@ -59,7 +60,7 @@ export const REGIOES_INFO: Record<RegiaoId, RegiaoInfo> = {
   floresta: {
     id: 'floresta',
     nome: 'Floresta dos Acordes',
-    icone: '🌲',
+    icone: 'arvore',
     cor: '#4ade80',
     multHp: 1.5,
     multDano: 1.32,
@@ -70,7 +71,7 @@ export const REGIOES_INFO: Record<RegiaoId, RegiaoInfo> = {
   lago: {
     id: 'lago',
     nome: 'Lago Harmônico',
-    icone: '🌊',
+    icone: 'gota',
     cor: '#38bdf8',
     multHp: 1.38,
     multDano: 1.25,
@@ -81,7 +82,7 @@ export const REGIOES_INFO: Record<RegiaoId, RegiaoInfo> = {
   ruinas: {
     id: 'ruinas',
     nome: 'Ruínas do Silêncio',
-    icone: '🏛️',
+    icone: 'templo',
     cor: '#c084fc',
     multHp: 1.9,
     multDano: 1.55,
@@ -101,12 +102,12 @@ export const ARENA_BOSS = {
 };
 
 export const PLACAS_REGIOES: PlacaRegiao[] = [
-  { x: 42, y: 58, titulo: '🌲 Floresta dos Acordes', subtitulo: 'Cidade Segura 🛡️', cor: '#4ade80' },
-  { x: 48, y: 57, titulo: '🏘️ Vila Central', subtitulo: 'Cidade Segura 🛡️', cor: '#fde047' },
-  { x: 61, y: 70, titulo: '🌊 Lago Harmônico', subtitulo: 'Cidade Segura 🛡️', cor: '#38bdf8' },
-  { x: 92, y: 26, titulo: '🏛️ Ruínas Antigas', subtitulo: 'Sem PVP 🛡️', cor: '#c084fc' },
-  { x: 88, y: 33, titulo: '🏘️ Vila Central', subtitulo: 'Cidade Segura 🛡️', cor: '#fde047' },
-  { x: 103, y: 26, titulo: '👑 Bosses nas Lands', subtitulo: 'Pântano · Deserto · Picos', cor: '#facc15' },
+  { x: 42, y: 58, titulo: 'Floresta dos Acordes', subtitulo: 'Cidade Segura', cor: '#4ade80' },
+  { x: 48, y: 57, titulo: 'Vila Central', subtitulo: 'Cidade Segura', cor: '#fde047' },
+  { x: 61, y: 70, titulo: 'Lago Harmônico', subtitulo: 'Cidade Segura', cor: '#38bdf8' },
+  { x: 92, y: 26, titulo: 'Ruínas Antigas', subtitulo: 'Sem PVP', cor: '#c084fc' },
+  { x: 88, y: 33, titulo: 'Vila Central', subtitulo: 'Cidade Segura', cor: '#fde047' },
+  { x: 103, y: 26, titulo: 'Bosses nas Lands', subtitulo: 'Pântano · Deserto · Picos', cor: '#facc15' },
 ];
 
 export function obterRegiaoPorBloco(tx: number, ty: number): RegiaoId {
@@ -131,15 +132,15 @@ export const escurecer = (hex: string, f = .72) => {
 };
 
 export const PREDIOS: Predio[] = [
-  { id: 'ritmo', nome: 'Casa do Ritmo', icone: '🥁', x: 8, y: 12, w: 9, h: 6, parede: '#f6dcc0', telhado: '#e8590c' },
-  { id: 'acordes', nome: 'Torre dos Acordes', icone: '🎸', x: 24, y: 8, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
-  { id: 'observatorio', nome: 'Observatório', icone: '🔭', x: 56, y: 10, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
-  { id: 'palco', nome: 'Palco', icone: '🎤', x: 71, y: 11, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
-  { id: 'escola', nome: 'Escola', icone: '📚', x: 10, y: 38, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
-  { id: 'armaria', nome: 'Armaria', icone: '⚒️', x: 21, y: 39, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
-  { id: 'loja', nome: 'Loja', icone: '🛍️', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
-  { id: 'magias', nome: 'Sala das Magias', icone: '🔮', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
-  { id: 'casa', nome: 'Móveis & Decoração', icone: '🛋️', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
+  { id: 'ritmo', nome: 'Casa do Ritmo', icone: 'tambor', x: 8, y: 12, w: 9, h: 6, parede: '#f6dcc0', telhado: '#e8590c' },
+  { id: 'acordes', nome: 'Torre dos Acordes', icone: 'guitarra', x: 24, y: 8, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
+  { id: 'observatorio', nome: 'Observatório', icone: 'alvo', x: 56, y: 10, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
+  { id: 'palco', nome: 'Palco', icone: 'microfone', x: 71, y: 11, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
+  { id: 'escola', nome: 'Escola', icone: 'livro', x: 10, y: 38, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
+  { id: 'armaria', nome: 'Armaria', icone: 'martelo', x: 21, y: 39, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
+  { id: 'loja', nome: 'Loja', icone: 'sacola', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
+  { id: 'magias', nome: 'Sala das Magias', icone: 'orbe', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
+  { id: 'casa', nome: 'Móveis & Decoração', icone: 'movel', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
 export const POSTES: [number, number][] = [
@@ -1122,10 +1123,10 @@ export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8A
   const quadro = (x: number, cor: string, simbolo: string) => {
     c.fillStyle = CONT; c.fillRect(x - 1, 7, 22, 18); c.fillStyle = '#a0683a'; c.fillRect(x, 8, 20, 16);
     c.fillStyle = cor; c.fillRect(x + 2, 10, 16, 12);
-    c.font = '9px sans-serif'; c.textAlign = 'center'; c.fillText(simbolo, x + 10, 20);
+    desenharIcone(c, simbolo, x + 4, 10, 12);
   };
-  const simbolos: Record<string, string[]> = { ritmo: ['🥁', '🎶'], acordes: ['🎸', '🎹'], observatorio: ['⭐', '🌙'], palco: ['🎤', '✨'], escola: ['📚', '🎼'], loja: ['🛍️', '👕'], magias: ['🔮', '⚒️'], armaria: ['🛡️', '⚒️'], casa: ['🖼️', '🪴'] };
-  const sb = simbolos[s.id] || ['🎵', '🎵'];
+  const simbolos: Record<string, string[]> = { ritmo: ['tambor', 'nota'], acordes: ['guitarra', 'teclado'], observatorio: ['estrela', 'lua'], palco: ['microfone', 'brilho'], escola: ['livro', 'nota'], loja: ['sacola', 'camisa'], magias: ['orbe', 'martelo'], armaria: ['escudo', 'martelo'], casa: ['movel', 'flor'] };
+  const sb = simbolos[s.id] || ['nota', 'nota'];
   quadro(T * 2, '#fff3e0', sb[0]); quadro(s.w * T - T * 2 - 20, '#e3f2fd', sb[1]);
   // móveis nos cantos
   const movel = (x: number, y: number, w: number, h: number, cor: string) => {

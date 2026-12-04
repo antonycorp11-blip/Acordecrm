@@ -773,7 +773,7 @@ export function desenharMonstro(
 
   // Tag "Nv X" sempre visível acima da cabeça de todo monstro (dourada se Elite, roxa se Guarda de Boss)
   const labelNv = m.guardaBoss
-    ? (m.runBoss && m.runBoss > 1 ? `🛡️ R${m.runBoss} Nv ${m.nivel}` : `🛡️ Nv ${m.nivel}`)
+    ? (m.runBoss && m.runBoss > 1 ? `R${m.runBoss} Nv ${m.nivel}` : `Nv ${m.nivel}`)
     : m.elite
       ? `★ Nv ${m.nivel}`
       : `Nv ${m.nivel}`;

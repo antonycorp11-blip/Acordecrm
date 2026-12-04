@@ -8,6 +8,7 @@ import {
 } from './armaduras';
 import { ITENS_RAID_MAPA, type InventarioRaid } from './classes';
 
+import { Icone } from './Icone';
 // ARMARIA — tela em estilo de jogo: personagem no pedestal da forja à esquerda e abas à direita
 // (Mochila · Forja · Síntese · Catálogo). Toda a lógica vem de armaduras.ts.
 
@@ -16,7 +17,7 @@ type Aba = 'mochila' | 'forja' | 'sintese' | 'catalogo';
 const VISUAL_PADRAO: Visual = { pele: '#d79b70', cabelo: 1, corCabelo: '#362a29', camisa: '#516272', calca: '#35313b', olhos: 0 };
 const SLOTS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
 const NOME_SLOT: Record<PecaArmadura, string> = { capacete: 'Capacete', peito: 'Peito', botas: 'Botas' };
-const ICONE_SLOT: Record<PecaArmadura, string> = { capacete: '⛑️', peito: '🦺', botas: '🥾' };
+const ICONE_SLOT: Record<PecaArmadura, string> = { capacete: 'capacete', peito: 'camisa', botas: 'botas' };
 const RARIDADES: RaridadeArmadura[] = ['comum', 'rara', 'epica', 'lendaria'];
 const NOME_RAR: Record<RaridadeArmadura, string> = { comum: 'Comum', rara: 'Rara', epica: 'Épica', lendaria: 'Lendária' };
 const RAR: Record<RaridadeArmadura, { a: string; b: string; borda: string; brilho: string }> = {
@@ -63,7 +64,7 @@ function Bloco({ armadura, nivel, equipada, selecionada, apagada, onClick, tam =
       className={`relative shrink-0 rounded-xl overflow-hidden transition-transform active:scale-95 ${selecionada ? 'scale-[1.06]' : ''} ${armadura.raridade === 'lendaria' && !apagada ? 'arm-lend' : ''}`}
       style={{ width: tam, height: tam, background: `radial-gradient(circle at 50% 35%, ${r.a}, ${r.b} 75%)`, border: `2px solid ${selecionada ? '#fff' : r.borda}`, boxShadow: `0 0 ${selecionada ? 16 : 8}px ${r.brilho}, inset 0 -6px 12px rgba(0,0,0,.45)` }}>
       <div className="absolute inset-0 flex items-center justify-center"><MiniPeca armadura={armadura} tam={tam - 6} apagada={apagada} /></div>
-      {apagada && <span className="absolute inset-0 flex items-center justify-center text-lg">🔒</span>}
+      {apagada && <span className="absolute inset-0 flex items-center justify-center text-lg"><Icone n="cadeado" /></span>}
       {!!nivel && nivel > 0 && <span className="absolute top-0.5 right-0.5 px-1 rounded bg-black/75 text-[10px] font-black text-amber-300 leading-tight">+{nivel}</span>}
       {equipada && <span className="absolute bottom-0.5 left-0.5 w-4 h-4 rounded-full bg-emerald-500 text-[9px] font-black flex items-center justify-center border border-white/70">✓</span>}
     </button>
@@ -127,8 +128,8 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
   };
 
   const ABAS: { id: Aba; icone: string; nome: string }[] = [
-    { id: 'mochila', icone: '🎒', nome: 'Mochila' }, { id: 'forja', icone: '🔨', nome: 'Forja' },
-    { id: 'sintese', icone: '✨', nome: 'Síntese' }, { id: 'catalogo', icone: '📖', nome: 'Catálogo' },
+    { id: 'mochila', icone: 'mochila', nome: 'Mochila' }, { id: 'forja', icone: 'martelo', nome: 'Forja' },
+    { id: 'sintese', icone: 'brilho', nome: 'Síntese' }, { id: 'catalogo', icone: 'livro', nome: 'Catálogo' },
   ];
 
   return (
@@ -148,14 +149,14 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
         {/* Topo */}
         <div className="flex items-center gap-2 mb-2">
           <div className="flex items-center gap-2 mr-auto">
-            <span className="text-2xl drop-shadow-[0_0_8px_rgba(251,146,60,.8)]">⚒️</span>
+            <span className="text-2xl drop-shadow-[0_0_8px_rgba(251,146,60,.8)]"><Icone n="martelo" /></span>
             <div className="leading-none">
               <p className="text-lg font-black tracking-wider" style={{ color: '#fcd34d', textShadow: '0 2px 0 #7c2d12, 0 0 12px rgba(251,146,60,.6)' }}>ARMARIA</p>
               <p className="text-[10px] text-orange-200/80 font-bold">Mestre Bigorna</p>
             </div>
           </div>
-          {[{ i: '🪙', v: fmt(estado.coins), c: '#fde047' }, { i: '🧩', v: String(estado.fragmentos), c: '#7dd3fc' }, { i: '✨', v: String(estado.especiais), c: '#f0abfc' }].map(x => (
-            <span key={x.i} className="h-8 px-2.5 rounded-full bg-black/55 border border-white/15 flex items-center gap-1 text-xs font-black" style={{ color: x.c }}>{x.i} {x.v}</span>
+          {[{ i: 'moeda', v: fmt(estado.coins), c: '#fde047' }, { i: 'peca', v: String(estado.fragmentos), c: '#7dd3fc' }, { i: 'brilho', v: String(estado.especiais), c: '#f0abfc' }].map(x => (
+            <span key={x.i} className="h-8 px-2.5 rounded-full bg-black/55 border border-white/15 flex items-center gap-1 text-xs font-black" style={{ color: x.c }}><Icone n={x.i} /> {x.v}</span>
           ))}
           <button type="button" onClick={onFechar} className="w-9 h-9 rounded-full bg-black/60 border border-white/20 font-black" aria-label="Fechar">✕</button>
         </div>
@@ -169,7 +170,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                   const a = obterArmaduraPorId(estado.equipadas[s]);
                   return a
                     ? <Bloco key={s} armadura={a} nivel={nivelArmadura(a.id)} tam={52} selecionada={foco === a.id} onClick={() => { setFoco(a.id); setAba('mochila'); }} />
-                    : <div key={s} className="w-[52px] h-[52px] rounded-xl border-2 border-dashed border-white/20 bg-black/40 flex flex-col items-center justify-center text-[9px] text-white/50 font-bold"><span className="text-base opacity-60">{ICONE_SLOT[s]}</span>{NOME_SLOT[s]}</div>;
+                    : <div key={s} className="w-[52px] h-[52px] rounded-xl border-2 border-dashed border-white/20 bg-black/40 flex flex-col items-center justify-center text-[9px] text-white/50 font-bold"><Icone n={ICONE_SLOT[s]} tam={16} className="opacity-60" />{NOME_SLOT[s]}</div>;
                 })}
               </div>
               <div className="relative flex flex-col items-center">
@@ -179,7 +180,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
               </div>
             </div>
             <div className="w-full rounded-xl bg-black/50 border border-white/10 py-1.5 flex items-center justify-center gap-2">
-              <span className="text-2xl">🛡️</span>
+              <span className="text-2xl"><Icone n="escudo" /></span>
               <div className="leading-none"><p className="text-[10px] text-white/60 font-bold">DEFESA</p><p className="text-xl font-black text-sky-300">{defesaTotal(estado.equipadas)}</p></div>
               {bonusConjunto(estado.equipadas) > 0 && <span className="ml-1 px-1.5 py-0.5 rounded-md bg-emerald-600/80 text-[10px] font-black">+{bonusConjunto(estado.equipadas)} conjunto</span>}
             </div>
@@ -192,14 +193,14 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                 <button key={a.id} type="button" onClick={() => setAba(a.id)}
                   className={`flex-1 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black transition ${aba === a.id ? 'text-[#2a120a]' : 'text-orange-100/70 bg-white/5'}`}
                   style={aba === a.id ? { background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 3px 0 #92400e' } : undefined}>
-                  <span className="text-base">{a.icone}</span><span className="hidden sm:inline">{a.nome}</span>
+                  <Icone n={a.icone} tam={16} /><span className="hidden sm:inline">{a.nome}</span>
                 </button>
               ))}
             </div>
 
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-2" style={{ touchAction: 'pan-y' }}>
               {aba === 'mochila' && (estado.ids.length === 0
-                ? <div className="h-full flex flex-col items-center justify-center text-center text-white/70 gap-1"><span className="text-4xl">🎒</span><p className="font-black">Mochila vazia</p><p className="text-xs">Derrote bosses para juntar fragmentos e forje sua primeira peça.</p></div>
+                ? <div className="h-full flex flex-col items-center justify-center text-center text-white/70 gap-1"><span className="text-4xl"><Icone n="mochila" /></span><p className="font-black">Mochila vazia</p><p className="text-xs">Derrote bosses para juntar fragmentos e forje sua primeira peça.</p></div>
                 : <div className="flex flex-wrap gap-2">
                   {estado.ids.map(id => { const a = obterArmaduraPorId(id)!; return <Bloco key={id} armadura={a} nivel={nivelArmadura(id)} equipada={equipadasIds.includes(id)} selecionada={foco === id} onClick={() => setFoco(id)} />; })}
                 </div>)}
@@ -208,14 +209,14 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                 <div className="h-full flex flex-col items-center justify-center gap-3">
                   {revelada
                     ? <div style={{ animation: 'armRevela .7s ease-out' }} className="flex flex-col items-center gap-1"><Bloco armadura={revelada} tam={92} /><p className="font-black text-sm" style={{ color: RAR[revelada.raridade].borda }}>{revelada.nome}</p><p className="text-[10px] text-white/60">{NOME_RAR[revelada.raridade]} · {NOME_SLOT[revelada.peca]}</p></div>
-                    : <div className="text-6xl drop-shadow-[0_0_18px_rgba(251,146,60,.9)]">⚒️</div>}
+                    : <div className="text-6xl drop-shadow-[0_0_18px_rgba(251,146,60,.9)]"><Icone n="martelo" /></div>}
                   <p className="text-xs text-orange-100/80 text-center max-w-xs">A bigorna sorteia uma peça. Pode não ser a que você quer! Peça repetida vira fragmentos.</p>
                   <div className="flex gap-2 flex-wrap justify-center">
                     <button type="button" disabled={!podeForjar} onClick={() => forjar(false)} className="rounded-2xl px-4 py-2.5 font-black text-[#2a120a] disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 4px 0 #92400e' }}>
-                      🔨 FORJAR<span className="block text-[10px] font-bold">🧩 {CUSTO_FORJAR_FRAGMENTOS} · 🪙 {fmt(CUSTO_FORJAR_MOEDAS)}</span>
+                      <Icone n="martelo" /> FORJAR<span className="block text-[10px] font-bold"><Icone n="peca" /> {CUSTO_FORJAR_FRAGMENTOS} · <Icone n="moeda" /> {fmt(CUSTO_FORJAR_MOEDAS)}</span>
                     </button>
                     <button type="button" disabled={!podeForjarEsp} onClick={() => forjar(true)} className="rounded-2xl px-4 py-2.5 font-black disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#e879f9,#7e22ce)', boxShadow: '0 4px 0 #4a044e' }}>
-                      ✨ FORJA ESPECIAL<span className="block text-[10px] font-bold">🧩 {CUSTO_FORJAR_FRAGMENTOS} · ✨ {CUSTO_FORJAR_ESPECIAIS} · 🪙 {fmt(CUSTO_FORJAR_ESPECIAL_MOEDAS)}</span>
+                      <Icone n="brilho" /> FORJA ESPECIAL<span className="block text-[10px] font-bold"><Icone n="peca" /> {CUSTO_FORJAR_FRAGMENTOS} · <Icone n="brilho" /> {CUSTO_FORJAR_ESPECIAIS} · <Icone n="moeda" /> {fmt(CUSTO_FORJAR_ESPECIAL_MOEDAS)}</span>
                     </button>
                   </div>
                 </div>
@@ -227,7 +228,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                     {[0, 1, 2].map(i => trio[i]
                       ? <Bloco key={i} armadura={trio[i]} tam={56} onClick={() => setSelSintese(p => p.filter((_, j) => j !== i))} />
                       : <div key={i} className="w-14 h-14 rounded-xl border-2 border-dashed border-violet-300/40 bg-black/40 flex items-center justify-center text-violet-200/60 font-black">{i + 1}</div>)}
-                    <span className="text-2xl text-violet-200">➜</span>
+                    <span className="text-2xl text-violet-200">→</span>
                     <div className="w-16 h-16 rounded-xl flex items-center justify-center text-2xl font-black border-2" style={{ borderColor: rarTrio ? RAR[RARIDADES[Math.min(3, RARIDADES.indexOf(rarTrio) + 1)]].borda : '#a78bfa55', background: '#1c0a33' }}>?</div>
                   </div>
                   <p className="text-center text-[11px] text-violet-100/80">3 peças da mesma raridade → chance de 1 peça acima {rarTrio && CHANCES_SINTESE[rarTrio] ? `(${Math.round((CHANCES_SINTESE[rarTrio] || 0) * 100)}%)` : ''}. Se falhar, 1 peça volta.</p>
@@ -235,7 +236,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                     onClick={() => { const r = sintetizarArmaduras(selSintese.map(id => estado.ids.indexOf(id))) as any; setSelSintese([]);
                       if (!r.ok) avisar(r.motivo, '#fca5a5'); else if (r.sucesso) { setRevelada(r.armadura); avisar(`Síntese! Nova peça: ${r.armadura.nome}`, RAR[r.armadura.raridade as RaridadeArmadura].borda); } else avisar(`Falhou... ${r.devolvida.nome} voltou.`, '#fca5a5'); }}
                     className="self-center rounded-2xl px-6 py-2 font-black disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#c4b5fd,#7c3aed)', boxShadow: '0 4px 0 #3b0764' }}>
-                    ✨ SINTETIZAR {custoSint ? `· 🪙 ${fmt(custoSint)}` : ''}
+                    <Icone n="brilho" /> SINTETIZAR {custoSint ? `· ${fmt(custoSint)}` : ''}
                   </button>
                   <div className="flex flex-wrap gap-2 justify-center pt-1">
                     {elegiveisSintese.length === 0 && <p className="text-xs text-white/60">Sem peças livres (não equipadas e +0) para sintetizar.</p>}
@@ -272,7 +273,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                 <div className="flex-1 min-w-0 leading-tight">
                   <p className="font-black text-sm truncate" style={{ color: RAR[focada.raridade].borda }}>{focada.nome}{possuida && nivelArmadura(focada.id) > 0 ? ` +${nivelArmadura(focada.id)}` : ''}</p>
                   <p className="text-[10px] text-white/60">{NOME_RAR[focada.raridade]} · {NOME_SLOT[focada.peca]} · {focada.conjunto}</p>
-                  <p className="text-xs font-black text-sky-300">🛡️ {defesaArmadura(focada.id)} {!equipadaFoco && deltaDef !== 0 && <span className={deltaDef > 0 ? 'text-emerald-400' : 'text-rose-400'}>({deltaDef > 0 ? '+' : ''}{deltaDef})</span>}</p>
+                  <p className="text-xs font-black text-sky-300"><Icone n="escudo" /> {defesaArmadura(focada.id)} {!equipadaFoco && deltaDef !== 0 && <span className={deltaDef > 0 ? 'text-emerald-400' : 'text-rose-400'}>({deltaDef > 0 ? '+' : ''}{deltaDef})</span>}</p>
                   {!possuida && <p className="text-[10px] text-white/50">Ainda não forjada</p>}
                 </div>
                 {possuida && (
@@ -284,8 +285,8 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                     {custoUp ? (
                       <button type="button" disabled={!podeUpar} onClick={() => { const r = aprimorarArmadura(focada.id); avisar(r.motivo, r.sucesso ? '#fde68a' : '#fca5a5'); }}
                         className="rounded-xl px-3 py-1 text-xs font-black text-[#2a120a] disabled:opacity-40 leading-tight" style={{ background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 3px 0 #92400e' }}>
-                        ⬆ +{nivelArmadura(focada.id) + 1} · {Math.round(custoUp.chance * 100)}%
-                        <span className="block text-[9px] font-bold">🪙 {fmt(custoUp.moedas)} · 🧩 {custoUp.fragmentos}{custoUp.especiais ? ` · ✨ ${custoUp.especiais}` : ''}{custoUp.item ? ` · ${custoUp.quantidade} ${ITENS_RAID_MAPA[custoUp.item].nome}` : ''}</span>
+                        ↑ +{nivelArmadura(focada.id) + 1} · {Math.round(custoUp.chance * 100)}%
+                        <span className="block text-[9px] font-bold"><Icone n="moeda" /> {fmt(custoUp.moedas)} · <Icone n="peca" /> {custoUp.fragmentos}{custoUp.especiais ? ` · ${custoUp.especiais}` : ''}{custoUp.item ? ` · ${custoUp.quantidade} ${ITENS_RAID_MAPA[custoUp.item].nome}` : ''}</span>
                       </button>
                     ) : <span className="self-center text-[10px] font-black text-amber-300">MÁX +10</span>}
                   </div>

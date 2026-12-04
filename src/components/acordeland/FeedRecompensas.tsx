@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { semEmoji } from './icones';
 
 // Feed discreto de recompensas no canto esquerdo (abaixo do perfil):
 // +XP, moedas, itens, estrelas, fragmentos, boss despertou/derrotado...
@@ -17,7 +18,8 @@ export default function FeedRecompensas() {
     const ouvir = (e: Event) => {
       const d = (e as CustomEvent<{ texto: string; cor?: string }>).detail;
       if (!d?.texto) return;
-      const texto = String(d.texto).slice(0, 80);
+      const texto = semEmoji(String(d.texto)).slice(0, 80);
+      if (!texto) return;
       setItens(prev => {
         // junta repetidos seguidos (ex.: vários "+1 Madeira")
         const ultimo = prev[prev.length - 1];

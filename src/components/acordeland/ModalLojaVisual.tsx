@@ -9,6 +9,7 @@ import {
 } from './cosmeticos';
 import { desenharBoneco, type Visual } from './desenho';
 
+import { Icone } from './Icone';
 const ROTULOS_DIR = ['Frente', 'Esquerda', 'Costas', 'Direita'];
 
 function PreviewBonecoLoja({ visual, dir }: { visual: Visual; dir: number }) {
@@ -83,20 +84,20 @@ export function ModalLojaVisual({
         {/* Cabeçalho */}
         <div className="px-3.5 py-2 bg-[#1c3225] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">🛍️</span>
+            <span className="text-lg"><Icone n="sacola" /></span>
             <div className="min-w-0">
               <h2 className="font-black text-sm sm:text-base leading-tight truncate">
                 Loja do Seu Zé · Visual
               </h2>
               <p className="text-[10px] text-emerald-200/80 truncate">
-                Toque num item para experimentar · Itens comprados aparecem em 👕 Visual
+                Toque num item para experimentar · Itens comprados aparecem em <Icone n="camisa" /> Visual
               </p>
             </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="px-2.5 py-1 rounded-xl bg-amber-950/80 border border-amber-400/45 text-[#ffe066] font-black text-xs tabular-nums">
-              🪙 {moedas.toLocaleString('pt-BR')}
+              <Icone n="moeda" /> {moedas.toLocaleString('pt-BR')}
             </span>
             <button
               type="button"
@@ -122,7 +123,7 @@ export function ModalLojaVisual({
                   : 'bg-white/10 text-white/80 hover:bg-white/15'
               }`}
             >
-              <span>{a.icone}</span>
+              <span><Icone n={a.icone} /></span>
               <span>{a.nome}</span>
             </button>
           ))}
@@ -152,7 +153,7 @@ export function ModalLojaVisual({
               onClick={() => setDirPreview(d => (d + 1) % 4)}
               className="h-8 rounded-xl bg-white/10 border border-white/15 text-[11px] font-black text-white flex items-center justify-center gap-1 active:scale-95 shrink-0"
             >
-              <span>🔄</span>
+              <span><Icone n="ciclo" /></span>
               <span>Girar ({ROTULOS_DIR[dirPreview]})</span>
             </button>
           </div>
@@ -192,7 +193,7 @@ export function ModalLojaVisual({
                         />
                       ) : (
                         <span className="w-9 h-9 rounded-xl bg-black/35 border border-white/20 flex items-center justify-center text-lg shrink-0">
-                          {item.icone}
+                          <Icone n={item.icone} />
                         </span>
                       )}
                       <div className="min-w-0 flex-1">
@@ -205,7 +206,7 @@ export function ModalLojaVisual({
                           )}
                         </div>
                         <p className="text-[10px] font-bold text-[#ffe066] mt-0.5 tabular-nums">
-                          {comprado ? (equipado ? '✅ Equipado' : '🎒 Comprado') : `🪙 ${item.preco.toLocaleString('pt-BR')}`}
+                          {comprado ? (equipado ? 'Equipado' : 'Comprado') : `${item.preco.toLocaleString('pt-BR')}`}
                         </p>
                       </div>
                     </div>

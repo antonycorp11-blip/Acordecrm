@@ -6,6 +6,7 @@ import { xpParaNivel } from './atributos';
 import { armasDaClasse, type ArmaDef, type ClasseId, type Raridade } from './classes';
 import { bolha } from './desenho';
 import { obterArenaBoss, type LandId } from './lands';
+import { desenharIcone } from './icones';
 
 export type BossAtaque =
   | 'idle'
@@ -52,7 +53,7 @@ const BOSS_RAINHA_DESAFINADA: BossDef = {
   landId: 'land_pantano',
   nome: 'Rainha Desafinada',
   titulo: 'Soberana do Pântano',
-  icone: '🥀',
+  icone: 'flor',
   cor: '#7e22ce',
   corClaro: '#a3e635',
   corEscura: '#3b0764',
@@ -71,7 +72,7 @@ const BOSS_GOLEM_SILENCIO: BossDef = {
   landId: 'land_deserto',
   nome: 'Golem do Silêncio',
   titulo: 'Colosso da Pausa Eterna',
-  icone: '🗿',
+  icone: 'pedra',
   cor: '#d97706',
   corClaro: '#fcd34d',
   corEscura: '#78350f',
@@ -90,7 +91,7 @@ const BOSS_DRAGAO_ECO: BossDef = {
   landId: 'land_picos',
   nome: 'Dragão do Eco',
   titulo: 'Guardião dos Picos',
-  icone: '🐉',
+  icone: 'monstro',
   cor: '#0284c7',
   corClaro: '#7dd3fc',
   corEscura: '#0c4a6e',
@@ -110,7 +111,7 @@ const BOSS_MAESTRO_CAOS: BossDef = {
   landId: 'land_picos',
   nome: 'Maestro do Caos',
   titulo: 'Regente da Dissonância',
-  icone: '👑',
+  icone: 'coroa',
   cor: '#9333ea',
   corClaro: '#f472b6',
   corEscura: '#4c1d95',
@@ -129,7 +130,7 @@ const BOSS_SINFONIA_FANTASMA: BossDef = {
   landId: 'land_picos',
   nome: 'Sinfonia Fantasma',
   titulo: 'Espectro das Ruínas',
-  icone: '👻',
+  icone: 'monstro',
   cor: '#0891b2',
   corClaro: '#a5f3fc',
   corEscura: '#164e63',
@@ -148,7 +149,7 @@ const BOSS_TITA_PERCUSSAO: BossDef = {
   landId: 'land_picos',
   nome: 'Titã da Percussão',
   titulo: 'Colosso do Ritmo',
-  icone: '🥁',
+  icone: 'tambor',
   cor: '#ea580c',
   corClaro: '#fdba74',
   corEscura: '#7c2d12',
@@ -256,7 +257,7 @@ export function obterDestaqueEstrelasBoss(estrelas?: EstrelasBoss | null): Desta
     if (total <= 0) continue;
     const def = BOSSES_POR_ID.get(bossId);
     const nivel = def?.nivel || 1;
-    const icone = def?.icone || '👑';
+    const icone = def?.icone || 'coroa';
     const nome = def?.nome || bossId;
     if (
       !melhor ||
@@ -924,7 +925,7 @@ export function desenharAvisosBoss(c: CanvasRenderingContext2D, b: BossEstado, a
         c.font = 'bold 9px sans-serif';
         c.textAlign = 'center';
         c.fillStyle = '#fef08a';
-        c.fillText('🔇', av.x, av.y + 3);
+        desenharIcone(c, 'mudo', av.x - 5, av.y - 6, 10);
       } else {
         c.strokeStyle = corBorda;
         c.lineWidth = 1.5;
@@ -1027,7 +1028,7 @@ export function desenharBauBossEspecial(
   // Etiqueta flutuante
   c.font = 'bold 6.5px sans-serif';
   c.textAlign = 'center';
-  const txt = `🎁 Baú do Boss (Run ${bau.run})`;
+  const txt = `Baú do Boss (Run ${bau.run})`;
   const tw = c.measureText(txt).width + 10;
   c.fillStyle = 'rgba(20,12,32,0.92)';
   c.fillRect(bx - tw / 2, cy - 30, tw, 10);
@@ -1052,7 +1053,7 @@ export function desenharPedestalRespawnBoss(c: CanvasRenderingContext2D, b: Boss
   c.font = 'bold 7.5px sans-serif';
   c.textAlign = 'center';
   const def = obterBossDefPorLand(b.landId, b.bossIdx);
-  const txt = `⏳ ${def.nome} · Run ${b.run} em ${formatarTempoRespawn(b.respawn)}`;
+  const txt = `${def.nome} · Run ${b.run} em ${formatarTempoRespawn(b.respawn)}`;
   const tw = c.measureText(txt).width + 12;
   c.fillStyle = 'rgba(20,14,32,0.92)';
   c.fillRect(cx - tw / 2, cy - 13, tw, 13);
@@ -1309,24 +1310,24 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
   c.font = 'bold 7.5px sans-serif';
   c.textAlign = 'center';
   const rotulo = b.ataque === 'circulo'
-    ? '⚠️ DESVIE!'
+    ? 'DESVIE!'
     : b.ataque === 'pocas'
-      ? '🧪 POÇAS TÓXICAS!'
+      ? 'POÇAS TÓXICAS!'
       : b.ataque === 'silencio'
-        ? '🔇 SILÊNCIO!'
+        ? 'SILÊNCIO!'
         : b.ataque === 'cone'
-          ? '❄️ SOPRO DO ECO!'
+          ? 'SOPRO DO ECO!'
           : b.ataque === 'ondas'
-            ? '🎵 ONDAS!'
+            ? 'ONDAS!'
             : b.ataque === 'espiral'
-              ? '🌀 ESPIRAL!'
+              ? 'ESPIRAL!'
               : b.ataque === 'chuva'
-                ? '☄️ CHUVA RÚNICA!'
+                ? 'CHUVA RÚNICA!'
                 : b.ataque === 'cruz'
                   ? '✚ CRUZ DO CAOS!'
                   : b.ataque === 'invocar'
-                    ? '👾 GUARDAS!'
-                    : `${def.icone} ${def.nome} · Run ${b.run}`;
+                    ? 'GUARDAS!'
+                    : `${def.nome} · Run ${b.run}`;
   const tw = c.measureText(rotulo).width + 12;
   const labelY = Math.round(y - 84 + flutua);
   c.fillStyle = atacando ? 'rgba(153,27,27,0.95)' : furia ? 'rgba(127,29,29,0.92)' : 'rgba(26,14,44,0.92)';

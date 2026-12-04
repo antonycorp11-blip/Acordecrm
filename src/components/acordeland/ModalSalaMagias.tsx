@@ -16,6 +16,7 @@ import {
   type SkillCatalogo,
 } from './classes';
 import type { KitInstrumento } from './instrumentos';
+import { Icone } from './Icone';
 export type AbaSalaMagias = 'magias' | 'forja';
 
 function IconeArmaForja({ arma }: { arma: ArmaDef }) {
@@ -71,7 +72,7 @@ function ChipsCusto({
             moedas >= custoMoedas ? 'bg-amber-950/70 text-[#ffe066]' : 'bg-rose-950/80 text-rose-300 border border-rose-500/40'
           }`}
         >
-          🪙 {custoMoedas.toLocaleString('pt-BR')}
+          <Icone n="moeda" /> {custoMoedas.toLocaleString('pt-BR')}
         </span>
       )}
       {entradas.map(([id, qtd]) => {
@@ -86,7 +87,7 @@ function ChipsCusto({
             }`}
             title={info.nome}
           >
-            {info.icone} {tenho}/{qtd} {info.nomeCurto}
+            <Icone n={info.icone} /> {tenho}/{qtd} {info.nomeCurto}
           </span>
         );
       })}
@@ -146,13 +147,13 @@ export function ModalSalaMagias({
         {/* Cabeçalho */}
         <div className="px-3.5 py-2 bg-[#281838] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">{aba === 'magias' ? '🔮' : '⚒️'}</span>
+            <Icone n={aba === 'magias' ? 'orbe' : 'martelo'} tam={18} />
             <div className="min-w-0">
               <h2 className="font-black text-sm sm:text-base leading-tight truncate">
                 {aba === 'magias' ? 'Arquimaga Clave · Magias' : 'Ferreiro Bemol · Forja'}
               </h2>
               <p className="text-[10px] text-white/75 truncate">
-                {classeInfo.icone} {classeInfo.nome} ({classeInfo.armaNome}) · Nível {nivel}
+                <Icone n={classeInfo.icone} /> {classeInfo.nome} ({classeInfo.armaNome}) · Nível {nivel}
               </p>
             </div>
           </div>
@@ -166,7 +167,7 @@ export function ModalSalaMagias({
                   aba === 'magias' ? 'bg-[#7c3aed] text-white' : 'text-white/70'
                 }`}
               >
-                🔮 Magias
+                <Icone n="orbe" /> Magias
               </button>
               <button
                 type="button"
@@ -175,7 +176,7 @@ export function ModalSalaMagias({
                   aba === 'forja' ? 'bg-[#ea580c] text-white' : 'text-white/70'
                 }`}
               >
-                ⚒️ Forja
+                <Icone n="martelo" /> Forja
               </button>
             </div>
             <button
@@ -193,7 +194,7 @@ export function ModalSalaMagias({
         <div className="px-3.5 py-1.5 bg-black/30 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-400/40 text-[#ffe066] font-black">
-              🪙 {moedas.toLocaleString('pt-BR')}
+              <Icone n="moeda" /> {moedas.toLocaleString('pt-BR')}
             </span>
             {ITENS_RAID_LISTA.map(it => (
               <span
@@ -201,7 +202,7 @@ export function ModalSalaMagias({
                 className="px-2 py-0.5 rounded-lg bg-white/5 border border-white/10 font-bold flex items-center gap-1"
                 title={`${it.nome}: ${it.descricao}`}
               >
-                <span>{it.icone}</span>
+                <span><Icone n={it.icone} /></span>
                 <span className="text-white/75 hidden sm:inline">{it.nomeCurto}:</span>
                 <span className="font-black" style={{ color: it.cor }}>
                   {itensRaid[it.id] || 0}
@@ -223,7 +224,7 @@ export function ModalSalaMagias({
             <div className="space-y-2.5">
               {/* Resumo das 2 skills ativas */}
               <div className="rounded-2xl px-3 py-2 bg-[#2c1c42] border border-[#c084fc]/35 flex flex-wrap items-center justify-between gap-2 text-xs">
-                <span className="font-black text-[#e9d5ff]">✨ Magias equipadas nos botões:</span>
+                <span className="font-black text-[#e9d5ff]"><Icone n="brilho" /> Magias equipadas nos botões:</span>
                 <div className="flex items-center gap-2">
                   {[0, 1].map(idx => {
                     const id = skillsEquipadas[idx];
@@ -234,7 +235,7 @@ export function ModalSalaMagias({
                         className="px-2.5 py-1 rounded-xl bg-black/35 border border-white/15 font-black text-[11px] flex items-center gap-1"
                       >
                         <span className="text-[#ffe066]">Botão {idx + 1}:</span>
-                        <span>{sk?.icone || '🎵'}</span>
+                        <Icone n={sk?.icone || 'nota'} />
                         <span>{sk?.nomeCurto || id}</span>
                       </span>
                     );
@@ -268,7 +269,7 @@ export function ModalSalaMagias({
                             background: `linear-gradient(to bottom, ${sk.corClaro}, ${sk.cor})`,
                           }}
                         >
-                          {sk.icone}
+                          <Icone n={sk.icone} />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-1">
@@ -276,7 +277,7 @@ export function ModalSalaMagias({
                               {sk.nome}
                             </p>
                             <span className="text-[10px] font-bold text-white/65 shrink-0">
-                              ⏱️ {sk.recarga.toFixed(1)}s
+                              <Icone n="ampulheta" /> {sk.recarga.toFixed(1)}s
                             </span>
                           </div>
                           <p className="text-[11px] text-white/75 leading-snug mt-0.5">
@@ -289,7 +290,7 @@ export function ModalSalaMagias({
                         {desbloqueada ? (
                           <>
                             <span className="text-[10px] font-black text-emerald-300">
-                              {noSlot1 ? '✅ No Botão 1' : noSlot2 ? '✅ No Botão 2' : '🔓 Desbloqueada'}
+                              {noSlot1 ? 'No Botão 1' : noSlot2 ? 'No Botão 2' : 'Desbloqueada'}
                             </span>
                             <div className="flex items-center gap-1">
                               <button
@@ -404,12 +405,12 @@ export function ModalSalaMagias({
                           </span>
                         </div>
                         <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] font-bold text-white/85 mt-1">
-                          <span>⚔️ +{arma.dano} dano</span>
-                          <span>⚡ {arma.velocidade.toFixed(2)}x vel</span>
-                          <span>📏 {arma.alcance} alc</span>
+                          <span><Icone n="espada" /> +{arma.dano} dano</span>
+                          <span><Icone n="raio" /> {arma.velocidade.toFixed(2)}x vel</span>
+                          <span><Icone n="regua" /> {arma.alcance} alc</span>
                         </div>
                         <p className="text-[10px] text-[#ffe066] font-bold mt-0.5 leading-tight">
-                          ✨ {arma.bonus.descricao}
+                          <Icone n="brilho" /> {arma.bonus.descricao}
                         </p>
                       </div>
                     </div>
@@ -418,7 +419,7 @@ export function ModalSalaMagias({
                       {desbloqueada ? (
                         <>
                           <span className="text-[10px] font-black text-emerald-300">
-                            {equipada ? '✅ Equipada' : '🔓 Na mochila'}
+                            {equipada ? 'Equipada' : 'Na mochila'}
                           </span>
                           <button
                             type="button"

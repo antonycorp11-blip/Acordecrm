@@ -49,18 +49,18 @@ export type PecaConstruida = {
 export const MAX_PECAS_LOTE = 400;
 
 export const PECAS_CONSTRUCAO: PecaCatalogo[] = [
-  { id: 'chao', nome: 'Chão de Madeira', nomeCurto: 'Chão', icone: '🟫', camada: 'piso', solida: false, custo: { madeira: 2 } },
-  { id: 'parede_madeira', nome: 'Parede Madeira', nomeCurto: 'P. Madeira', icone: '🪵', camada: 'meio', solida: true, custo: { madeira: 3 } },
-  { id: 'parede_pedra', nome: 'Parede Pedra', nomeCurto: 'P. Pedra', icone: '🧱', camada: 'meio', solida: true, custo: { pedra: 3 } },
-  { id: 'porta', nome: 'Porta', nomeCurto: 'Porta', icone: '🚪', camada: 'meio', solida: false, custo: { madeira: 3, ferro: 1 } },
-  { id: 'janela', nome: 'Janela', nomeCurto: 'Janela', icone: '🪟', camada: 'meio', solida: true, custo: { madeira: 2, cristal: 1 } },
-  { id: 'telhado', nome: 'Telhado', nomeCurto: 'Telhado', icone: '🏠', camada: 'teto', solida: false, custo: { madeira: 2, pedra: 2 } },
-  { id: 'cerca', nome: 'Cerca', nomeCurto: 'Cerca', icone: '🚧', camada: 'meio', solida: true, custo: { madeira: 2 } },
-  { id: 'cama', nome: 'Cama', nomeCurto: 'Cama', icone: '🛏️', camada: 'meio', solida: false, custo: { madeira: 4 } },
-  { id: 'mesa', nome: 'Mesa', nomeCurto: 'Mesa', icone: '🪑', camada: 'meio', solida: true, custo: { madeira: 3 } },
-  { id: 'estante', nome: 'Estante', nomeCurto: 'Estante', icone: '📚', camada: 'meio', solida: true, custo: { madeira: 4, pedra: 2 } },
-  { id: 'planta', nome: 'Planta', nomeCurto: 'Planta', icone: '🪴', camada: 'meio', solida: false, custo: { madeira: 2 } },
-  { id: 'piano', nome: 'Piano', nomeCurto: 'Piano', icone: '🎹', camada: 'meio', solida: true, custo: { madeira: 6, ferro: 2, cristal: 2 } },
+  { id: 'chao', nome: 'Chão de Madeira', nomeCurto: 'Chão', icone: 'tronco', camada: 'piso', solida: false, custo: { madeira: 2 } },
+  { id: 'parede_madeira', nome: 'Parede Madeira', nomeCurto: 'P. Madeira', icone: 'tronco', camada: 'meio', solida: true, custo: { madeira: 3 } },
+  { id: 'parede_pedra', nome: 'Parede Pedra', nomeCurto: 'P. Pedra', icone: 'pedra', camada: 'meio', solida: true, custo: { pedra: 3 } },
+  { id: 'porta', nome: 'Porta', nomeCurto: 'Porta', icone: 'porta', camada: 'meio', solida: false, custo: { madeira: 3, ferro: 1 } },
+  { id: 'janela', nome: 'Janela', nomeCurto: 'Janela', icone: 'casa', camada: 'meio', solida: true, custo: { madeira: 2, cristal: 1 } },
+  { id: 'telhado', nome: 'Telhado', nomeCurto: 'Telhado', icone: 'casa', camada: 'teto', solida: false, custo: { madeira: 2, pedra: 2 } },
+  { id: 'cerca', nome: 'Cerca', nomeCurto: 'Cerca', icone: 'martelo', camada: 'meio', solida: true, custo: { madeira: 2 } },
+  { id: 'cama', nome: 'Cama', nomeCurto: 'Cama', icone: 'movel', camada: 'meio', solida: false, custo: { madeira: 4 } },
+  { id: 'mesa', nome: 'Mesa', nomeCurto: 'Mesa', icone: 'movel', camada: 'meio', solida: true, custo: { madeira: 3 } },
+  { id: 'estante', nome: 'Estante', nomeCurto: 'Estante', icone: 'livro', camada: 'meio', solida: true, custo: { madeira: 4, pedra: 2 } },
+  { id: 'planta', nome: 'Planta', nomeCurto: 'Planta', icone: 'flor', camada: 'meio', solida: false, custo: { madeira: 2 } },
+  { id: 'piano', nome: 'Piano', nomeCurto: 'Piano', icone: 'teclado', camada: 'meio', solida: true, custo: { madeira: 6, ferro: 2, cristal: 2 } },
 ];
 
 export const PECAS_MAPA: Record<TipoPecaId, PecaCatalogo> = PECAS_CONSTRUCAO.reduce(
@@ -525,7 +525,7 @@ export function desenharPlacaLote(
 
   const temDono = Boolean(lote?.dono);
   const titulo = temDono
-    ? `${ehMeu ? '⭐ ' : '🏡 '}${formatarNomeCurto(lote?.dono_nome || 'Morador')}`
+    ? `${ehMeu ? '' : ''}${formatarNomeCurto(lote?.dono_nome || 'Morador')}`
     : `Lote #${loteIdx + 1} · À venda`;
   const subtitulo = temDono
     ? `Lote #${loteIdx + 1} · Tam ${lote?.tamanho || 1}/4`
@@ -559,7 +559,7 @@ export function desenharPlacaLote(
   c.fillText(subtitulo, px, by + 12.5);
 }
 
-// Grade interativa mostrada dentro do próprio lote durante o modo "🔨 Construir"
+// Grade interativa mostrada dentro do próprio lote durante o modo " Construir"
 export function desenharGradeConstrucao(
   c: CanvasRenderingContext2D,
   loteIdx: number,

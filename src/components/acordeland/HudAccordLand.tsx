@@ -18,6 +18,7 @@ import { formatarXpCompacto, type AbaRanking } from './ranking';
 import { RECURSOS_LISTA, type InventarioRecursos } from './recursos';
 import type { TelaoDef } from './telao';
 
+import { Icone } from './Icone';
 export type QualidadeGrafica = 'leve' | 'bonito';
 
 export type BannerRegiao = {
@@ -213,12 +214,12 @@ function BotaoSkillCircular({
           className="leading-none drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)]"
           style={{ fontSize: tamanho >= 58 ? 22 : 19 }}
         >
-          {icone}
+          <Icone n={icone} tam={tamanho >= 58 ? 24 : 20} />
         </span>
 
         {bloqueadoTexto ? (
           <span className="absolute inset-0 rounded-full bg-amber-950/85 flex flex-col items-center justify-center leading-none">
-            <span className="text-sm">🔇</span>
+            <span className="text-sm"><Icone n="mudo" /></span>
             <span className="text-[9px] font-black text-amber-200 tabular-nums">{bloqueadoTexto}</span>
           </span>
         ) : emRecarga && (
@@ -455,28 +456,28 @@ export function HudAccordLand({
                     <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
                     <span>{formatarXpCompacto(coins)}</span>
                   </span>
-                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums" title="Claves douradas">🗝️ {clavesDouradas}</span>
+                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums" title="Claves douradas"><Icone n="chave" /> {clavesDouradas}</span>
                   <span
                     className="inline-flex items-center gap-0.5 text-[9.5px] font-extrabold text-sky-300 tabular-nums"
                     title={`Nível de Poder: ${Number(poder || 0).toLocaleString('pt-BR')}`}
                   >
-                    <span>💪</span>
+                    <span><Icone n="forca" /></span>
                     <span>{formatarXpCompacto(poder)}</span>
                   </span>
                 </span>
                 {buffVel > 0 && (
                   <span className="text-[9px] font-black text-teal-300 tabular-nums">
-                    ⚡{buffVel.toFixed(0)}s
+                    <Icone n="raio" />{buffVel.toFixed(0)}s
                   </span>
                 )}
                 {silenciado > 0 && (
                   <span className="text-[9px] font-black text-amber-300 tabular-nums">
-                    🔇{silenciado.toFixed(1)}s
+                    <Icone n="mudo" />{silenciado.toFixed(1)}s
                   </span>
                 )}
                 {lentoJogador > 0 && (
                   <span className="text-[9px] font-black text-lime-300 tabular-nums">
-                    🐌{lentoJogador.toFixed(0)}s
+                    <Icone n="ampulheta" />{lentoJogador.toFixed(0)}s
                   </span>
                 )}
               </div>
@@ -490,10 +491,10 @@ export function HudAccordLand({
                 className={`text-xs ${zonaSegura ? 'text-emerald-300' : 'text-rose-400'}`}
                 title={zonaSegura ? 'Zona segura' : 'Zona PVP'}
               >
-                {zonaSegura ? '🛡️' : '⚔️'}
+                <Icone n={zonaSegura ? 'escudo' : 'espada'} tam={12} />
               </span>
               <span className="inline-flex items-center gap-0.5 text-[10.5px] font-extrabold text-white/90 tabular-nums">
-                <span className="text-xs">{ehNoite ? '🌙' : '☀️'}</span>
+                <span className="text-xs"><Icone n={ehNoite ? 'lua' : 'sol'} tam={12} /></span>
                 <span>{horaTxt}</span>
               </span>
             </div>
@@ -507,7 +508,7 @@ export function HudAccordLand({
                 onClick={onAbrirMissoes}
                 className="pointer-events-auto max-w-[260px] flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#140e0b]/55 backdrop-blur-sm border border-[#ffcc22]/25 text-[10.5px] font-semibold text-[#ffe899]/95 shadow transition-opacity duration-300"
               >
-                <span className="shrink-0 text-[10px]">🎯</span>
+                <span className="shrink-0 text-[10px]"><Icone n="alvo" /></span>
                 <span className="truncate">{objetivo.texto}</span>
                 {objetivo.meta > 1 && (
                   <span className="shrink-0 text-white/75 tabular-nums font-bold">
@@ -522,7 +523,7 @@ export function HudAccordLand({
                 aria-label="Mostrar objetivo atual"
                 className="pointer-events-auto w-6 h-6 rounded-full bg-[#140e0b]/45 backdrop-blur-sm border border-white/15 text-[11px] flex items-center justify-center opacity-65 active:scale-95 transition"
               >
-                🎯
+                <Icone n="alvo" />
               </button>
             )
           )}
@@ -536,15 +537,15 @@ export function HudAccordLand({
               className="bg-[#140e0b]/82 backdrop-blur-md border rounded-full px-3 h-8 flex items-center gap-1.5 text-[11px] font-extrabold text-white/95 shadow max-w-[240px]"
               style={{ borderColor: `${landAtual.cor}80` }}
             >
-              <span>{landAtual.icone}</span>
+              <Icone n={landAtual.icone} />
               <span className="truncate">{landAtual.nome}</span>
               {landAtual.zonaSegura ? (
                 <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600/85 text-white shrink-0">
-                  🛡️ Segura
+                  <Icone n="escudo" /> Segura
                 </span>
               ) : (
                 <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-rose-600/85 text-white shrink-0">
-                  ⚔️ PVP
+                  <Icone n="espada" /> PVP
                 </span>
               )}
             </div>
@@ -564,7 +565,7 @@ export function HudAccordLand({
             aria-label="Missões"
             className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-[#ffcc22]/40 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg active:scale-95 transition-transform"
           >
-            <span>📜</span>
+            <span><Icone n="pergaminho" /></span>
             {pendentesMissoes > 0 && (
               <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#ff6b00] border-[1.5px] border-[#ffe066] text-white text-[10px] font-black flex items-center justify-center shadow tabular-nums">
                 {pendentesMissoes}
@@ -578,7 +579,7 @@ export function HudAccordLand({
             aria-label="Abrir menu"
             className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-white/20 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg font-bold text-white active:scale-95 transition-transform"
           >
-            <span>☰</span>
+            <span><Icone n="menu" /></span>
             {/* Bolinha verde pequena com nº de jogadores online */}
             <span
               className="absolute -bottom-1 -left-1 min-w-[18px] h-[17px] px-1 rounded-full bg-emerald-400 border-[1.5px] border-[#0b1f14] text-[#052e16] text-[9.5px] font-black flex items-center justify-center shadow tabular-nums"
@@ -607,7 +608,7 @@ export function HudAccordLand({
             <div className="bg-[#180d22]/60 border border-purple-400/40 rounded-xl px-2 py-1 shadow">
               <div className="flex items-center justify-between gap-2 text-[9.5px] font-black mb-0.5 leading-none">
                 <div className="flex items-center gap-1.5 truncate">
-                  <span>{bossHud.icone}</span>
+                  <Icone n={bossHud.icone} />
                   <span className="text-amber-200 truncate">{bossHud.nome}</span>
                   <span
                     className={`px-1.5 py-0.5 rounded text-[8.5px] font-black shrink-0 tabular-nums ${
@@ -627,7 +628,7 @@ export function HudAccordLand({
                   )}
                 </div>
                 <span className="text-[9.5px] text-purple-200 shrink-0 tabular-nums">
-                  ⚔️ {bossHud.jogadoresPerto}
+                  <Icone n="espada" /> {bossHud.jogadoresPerto}
                 </span>
               </div>
               <div className="h-2 rounded-full bg-black/65 border border-white/15 overflow-hidden relative">
@@ -646,7 +647,7 @@ export function HudAccordLand({
             </div>
           ) : (
             <div className="mx-auto w-fit px-3.5 py-1 rounded-full bg-[#180d22]/88 backdrop-blur-md border border-purple-400/45 text-[11px] font-black text-purple-200 shadow-lg text-center">
-              ⏳ {bossHud.nome} (Run {bossHud.run}) em {formatarTempoRespawn(bossHud.respawn)}
+              <Icone n="ampulheta" /> {bossHud.nome} (Run {bossHud.run}) em {formatarTempoRespawn(bossHud.respawn)}
             </div>
           )}
         </div>
@@ -664,7 +665,7 @@ export function HudAccordLand({
             style={{ background: `linear-gradient(90deg, transparent, ${bannerRegiao.cor}, transparent)` }}
           />
           <div className="px-8 py-2 rounded-2xl bg-[#140e0b]/75 backdrop-blur-md border border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.6)] flex items-center gap-2.5">
-            <span className="text-2xl leading-none">{bannerRegiao.icone}</span>
+            <Icone n={bannerRegiao.icone} tam={24} />
             <span
               className="text-lg sm:text-2xl font-black tracking-wide whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
               style={{ color: bannerRegiao.cor }}
@@ -690,7 +691,7 @@ export function HudAccordLand({
           }}
         >
           <span className="text-[11px] font-bold text-emerald-100 whitespace-nowrap">
-            📩 <b className="text-emerald-300">{conviteGrupo.deNome}</b> convidou
+            <Icone n="envelope" /> <b className="text-emerald-300">{conviteGrupo.deNome}</b> convidou
           </span>
           <button
             type="button"
@@ -758,15 +759,15 @@ export function HudAccordLand({
                 className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#ea580c] border-2 border-[#ffe066]/80 text-white font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
               >
                 <span>
-                  {npc.acao === 'quiz'
-                    ? '🎼'
+                  <Icone n={npc.acao === 'quiz'
+                    ? 'nota'
                     : npc.acao === 'magias'
-                      ? '🔮'
+                      ? 'orbe'
                       : npc.acao === 'forja'
-                        ? '⚒️'
+                        ? 'martelo'
                         : npc.acao === 'loja_visual'
-                          ? '🛍️'
-                          : '🎮'}
+                          ? 'sacola'
+                          : 'controle'} />
                 </span>
                 <span>{npc.rotulo}</span>
               </button>
@@ -783,7 +784,7 @@ export function HudAccordLand({
               }}
               className="pointer-events-auto px-4 h-10 rounded-full border-2 text-white font-black text-xs shadow-[0_4px_16px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>{portalPerto.icone}</span>
+              <Icone n={portalPerto.icone} />
               <span>{portalPerto.ehVolta ? 'Voltar à Cidade' : `Portal: ${portalPerto.titulo}`}</span>
               <span className="px-1.5 py-0.5 rounded-full bg-black/35 text-[9.5px] font-black text-[#fef08a]">
                 {portalPerto.subtitulo}
@@ -795,7 +796,7 @@ export function HudAccordLand({
               onClick={() => onEntrarPorta(porta)}
               className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#ea580c] border-2 border-[#ffe066]/80 text-white font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>{porta.icone}</span>
+              <Icone n={porta.icone} />
               <span>Entrar: {porta.nome}</span>
             </button>
           ) : telaoPerto && naVila ? (
@@ -804,7 +805,7 @@ export function HudAccordLand({
               onClick={() => onAbrirRanking(telaoPerto.id)}
               className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#f59e0b] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
             >
-              <span>{telaoPerto.icone}</span>
+              <Icone n={telaoPerto.icone} />
               <span>Ver ranking completo</span>
               <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9.5px] font-black">
                 {telaoPerto.tituloCurto}
@@ -814,7 +815,7 @@ export function HudAccordLand({
             !lotePerto.temDono ? (
               <div className="flex flex-col items-center gap-1">
                 <div className="px-3 py-1 rounded-full bg-[#140e0b]/88 backdrop-blur-md border border-[#facc15]/50 text-[#fef08a] text-[11px] font-extrabold shadow whitespace-nowrap">
-                  🏡 Lote #{lotePerto.idx + 1} · À venda — {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')} moedas
+                  <Icone n="casa" /> Lote #{lotePerto.idx + 1} · À venda — {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')} moedas
                 </div>
                 {lotePerto.jaTenhoOutroLote ? (
                   <div className="px-3 py-1 rounded-full bg-[#140e0b]/75 border border-white/15 text-white/80 text-[10.5px] font-bold whitespace-nowrap">
@@ -827,10 +828,10 @@ export function HudAccordLand({
                     onClick={() => onComprarLote(lotePerto.idx)}
                     className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#f59e0b] border-2 border-white/75 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
                   >
-                    <span>🏡</span>
+                    <span><Icone n="casa" /></span>
                     <span>{lotePerto.ocupadoAcao ? 'Comprando...' : 'Comprar lote'}</span>
                     <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9.5px] font-black tabular-nums">
-                      🪙 {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')}
+                      <Icone n="moeda" /> {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')}
                     </span>
                   </button>
                 ) : null}
@@ -843,7 +844,7 @@ export function HudAccordLand({
                     onClick={onAbrirConstruir}
                     className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] border-2 border-[#d1fae5]/80 text-[#052e16] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
                   >
-                    <span>🔨</span>
+                    <span><Icone n="martelo" /></span>
                     <span>Construir</span>
                   </button>
                 )}
@@ -854,11 +855,11 @@ export function HudAccordLand({
                     onClick={onExpandirLote}
                     className="pointer-events-auto px-3.5 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap disabled:opacity-60"
                   >
-                    <span>📐</span>
+                    <span><Icone n="regua" /></span>
                     <span>
                       {lotePerto.ocupadoAcao
                         ? 'Expandindo...'
-                        : `Expandir (${Number(lotePerto.precoExpandir || 0).toLocaleString('pt-BR')} 🪙)`}
+                        : `Expandir (${Number(lotePerto.precoExpandir || 0).toLocaleString('pt-BR')} )`}
                     </span>
                   </button>
                 )}
@@ -866,7 +867,7 @@ export function HudAccordLand({
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <div className="px-3.5 py-1.5 rounded-full bg-[#140e0b]/82 backdrop-blur-md border border-sky-400/45 text-white text-[11px] font-bold shadow whitespace-nowrap">🏡 Casa de <b className="text-sky-300">{lotePerto.donoNome || 'Morador'}</b></div>
+                <div className="px-3.5 py-1.5 rounded-full bg-[#140e0b]/82 backdrop-blur-md border border-sky-400/45 text-white text-[11px] font-bold shadow whitespace-nowrap"><Icone n="casa" /> Casa de <b className="text-sky-300">{lotePerto.donoNome || 'Morador'}</b></div>
                 {lotePerto.portaPronta && onEntrarCasa && <button type="button" onClick={() => onEntrarCasa(lotePerto.idx)} className="pointer-events-auto px-3 h-10 rounded-full bg-sky-500 text-white font-black text-xs shadow">Entrar na casa de {lotePerto.donoNome || 'Morador'}</button>}
               </div>
             )
@@ -909,7 +910,7 @@ export function HudAccordLand({
               aria-hidden="true"
             />
             <span className="text-[28px] leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]">
-              {recursoPerto ? recursoPerto.icone : (classeInfo?.icone || '⚔️')}
+              <Icone n={recursoPerto ? recursoPerto.icone : (classeInfo?.icone || 'espada')} tam={26} />
             </span>
             <span className="text-[10px] font-black uppercase tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
               {recursoPerto ? 'Coletar' : 'Atacar'}
@@ -952,7 +953,7 @@ export function HudAccordLand({
           {/* Dash (~52px) — acima do botão Atacar */}
           <BotaoSkillCircular
             tamanho={52}
-            icone="💨"
+            icone='vento'
             nomeCurto="Dash"
             corClaro="#7dd3fc"
             cor="#0284c7"
@@ -998,11 +999,11 @@ export function HudAccordLand({
                 <span className="truncate">{nomeJogador}</span>
                 <span className="text-[#ffe066] text-xs shrink-0">Nv.{nivel}</span>
                 <span className="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black shrink-0 tabular-nums">
-                  💪 {Number(poder || 0).toLocaleString('pt-BR')}
+                  <Icone n="forca" /> {Number(poder || 0).toLocaleString('pt-BR')}
                 </span>
               </p>
               <p className="text-[11px] text-white/70 truncate mt-0.5">
-                {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
+                <Icone n={classeInfo ? classeInfo.icone : kit.icone} /> {classeInfo ? classeInfo.nome : kit.nome}
                 {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
               </p>
             </div>
@@ -1032,13 +1033,13 @@ export function HudAccordLand({
                 <div className="rounded-2xl bg-white/5 border border-white/10 p-3 space-y-2 text-[11px] text-white/85">
                   <p className="font-black text-[#ffe066] text-xs">Controles rápidos</p>
                   <div className="space-y-1.5 leading-snug">
-                    <p><b className="text-white">🕹️ Esquerda:</b> arraste para andar</p>
-                    <p><b className="text-white">{classeInfo?.icone || '⚔️'} Atacar:</b> golpe principal (Espaço)</p>
-                    <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
-                    <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
-                    <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
-                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade e o Bosque das Cordas são seguros e sem monstros; siga ao Norte para o Pântano ou use os portais para Deserto e Picos (PVP, monstros e Bosses)</p>
-                    <p><b className="text-white">👑 Bosses & Baús:</b> bosses ficam mais fortes a cada Run (renascem em 30s) e soltam Baú Especial com Fragmentos de Armadura</p>
+                    <p><b className="text-white"><Icone n="controle" /> Esquerda:</b> arraste para andar</p>
+                    <p><b className="text-white"><Icone n={classeInfo?.icone || 'espada'} /> Atacar:</b> golpe principal (Espaço)</p>
+                    <p><b className="text-white"><Icone n="brilho" /> 2 Magias:</b> skills equipadas (Q e E)</p>
+                    <p><b className="text-white"><Icone n="vento" /> Dash:</b> esquiva rápida (Shift)</p>
+                    <p><b className="text-white"><Icone n="balao" /> Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
+                    <p><b className="text-white"><Icone n="escudo" /> / <Icone n="espada" />:</b> a cidade e o Bosque das Cordas são seguros e sem monstros; siga ao Norte para o Pântano ou use os portais para Deserto e Picos (PVP, monstros e Bosses)</p>
+                    <p><b className="text-white"><Icone n="coroa" /> Bosses & Baús:</b> bosses ficam mais fortes a cada Run (renascem em 30s) e soltam Baú Especial com Fragmentos de Armadura</p>
                   </div>
                 </div>
               </div>
@@ -1055,14 +1056,14 @@ export function HudAccordLand({
 
                 <div className="rounded-2xl bg-gradient-to-br from-[#2a1842] to-[#1a1126] border border-amber-400/35 p-3 space-y-2">
                   <div className="flex items-center justify-between gap-2">
-                    <p className="font-black text-xs text-amber-200">👑 Registro de Bosses</p>
+                    <p className="font-black text-xs text-amber-200"><Icone n="coroa" /> Registro de Bosses</p>
                     <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black tabular-nums">
-                      ⭐ {totalEstrelas}
+                      <Icone n="estrela" /> {totalEstrelas}
                     </span>
                   </div>
                   {destaqueBoss ? (
                     <p className="text-[10.5px] text-white/80">
-                      Selo na cabeça: <b className="text-amber-300">{destaqueBoss.icone} ⭐ x{destaqueBoss.total}</b> ({destaqueBoss.nome})
+                      Selo na cabeça: <b className="text-amber-300"><Icone n={destaqueBoss.icone} /> <Icone n="estrela" /> x{destaqueBoss.total}</b> ({destaqueBoss.nome})
                     </p>
                   ) : (
                     <p className="text-[10.5px] text-white/65">
@@ -1085,7 +1086,7 @@ export function HudAccordLand({
                         >
                           <div className="min-w-0">
                             <p className="font-black text-[11.5px] text-white truncate">
-                              {b.icone} {b.nome}
+                              <Icone n={b.icone} /> {b.nome}
                             </p>
                             <p className="text-[9.5px] text-white/60 truncate">
                               {landInfo?.nome || 'Land'} · Nv {b.nivel}
@@ -1096,7 +1097,7 @@ export function HudAccordLand({
                               qtd > 0 ? 'bg-amber-400/20 text-[#fde047]' : 'bg-white/5 text-white/45'
                             }`}
                           >
-                            {qtd} ⭐
+                            {qtd} <Icone n="estrela" />
                           </span>
                         </div>
                       );
@@ -1109,7 +1110,7 @@ export function HudAccordLand({
                 {recursos && (
                   <div className="rounded-xl bg-white/[0.05] border border-white/10 p-2 mb-1">
                     <p className="text-[10px] font-black uppercase tracking-wider text-white/65 mb-1.5 flex items-center justify-between">
-                      <span>🎒 Recursos</span>
+                      <span><Icone n="mochila" /> Recursos</span>
                       <span className="text-[9px] font-bold normal-case text-emerald-300/85">Construção</span>
                     </p>
                     <div className="grid grid-cols-4 gap-1">
@@ -1119,7 +1120,7 @@ export function HudAccordLand({
                           title={r.nome}
                           className="rounded-lg bg-black/35 border border-white/10 py-1 px-1 flex flex-col items-center leading-tight"
                         >
-                          <span className="text-xs">{r.icone}</span>
+                          <Icone n={r.icone} tam={12} />
                           <span className="text-[10px] font-black tabular-nums mt-0.5" style={{ color: r.corClara }}>
                             {recursos[r.id] || 0}
                           </span>
@@ -1139,7 +1140,7 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-base">👥</span>
+                    <span className="text-base"><Icone n="pessoas" /></span>
                     <span className="font-bold text-xs text-white truncate">Grupo</span>
                   </span>
                   <span className="flex items-center gap-1.5 shrink-0">
@@ -1169,11 +1170,11 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-base">📊</span>
+                    <span className="text-base"><Icone n="grafico" /></span>
                     <span className="min-w-0">
                       <span className="block font-bold text-xs text-white leading-tight">Atributos</span>
                       <span className="block text-[10px] text-white/55 truncate">
-                        💪 Poder {Number(poder || 0).toLocaleString('pt-BR')}
+                        <Icone n="forca" /> Poder {Number(poder || 0).toLocaleString('pt-BR')}
                         {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
                       </span>
                     </span>
@@ -1191,12 +1192,12 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
-                    <span className="text-base">👑</span>
+                    <span className="text-base"><Icone n="coroa" /></span>
                     <span className="font-bold text-xs text-white truncate">Registro de Bosses</span>
                   </span>
                   <span className="flex items-center gap-1 shrink-0">
                     <span className="px-2 py-0.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[10px] font-black tabular-nums">
-                      ⭐ {totalEstrelas}
+                      <Icone n="estrela" /> {totalEstrelas}
                     </span>
                     <span className="text-white/45 text-xs">›</span>
                   </span>
@@ -1212,16 +1213,16 @@ export function HudAccordLand({
                     className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
-                      <span className="text-base">🛡️</span>
+                      <span className="text-base"><Icone n="escudo" /></span>
                       <span className="font-bold text-xs text-white truncate">Armaduras e Forja</span>
                     </span>
                     <span className="px-2 py-0.5 rounded-full bg-sky-400/20 border border-sky-300/40 text-sky-200 text-[10px] font-black tabular-nums shrink-0">
-                      🧩 {fragmentosArmadura}
+                      <Icone n="peca" /> {fragmentosArmadura}
                     </span>
                   </button>
                 )}
 
-                {onComprarClave && <button type="button" disabled={coins < 50_000} onClick={onComprarClave} className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-100 text-xs font-bold disabled:opacity-45"><span>🗝️ Claves douradas: {clavesDouradas}</span><span>Comprar · 50.000 🪙</span></button>}
+                {onComprarClave && <button type="button" disabled={coins < 50_000} onClick={onComprarClave} className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-100 text-xs font-bold disabled:opacity-45"><span><Icone n="chave" /> Claves douradas: {clavesDouradas}</span><span>Comprar · 50.000 <Icone n="moeda" /></span></button>}
 
                 <button
                   type="button"
@@ -1232,7 +1233,7 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="text-base">👕</span>
+                    <span className="text-base"><Icone n="camisa" /></span>
                     <span className="font-bold text-xs text-white">Visual do personagem</span>
                   </span>
                 </button>
@@ -1243,7 +1244,7 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="text-base">{qualidade === 'bonito' ? '✨' : '⚡'}</span>
+                    <Icone n={qualidade === 'bonito' ? 'brilho' : 'raio'} tam={16} />
                     <span className="font-bold text-xs text-white">Gráficos</span>
                   </span>
                   <span
@@ -1266,7 +1267,7 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="text-base">🏆</span>
+                    <span className="text-base"><Icone n="trofeu" /></span>
                     <span className="font-bold text-xs text-white">Ranking completo</span>
                   </span>
                 </button>
@@ -1277,7 +1278,7 @@ export function HudAccordLand({
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5">
-                    <span className="text-base">🎮</span>
+                    <span className="text-base"><Icone n="controle" /></span>
                     <span className="font-bold text-xs text-white">Ajuda rápida dos controles</span>
                   </span>
                   <span className="text-white/45 text-xs">›</span>
@@ -1292,7 +1293,7 @@ export function HudAccordLand({
                     }}
                     className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200 font-bold text-xs active:scale-[0.99] transition"
                   >
-                    <span className="text-base">🚪</span>
+                    <span className="text-base"><Icone n="porta" /></span>
                     <span>Sair da Accord Land</span>
                   </button>
                 </div>

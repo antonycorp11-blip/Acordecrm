@@ -249,6 +249,8 @@ import {
   type ItemCosmetico,
 } from './cosmeticos';
 import { ModalLojaVisual } from './ModalLojaVisual';
+import { Icone } from './Icone';
+import { desenharIcone, semEmoji } from './icones';
 import {
   ChatAccordLand,
   DURACAO_BALAO_MS,
@@ -528,7 +530,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       fragmentosArmadura: Math.max(0, Math.floor(Number(s?.fragmentosArmadura) || 0)),
       cosmeticos: normalizarCosmeticos(s?.cosmeticos),
       regiaoNome: 'Vila Central',
-      regiaoIcone: '🏘️',
+      regiaoIcone: 'casa',
       regiaoCor: '#fde047',
     };
   });
@@ -643,9 +645,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const toastTimer = useRef<number | null>(null);
   const bannerRegiaoTimer = useRef<number | null>(null);
 
-  const mostrarAviso = (t: string) => {
+  const mostrarAviso = (t0: string) => {
+    const t = semEmoji(t0);
     // recompensas e avisos de boss vão para o feed do canto, não para o meio da tela
-    if (/encontrou|despertou|derrot|⭐|\+\d|n[ií]vel \d|parab[eé]ns|obtid|fragment|ba[uú]/i.test(t)) { publicarFeed(t, '#fde047'); return; }
+    if (/encontrou|despertou|derrot|estrela|\+\d|n[ií]vel \d|parab[eé]ns|obtid|fragment|ba[uú]/i.test(t)) { publicarFeed(t, '#fde047'); return; }
     setAviso(t);
     if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
     avisoTimer.current = window.setTimeout(() => setAviso(''), 2600);
@@ -663,7 +666,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
   const mostrarToastMissao = (nomes: string[]) => {
     if (nomes.length === 0) return;
-    setToastMissao(nomes.length === 1 ? `🏆 Missão concluída: ${nomes[0]}!` : `🏆 ${nomes.length} missões concluídas!`);
+    setToastMissao(nomes.length === 1 ? `Missão concluída: ${nomes[0]}!` : `${nomes.length} missões concluídas!`);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToastMissao(''), 3400);
   };
@@ -1202,7 +1205,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const pushOriginal = textos.push.bind(textos);
       const ehNumero = (t: Texto) => {
         const x = String(t.txt || '').trim();
-        return Boolean(t.dano || t.crit || /^[-+]?\d[\d.,]*!?$/.test(x) || x.startsWith('-') || x.startsWith('💥') || x === 'ai!' || /^\+\d+ ?(❤|HP|💚)/.test(x));
+        return Boolean(t.dano || t.crit || /^[-+]?\d[\d.,]*!?$/.test(x) || x.startsWith('-') || x === 'ai!' || /^\+\d+ ?HP/.test(x));
       };
       textos.push = (...itens: Texto[]) => {
         for (const t of itens) {
@@ -1305,7 +1308,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         fragmentosArmadura: est.fragmentosArmadura,
         cosmeticos: [...est.cosmeticos],
         regiaoNome: cena.id === 'vila' ? reg.nome : landHud ? landHud.nome : (SALAS[cena.id]?.nome || 'Sala'),
-        regiaoIcone: cena.id === 'vila' ? reg.icone : landHud ? landHud.icone : '🏠',
+        regiaoIcone: cena.id === 'vila' ? reg.icone : landHud ? landHud.icone : 'casa',
         regiaoCor: cena.id === 'vila' ? reg.cor : landHud ? landHud.cor : '#fde047',
       });
     };
@@ -1333,7 +1336,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (entradas.length === 0) return;
       est.recursos = somarRecursos(est.recursos, ganho);
       if (mostrarTexto) {
-        const resumo = entradas.map(([id, q]) => `+${q} ${RECURSOS_MAPA[id].icone}`).join(' ');
+        const resumo = entradas.map(([id, q]) => `+${q} `).join(' ');
         const prim = RECURSOS_MAPA[entradas[0][0]];
         textos.push({ x, y, txt: resumo, cor: prim.corClara, vida: 1.2, tam: 10 });
       }
@@ -1354,7 +1357,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         estourar(no.x, no.y - 8, defR.cor, 12);
         atualizarHudAgora();
       } else {
-        textos.push({ x: no.x, y: no.y - 18, txt: defR.icone, cor: defR.corClara, vida: 0.45, tam: 10 });
+        textos.push({ x: no.x, y: no.y - 18, txt: '', cor: defR.corClara, vida: 0.45, tam: 10 });
       }
     };
 
@@ -1789,9 +1792,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const rarInfo = RARIDADE_INFO[arma.raridade];
       if (!est.armasDesbloqueadas.includes(arma.id)) {
         est.armasDesbloqueadas = [...est.armasDesbloqueadas, arma.id];
-        textos.push({ x, y: y - 48, txt: `⚔️ ${arma.nome}!`, cor: rarInfo.cor, vida: 2.3 });
+        textos.push({ x, y: y - 48, txt: `${arma.nome}!`, cor: rarInfo.cor, vida: 2.3 });
         estourar(x, y - 14, rarInfo.cor, 18);
-        return `🎁 ARMA ${rarInfo.nome.toUpperCase()}: ${arma.nome} (equipe na Forja!)`;
+        return `ARMA ${rarInfo.nome.toUpperCase()}: ${arma.nome} (equipe na Forja!)`;
       }
       const bonusCoins =
         arma.raridade === 'lendaria' ? 5000 : arma.raridade === 'epica' ? 2000 : arma.raridade === 'rara' ? 800 : 300;
@@ -1799,8 +1802,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const itemExtra = sortearItemRaid();
       est.itensRaid[itemExtra] = (est.itensRaid[itemExtra] || 0) + 1;
       const infoItem = ITENS_RAID_MAPA[itemExtra];
-      textos.push({ x, y: y - 48, txt: `+${bonusCoins} 🪙 +1 ${infoItem.icone}`, cor: '#fde047', vida: 2.0 });
-      return `💎 ${arma.nome} repetida → +${bonusCoins} 🪙 e +1 ${infoItem.nomeCurto}`;
+      textos.push({ x, y: y - 48, txt: `+${bonusCoins} +1 `, cor: '#fde047', vida: 2.0 });
+      return `${arma.nome} repetida → +${bonusCoins} e +1 ${infoItem.nomeCurto}`;
     };
 
     const criarBauBossNoChao = (
@@ -1845,12 +1848,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const itemId = sortearItemRaid();
         est.itensRaid[itemId] = (est.itensRaid[itemId] || 0) + 1;
         const info = ITENS_RAID_MAPA[itemId];
-        textos.push({ x: p.x + (i - 1.5) * 14, y: p.y - 36 - i * 9, txt: `+1 ${info.icone} ${info.nomeCurto}`, cor: info.cor, vida: 1.9 });
+        textos.push({ x: p.x + (i - 1.5) * 14, y: p.y - 36 - i * 9, txt: `+1 ${info.nomeCurto}`, cor: info.cor, vida: 1.9 });
       }
       // +1 Estrela de Boss salva em accordland_v1 e enviada ao servidor!
       if (bossId) {
         est.estrelasBoss[bossId] = (est.estrelasBoss[bossId] || 0) + 1;
-        textos.push({ x: p.x, y: p.y - 52, txt: `⭐ +1 ${bossNome}!`, cor: '#fde047', vida: 2.2, tam: 11 });
+        textos.push({ x: p.x, y: p.y - 52, txt: `+1 ${bossNome}!`, cor: '#fde047', vida: 2.2, tam: 11 });
       }
       // Solta o Baú Especial brilhante no chão (cada participante abre o seu!)
       criarBauBossNoChao(landId, bossNome, runAtual, bx ?? b.x, by ?? b.y);
@@ -1865,14 +1868,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ganharRecursos(recBoss, p.x, p.y - 20, false);
       if (runAtual >= 3 && Math.random() < Math.min(0.55, 0.12 + runAtual * 0.025)) {
         est.clavesDouradas += runAtual >= 10 ? 2 : 1;
-        textos.push({ x: p.x, y: p.y - 65, txt: '🗝️ Clave dourada!', cor: '#facc15', vida: 2 });
+        textos.push({ x: p.x, y: p.y - 65, txt: 'Clave dourada!', cor: '#facc15', vida: 2 });
       }
       dispararMissaoRef.current({ tipo: 'matou_monstro' });
       salvar();
       enviar(performance.now(), true);
       void enviarProgresso({ poder: poderNivelRef.current.poder, nivel: est.nivel, forcar: true });
       mostrarAvisoRef.current(
-        `👑 ${bossNome} (Run ${runAtual}) derrotado! +1 ⭐ · 🎁 Abra o Baú Especial no chão! +${rec.xp} XP, +${rec.coins} 🪙${txtArma}`,
+        `${bossNome} (Run ${runAtual}) derrotado! +1 · Abra o Baú Especial no chão! +${rec.xp} XP, +${rec.coins} ${txtArma}`,
       );
       atualizarHudAgora();
     };
@@ -1886,7 +1889,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       b.hit = 0.14;
       if (b.fase === 1 && b.hp > 0 && b.hp <= b.hpMax * 0.5) {
         b.fase = 2;
-        textos.push({ x: b.x, y: b.y - 54, txt: '🔥 FASE 2!', cor: '#f87171', vida: 1.5 });
+        textos.push({ x: b.x, y: b.y - 54, txt: 'FASE 2!', cor: '#f87171', vida: 1.5 });
         estourar(b.x, b.y - 16, '#ef4444', 16);
         enviarEstadoBoss(b, performance.now(), true);
       }
@@ -1928,7 +1931,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (listaPart.includes(meuId)) {
           concederRecompensaBoss(b.landId, defMorto.id, defMorto.nome, runMorto, bxMorto, byMorto);
         } else {
-          mostrarAvisoRef.current(`👑 ${defMorto.nome} (Run ${runMorto}) foi derrotado!`);
+          mostrarAvisoRef.current(`${defMorto.nome} (Run ${runMorto}) foi derrotado!`);
         }
       }
     };
@@ -1978,7 +1981,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           typeof payload.estrelasTop === 'object' &&
           typeof payload.estrelasTop.t === 'number' &&
           payload.estrelasTop.t > 0
-            ? { t: Math.floor(payload.estrelasTop.t), i: String(payload.estrelasTop.i || '👑').slice(0, 4) }
+            ? { t: Math.floor(payload.estrelasTop.t), i: String(payload.estrelasTop.i || 'coroa').slice(0, 4) }
             : null;
         const o = outros.get(payload.id);
         if (o) {
@@ -2065,7 +2068,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (!payload?.de || !payload?.alvo) return;
         const nomeVencedor = payload.de === meuId ? meuNome : String(payload.deNome || outros.get(payload.de)?.nome || 'Músico');
         const nomeDerrotado = payload.alvo === meuId ? meuNome : String(payload.alvoNome || outros.get(payload.alvo)?.nome || 'Músico');
-        mostrarAvisoRef.current(`⚔️ ${nomeVencedor} derrotou ${nomeDerrotado}`);
+        mostrarAvisoRef.current(`${nomeVencedor} derrotou ${nomeDerrotado}`);
         if (payload.de === meuId) {
           if (payload.alvo !== meuId) acumularProgresso({ pvpWins: 1 });
           ganhar(8 + Math.min(20, Math.floor(est.nivel * 0.5)), 25, p.x, p.y);
@@ -2103,7 +2106,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           em: performance.now(),
         };
         sincronizarGrupoUI();
-        mostrarAvisoRef.current(`📩 ${conviteAtual.deNome} convidou você para o grupo!`);
+        mostrarAvisoRef.current(`${conviteAtual.deNome} convidou você para o grupo!`);
       })
       .on('broadcast', { event: 'pt' }, ({ payload }: { payload: any }) => {
         if (!payload) return;
@@ -2114,7 +2117,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const gId = String(payload.grupoId || lista[0] || '');
         if (acao === 'recusar') {
           if (payload.alvo === meuId) {
-            mostrarAvisoRef.current(`👥 ${String(payload.deNome || 'Músico')} recusou o convite.`);
+            mostrarAvisoRef.current(`${String(payload.deNome || 'Músico')} recusou o convite.`);
           }
           return;
         }
@@ -2127,7 +2130,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           grupoMembros = uniao.slice(0, MAX_MEMBROS_GRUPO);
           if (conviteAtual?.grupoId === grupoId) conviteAtual = null;
           sincronizarGrupoUI();
-          mostrarAvisoRef.current(`👥 ${String(payload.deNome || 'Músico')} entrou no grupo!`);
+          mostrarAvisoRef.current(`${String(payload.deNome || 'Músico')} entrou no grupo!`);
           // Se sou o líder e fiz merge com mais gente, ressincroniza para todos ficarem com a mesma lista
           if (grupoMembros[0] === meuId && uniao.length > lista.length) {
             canal.send({
@@ -2143,7 +2146,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (!deId) return;
           if ((grupoId && grupoId === gId) || grupoMembros.includes(deId)) {
             removerDoGrupoLocal(deId);
-            mostrarAvisoRef.current(`👥 ${String(payload.deNome || 'Músico')} saiu do grupo.`);
+            mostrarAvisoRef.current(`${String(payload.deNome || 'Músico')} saiu do grupo.`);
           }
           return;
         }
@@ -2272,7 +2275,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (partsLista.includes(meuId)) {
           concederRecompensaBoss(landAlvo, bossIdMorto, nomeBoss, runMorto, bxMorto, byMorto);
         } else if (cena.id === landAlvo && Math.hypot(p.x - arena.x, p.y - arena.y) < RAIO_AREA_BOSS + 140) {
-          mostrarAvisoRef.current(`👑 ${nomeBoss} (Run ${runMorto}) foi derrotado!`);
+          mostrarAvisoRef.current(`${nomeBoss} (Run ${runMorto}) foi derrotado!`);
         }
       })
       .on('broadcast', { event: 'lote' }, ({ payload }: { payload: any }) => {
@@ -2345,7 +2348,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const comprarLote = async (idx: number) => {
       if (ocupadoLoteLocal) return;
       if (est.coins < PRECO_COMPRA_LOTE) {
-        mostrarAvisoRef.current(`🪙 Moedas insuficientes! Você precisa de ${PRECO_COMPRA_LOTE.toLocaleString('pt-BR')} moedas.`);
+        mostrarAvisoRef.current(`Moedas insuficientes! Você precisa de ${PRECO_COMPRA_LOTE.toLocaleString('pt-BR')} moedas.`);
         return;
       }
       ocupadoLoteLocal = true;
@@ -2371,7 +2374,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         atualizarHudAgora();
         canal.send({ type: 'broadcast', event: 'lote', payload: { lote_idx: idx } });
         estourar(p.x, p.y - 10, '#4ade80', 18);
-        mostrarAvisoRef.current(`🏡 Parabéns! Você comprou o Lote #${idx + 1}!`);
+        mostrarAvisoRef.current(`Parabéns! Você comprou o Lote #${idx + 1}!`);
       } finally {
         ocupadoLoteLocal = false;
         setOcupadoLote(false);
@@ -2391,7 +2394,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         return;
       }
       if (est.coins < preco) {
-        mostrarAvisoRef.current(`🪙 Moedas insuficientes! Expandir custa ${preco.toLocaleString('pt-BR')} moedas.`);
+        mostrarAvisoRef.current(`Moedas insuficientes! Expandir custa ${preco.toLocaleString('pt-BR')} moedas.`);
         return;
       }
       ocupadoLoteLocal = true;
@@ -2418,7 +2421,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
         canal.send({ type: 'broadcast', event: 'lote', payload: { lote_idx: meu.lote_idx } });
         estourar(p.x, p.y - 10, '#facc15', 16);
-        mostrarAvisoRef.current(`📐 Lote #${meu.lote_idx + 1} expandido para tamanho ${res.tamanho}/4!`);
+        mostrarAvisoRef.current(`Lote #${meu.lote_idx + 1} expandido para tamanho ${res.tamanho}/4!`);
       } finally {
         ocupadoLoteLocal = false;
         setOcupadoLote(false);
@@ -2546,7 +2549,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (est.coins < 50_000) { mostrarAvisoRef.current('Precisa de 50.000 moedas por clave dourada.'); return; }
       est.coins -= 50_000;
       ganharClaves(1);
-      mostrarAvisoRef.current('🗝️ Você comprou 1 clave dourada!');
+      mostrarAvisoRef.current('Você comprou 1 clave dourada!');
     };
 
     const manipularBlocoConstrucao = (wx: number, wy: number) => {
@@ -2726,9 +2729,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const id = sortearItemRaid();
       est.itensRaid[id] = (est.itensRaid[id] || 0) + 1;
       const info = ITENS_RAID_MAPA[id];
-      textos.push({ x, y: y - 34, txt: `+1 ${info.icone} ${info.nomeCurto}!`, cor: info.cor, vida: 1.5 });
+      textos.push({ x, y: y - 34, txt: `+1 ${info.nomeCurto}!`, cor: info.cor, vida: 1.5 });
       estourar(x, y - 10, info.cor, 10);
-      if (avisoTela) mostrarAvisoRef.current(`✨ Você encontrou: ${info.icone} ${info.nome}!`);
+      if (avisoTela) mostrarAvisoRef.current(`Você encontrou: ${info.nome}!`);
       salvar();
     };
 
@@ -2747,7 +2750,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const d = Math.max(1, dist);
           p.kbVx = ((p.x - m.x) / d) * 110;
           p.kbVy = ((p.y - m.y) / d) * 110;
-          textos.push({ x: p.x, y: p.y - 30, txt: `💥 -${danoExp}`, cor: '#ef4444', vida: 0.85, tam: 11, dano: true });
+          textos.push({ x: p.x, y: p.y - 30, txt: `-${danoExp}`, cor: '#ef4444', vida: 0.85, tam: 11, dano: true });
         }
       }
     };
@@ -3107,7 +3110,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           adicionarEfeito(criarEfeitoVisual('luau', p.x, p.y, p.dir, sk.cor, fx, fy));
           curarJogador(0.25, '#34d399');
           p.buffVel = 3.5;
-          textos.push({ x: p.x, y: p.y - 42, txt: '⚡ VELOCIDADE!', cor: '#5eead4', vida: 1.1 });
+          textos.push({ x: p.x, y: p.y - 42, txt: 'VELOCIDADE!', cor: '#5eead4', vida: 1.1 });
           break;
         }
         case 'nota': {
@@ -3256,7 +3259,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           adicionarEfeito(criarEfeitoVisual('canto_curativo', p.x, p.y, p.dir, sk.cor, fx, fy));
           curarJogador(0.3, '#6ee7b7');
           p.buffVel = Math.max(p.buffVel, 4.0);
-          textos.push({ x: p.x, y: p.y - 42, txt: '⚡ CANTO ÁGIL!', cor: '#6ee7b7', vida: 1.1 });
+          textos.push({ x: p.x, y: p.y - 42, txt: 'CANTO ÁGIL!', cor: '#6ee7b7', vida: 1.1 });
           break;
         }
         case 'eco_arcano': {
@@ -3321,7 +3324,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           adicionarEfeito(criarEfeitoVisual('ritmo_ferro', p.x, p.y, p.dir, sk.cor, fx, fy));
           curarJogador(0.35, '#86efac');
           p.buffVel = Math.max(p.buffVel, 3.2);
-          textos.push({ x: p.x, y: p.y - 42, txt: '🛡️ RITMO FIRME!', cor: '#86efac', vida: 1.1 });
+          textos.push({ x: p.x, y: p.y - 42, txt: 'RITMO FIRME!', cor: '#86efac', vida: 1.1 });
           break;
         }
         case 'solo_trovao': {
@@ -3405,7 +3408,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           icone: land.icone,
           cor: land.cor,
         });
-        mostrarAvisoRef.current(`🏡 ${land.nome}: Zona segura residencial! Explore os 24 lotes.`);
+        mostrarAvisoRef.current(`${land.nome}: Zona segura residencial! Explore os 24 lotes.`);
       } else {
         mostrarBannerRegiaoRef.current({
           nome: `${land.nome} (${land.nivelTexto})`,
@@ -3413,7 +3416,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           cor: land.cor,
         });
         mostrarAvisoRef.current(
-          `⚔️ PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · 👑 ${land.bossNome}` : ''})`,
+          `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})`,
         );
       }
       enviar(agora, true);
@@ -3431,7 +3434,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ultimaRegiaoId = obterRegiao(p.x, p.y).id;
       mostrarBannerRegiaoRef.current({
         nome: 'Cidade Segura · Vila',
-        icone: '🛡️',
+        icone: 'escudo',
         cor: '#4ade80',
       });
       enviar(agora, true);
@@ -3542,7 +3545,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         enviar(performance.now(), true);
         atualizarHudAgora();
         const info = CLASSES_INFO[cl];
-        mostrarAvisoRef.current(`${info.icone} Classe escolhida: ${info.nome} (${info.armaNome})!`);
+        mostrarAvisoRef.current(`Classe escolhida: ${info.nome} (${info.armaNome})!`);
       },
       desbloquearSkill: (sk: SkillCatalogo) => {
         if (est.skillsDesbloqueadas.includes(sk.id)) return;
@@ -3556,7 +3559,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         est.skillsDesbloqueadas = [...est.skillsDesbloqueadas, sk.id];
         salvar();
         atualizarHudAgora();
-        mostrarAvisoRef.current(`🔮 Magia aprendida: ${sk.nome}!`);
+        mostrarAvisoRef.current(`Magia aprendida: ${sk.nome}!`);
       },
       equiparSkill: (skillId: string, slot: 0 | 1) => {
         if (!est.skillsDesbloqueadas.includes(skillId)) return;
@@ -3572,7 +3575,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         else p.cd2 = 0;
         salvar();
         atualizarHudAgora();
-        mostrarAvisoRef.current(`✨ Equipada no Botão ${slot + 1}!`);
+        mostrarAvisoRef.current(`Equipada no Botão ${slot + 1}!`);
       },
       desbloquearArma: (arma: ArmaDef) => {
         if (est.armasDesbloqueadas.includes(arma.id)) return;
@@ -3592,7 +3595,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         salvar();
         enviar(performance.now(), true);
         atualizarHudAgora();
-        mostrarAvisoRef.current(`⚒️ Forjada e equipada: ${arma.nome}!`);
+        mostrarAvisoRef.current(`Forjada e equipada: ${arma.nome}!`);
       },
       equiparArma: (armaId: string) => {
         if (!est.armasDesbloqueadas.includes(armaId)) return;
@@ -3605,7 +3608,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         enviar(performance.now(), true);
         atualizarHudAgora();
         const arma = obterArma(armaId, est.classe);
-        if (arma) mostrarAvisoRef.current(`⚔️ Arma equipada: ${arma.nome}!`);
+        if (arma) mostrarAvisoRef.current(`Arma equipada: ${arma.nome}!`);
       },
       colocarMovel: (id: string) => {
         const lote = obterMeuLoteAtual();
@@ -3625,7 +3628,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       convidarGrupo: (alvoId: string) => {
         if (!alvoId || alvoId === meuId) return;
         if (grupoMembros.length >= MAX_MEMBROS_GRUPO) {
-          mostrarAvisoRef.current('👥 Seu grupo já está cheio (máx. 4).');
+          mostrarAvisoRef.current('Seu grupo já está cheio (máx. 4).');
           return;
         }
         if (grupoMembros.includes(alvoId)) return;
@@ -3645,7 +3648,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         convidadosMap.set(alvoId, performance.now());
         sincronizarGrupoUI();
         const nomeAlvo = outros.get(alvoId)?.nome || 'Músico';
-        mostrarAvisoRef.current(`📩 Convite enviado para ${nomeAlvo}!`);
+        mostrarAvisoRef.current(`Convite enviado para ${nomeAlvo}!`);
       },
       aceitarConvite: () => {
         if (!conviteAtual) return;
@@ -3668,7 +3671,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           payload: { acao: 'aceitar', grupoId, de: meuId, deNome: meuNome, membros: novaLista },
         });
         sincronizarGrupoUI();
-        mostrarAvisoRef.current(`👥 Você entrou no grupo de ${conv.deNome}!`);
+        mostrarAvisoRef.current(`Você entrou no grupo de ${conv.deNome}!`);
       },
       recusarConvite: () => {
         if (!conviteAtual) return;
@@ -3693,7 +3696,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           payload: { acao: 'sair', grupoId: gIdAnt, de: meuId, deNome: meuNome, membros: rest.length > 1 ? rest : [] },
         });
         sincronizarGrupoUI();
-        mostrarAvisoRef.current('👥 Você saiu do grupo.');
+        mostrarAvisoRef.current('Você saiu do grupo.');
       },
       comprarLote: (idx: number) => {
         void comprarLote(idx);
@@ -3737,7 +3740,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       comprarCosmetico: (item: ItemCosmetico) => {
         if (est.cosmeticos.includes(item.id)) return;
         if (est.coins < item.preco) {
-          mostrarAvisoRef.current(`🪙 Moedas insuficientes! Precisa de ${item.preco.toLocaleString('pt-BR')} moedas.`);
+          mostrarAvisoRef.current(`Moedas insuficientes! Precisa de ${item.preco.toLocaleString('pt-BR')} moedas.`);
           return;
         }
         est.coins = Math.max(0, est.coins - item.preco);
@@ -3749,7 +3752,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         enviar(performance.now(), true);
         atualizarHudAgora();
         estourar(p.x, p.y - 12, '#facc15', 14);
-        mostrarAvisoRef.current(`🛍️ Comprado e equipado: ${item.nome}!`);
+        mostrarAvisoRef.current(`Comprado e equipado: ${item.nome}!`);
       },
       equiparCosmetico: (item: ItemCosmetico) => {
         if (!est.cosmeticos.includes(item.id)) return;
@@ -3759,12 +3762,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         salvar();
         enviar(performance.now(), true);
         atualizarHudAgora();
-        mostrarAvisoRef.current(`✨ Equipado: ${item.nome}!`);
+        mostrarAvisoRef.current(`Equipado: ${item.nome}!`);
       },
       enviarChat: (textoBruto: string, soGrupo: boolean): boolean => {
         const agora = performance.now();
         if (agora - ultimoChatEm < 1000) {
-          mostrarAvisoRef.current('⏳ Aguarde 1 segundo para enviar outra mensagem.');
+          mostrarAvisoRef.current('Aguarde 1 segundo para enviar outra mensagem.');
           return false;
         }
         const limpo = limparTextoChat(textoBruto);
@@ -3896,7 +3899,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
       const emMapaAntes = cena.id === 'vila' || ehLand(cena.id);
 
-      // Dash (botão 💨 Dash ou Shift) — ativo na cidade e em todas as Lands
+ // Dash (botão Dash ou Shift) — ativo na cidade e em todas as Lands
       if (emMapaAntes && !pausado && (botoes.current.dash || k.Shift) && p.cdDash <= 0 && p.dashT <= 0) {
         const ddx = len > .15 ? mx / len : frente[0];
         const ddy = len > .15 ? my / len : frente[1];
@@ -4065,7 +4068,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (p.silenciado > 0) {
             if (p.avisoSilencioCd <= 0) {
               p.avisoSilencioCd = 0.65;
-              textos.push({ x: p.x, y: p.y - 34, txt: '🔇 SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
+              textos.push({ x: p.x, y: p.y - 34, txt: 'SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
             }
           } else {
             p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
@@ -4076,7 +4079,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (p.silenciado > 0) {
             if (p.avisoSilencioCd <= 0) {
               p.avisoSilencioCd = 0.65;
-              textos.push({ x: p.x, y: p.y - 34, txt: '🔇 SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
+              textos.push({ x: p.x, y: p.y - 34, txt: 'SILENCIADO!', cor: '#fbbf24', vida: 0.75 });
             }
           } else {
             p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
@@ -4278,7 +4281,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           textos.push({
             x: bb.x,
             y: bb.y - 36,
-            txt: `+${cont.fragmentos} 🧩 Fragmentos${cont.especiais > 0 ? ` +${cont.especiais} ✨` : ''}`,
+            txt: `+${cont.fragmentos} Fragmentos${cont.especiais > 0 ? ` +${cont.especiais} Especiais` : ''}`,
             cor: '#7dd3fc',
             vida: 2.2,
             tam: 11,
@@ -4287,7 +4290,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             ganharItemRaid(bb.x, bb.y, false);
           }
           mostrarAvisoRef.current(
-            `🎁 Baú do Boss (Run ${bb.run}): +${cont.fragmentos} 🧩 Fragmentos${cont.especiais > 0 ? ` e +${cont.especiais} ✨ Especiais` : ''}! Forje peças na Armaria!`,
+            `Baú do Boss (Run ${bb.run}): +${cont.fragmentos} Fragmentos${cont.especiais > 0 ? ` e +${cont.especiais} Especiais` : ''}! Forje peças na Armaria!`,
           );
           bausBoss.splice(i, 1);
           atualizarHudAgora();
@@ -4440,7 +4443,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             p.inv = 0.65;
             if (tm.aplicaLento) {
               p.lento = Math.max(p.lento, 1.5);
-              textos.push({ x: p.x, y: p.y - 40, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.75 });
+              textos.push({ x: p.x, y: p.y - 40, txt: 'LENTO!', cor: '#a3e635', vida: 0.75 });
             }
             estourar(p.x, p.y - 8, tm.cor, 5);
             textos.push({ x: p.x, y: p.y - 30, txt: `-${danoTiro}`, cor: '#ff6b6b', vida: 0.72, tam: 11, dano: true });
@@ -4473,7 +4476,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               if (souDonoBoss) {
                 enviarEstadoBoss(b, agora, true);
                 mostrarAvisoRef.current(
-                  `👑 ${defProx.nome} (Run ${b.run}) despertou em ${LANDS[bLand].nome}!`,
+                  `${defProx.nome} (Run ${b.run}) despertou em ${LANDS[bLand].nome}!`,
                 );
               }
             } else if (souDonoBoss) {
@@ -4497,7 +4500,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             b.hp = Math.max(1, Math.min(novoMax, Math.round((b.hp / antigoMax) * novoMax)));
             repopularGuardasArenaBoss(bLand, 1);
             if (souDonoBoss) enviarEstadoBoss(b, agora, true);
-            mostrarAvisoRef.current(`⏳ ${defBoss.nome} voltou à Run 1 após 5 min sem ataques.`);
+            mostrarAvisoRef.current(`${defBoss.nome} voltou à Run 1 após 5 min sem ataques.`);
           }
 
           if (souDonoBoss) {
@@ -4641,10 +4644,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             if (eco.espera <= 0) {
               if (eco.tipo === 'cone') {
                 adicionarConeBoss(b, eco.ox, eco.oy, eco.ang || 0, true);
-                textos.push({ x: eco.ox, y: eco.oy - 28, txt: '✨ ECO!', cor: '#7dd3fc', vida: 0.8 });
+                textos.push({ x: eco.ox, y: eco.oy - 28, txt: 'ECO!', cor: '#7dd3fc', vida: 0.8 });
               } else if (eco.tipo === 'circulo' && eco.pontos) {
                 adicionarAvisosCirculoBoss(b, eco.pontos, 'eco', true);
-                textos.push({ x: b.x, y: b.y - 44, txt: '✨ ECO!', cor: '#7dd3fc', vida: 0.8 });
+                textos.push({ x: b.x, y: b.y - 44, txt: 'ECO!', cor: '#7dd3fc', vida: 0.8 });
               } else if (eco.tipo === 'ondas') {
                 dispararOndaNotasBoss(b, eco.ang || 0, true);
               }
@@ -4672,10 +4675,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 textos.push({ x: p.x, y: p.y - 30, txt: `-${danoAv}`, cor: '#ef4444', vida: 0.82, tam: 11, dano: true });
                 if (av.tipo === 'silencio') {
                   p.silenciado = Math.max(p.silenciado, 2.0);
-                  textos.push({ x: p.x, y: p.y - 44, txt: '🔇 SILENCIADO 2s!', cor: '#fbbf24', vida: 1.1 });
+                  textos.push({ x: p.x, y: p.y - 44, txt: 'SILENCIADO 2s!', cor: '#fbbf24', vida: 1.1 });
                 } else if (av.tipo === 'poca') {
                   p.lento = Math.max(p.lento, 2.0);
-                  textos.push({ x: p.x, y: p.y - 44, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.9 });
+                  textos.push({ x: p.x, y: p.y - 44, txt: 'LENTO!', cor: '#a3e635', vida: 0.9 });
                 }
               }
             }
@@ -4740,7 +4743,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               p.inv = 0.65;
               if (nt.aplicaLento) {
                 p.lento = Math.max(p.lento, 1.6);
-                textos.push({ x: p.x, y: p.y - 42, txt: '🐌 LENTO!', cor: '#a3e635', vida: 0.8 });
+                textos.push({ x: p.x, y: p.y - 42, txt: 'LENTO!', cor: '#a3e635', vida: 0.8 });
               }
               nt.vida = 0;
               estourar(p.x, p.y - 8, nt.cor, 6);
@@ -4783,7 +4786,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               alvoNome: meuNome,
             },
           });
-          mostrarAvisoRef.current(`⚔️ ${ultimoAtacante.nome} derrotou ${meuNome}`);
+          mostrarAvisoRef.current(`${ultimoAtacante.nome} derrotou ${meuNome}`);
           ultimoAtacante = null;
         }
         irPara('vila');
@@ -4828,7 +4831,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             portalPertoAtual = {
               id: pt.id,
               titulo: ld.nome,
-              subtitulo: `${ld.nivelTexto} · ⚔️ PVP`,
+              subtitulo: `${ld.nivelTexto} · PVP`,
               icone: ld.icone,
               cor: ld.cor,
             };
@@ -4842,8 +4845,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           portalPertoAtual = {
             id: `volta_${landAtual.id}`,
             titulo: 'Cidade Segura',
-            subtitulo: '🛡️ Sem PVP',
-            icone: '🛡️',
+            subtitulo: 'Sem PVP',
+            icone: 'escudo',
             cor: '#4ade80',
             ehVolta: true,
           };
@@ -5068,8 +5071,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 py,
                 ld.corPortal,
                 ld.corPortalClaro,
-                `${ld.icone} ${ld.nome}`,
-                `${ld.nivelTexto}${ld.temBoss ? ' · 👑 Boss' : ' · ⚔️ PVP'}`,
+                `${ld.nome}`,
+                `${ld.nivelTexto}${ld.temBoss ? ' · Boss' : ' · PVP'}`,
                 agora,
                 perto,
               ),
@@ -5083,7 +5086,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (px >= camX - 110 && px <= camX + VW + 110 && py >= camY - 90 && py <= camY + VH + 90) {
           if (landAtual.acesso === 'estrada' && landAtual.bordaSaida) {
             const bordaSaida = landAtual.bordaSaida;
-            const setaVolta = bordaSaida === 'leste' ? '→ Cidade Segura 🛡️' : '↓ Cidade Segura 🛡️';
+            const setaVolta = bordaSaida === 'leste' ? '→ Cidade Segura' : '↓ Cidade Segura';
             ents.push({
               y: py + 12,
               d: () =>
@@ -5109,7 +5112,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                   py,
                   '#10b981',
                   '#a7f3d0',
-                  '🛡️ Cidade Segura',
+                  'Cidade Segura',
                   'Voltar à Vila',
                   agora,
                   perto,
@@ -5188,7 +5191,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           desenharBoneco(c, MAESTRO_QUIZ.visual, mqX, mqY, 0, 0);
           const pulo = Math.sin(agora / 250) * 1.5;
           c.fillStyle = '#ffcc22'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
-          c.fillText(npcAtual === MAESTRO_QUIZ ? '💬' : '❓', mqX, mqY - 30 + pulo);
+          desenharIcone(c, npcAtual === MAESTRO_QUIZ ? 'balao' : 'pergunta', mqX - 6, mqY - 40 + pulo, 12);
           c.font = 'bold 6px sans-serif';
           const tw = c.measureText(MAESTRO_QUIZ.nome).width + 6;
           c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(mqX - tw / 2, mqY + 2, tw, 8);
@@ -5220,7 +5223,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           desenharBoneco(c, n.visual, nx, ny, 0, 0);
           const pulo = Math.sin(agora / 250 + n.x) * 1.5;
           c.fillStyle = '#ffcc22'; c.font = 'bold 9px sans-serif'; c.textAlign = 'center';
-          c.fillText(npcAtual === n ? '💬' : '❗', nx, ny - 30 + pulo);
+          desenharIcone(c, npcAtual === n ? 'balao' : 'alerta', nx - 6, ny - 40 + pulo, 12);
           c.font = 'bold 6px sans-serif';
           const tw = c.measureText(n.nome).width + 6;
           c.fillStyle = 'rgba(29,18,13,.8)'; c.fillRect(nx - tw / 2, ny + 2, tw, 8);
@@ -5263,7 +5266,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (p.silenciado > 0) {
           c.font = 'bold 8px sans-serif';
           c.fillStyle = '#fbbf24';
-          c.fillText('🔇', p.x, p.y - (meuDestEst ? 49 : 40) - offCoroa);
+          desenharIcone(c, 'mudo', p.x - 5, p.y - (meuDestEst ? 57 : 48) - offCoroa, 10);
         }
       } });
       bausBoss.forEach(bb => {
@@ -5568,7 +5571,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const localNome = o.cena === 'vila'
             ? obterRegiao(o.x, o.y).nome
             : ehLand(o.cena)
-              ? `${LANDS[o.cena].icone} ${LANDS[o.cena].nome}`
+              ? `${LANDS[o.cena].nome}`
               : (SALAS[o.cena]?.nome || 'Sala');
           listaOnline.push({
             id,
@@ -5587,7 +5590,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const localNome = o.cena === 'vila'
             ? obterRegiao(o.x, o.y).nome
             : ehLand(o.cena)
-              ? `${LANDS[o.cena].icone} ${LANDS[o.cena].nome}`
+              ? `${LANDS[o.cena].nome}`
               : (SALAS[o.cena]?.nome || (o.cena.startsWith('casa_') ? 'Dentro de uma casa' : 'Sala'));
           listaOnline.push({ id: o.id, nome: o.nome, cena: o.cena, localNome, hp: 0, hpMax: 0, classe: undefined, noMeuGrupo: ehDoGrupo(o.id) } as JogadorOnlineItem);
         });
@@ -5747,11 +5750,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     setMissoes(res.estado);
     comandos.current?.ganhar(res.xp, res.coins);
     if (tipo === 'diaria') comandos.current?.ganharClaves(id === 'dia_monstros' ? 2 : 1);
-    mostrarAviso(`🎁 Resgatado! +${res.xp} XP · +${res.coins} moedas${tipo === 'diaria' ? ' · 🗝️ clave' : ''}`);
+    mostrarAviso(`Resgatado! +${res.xp} XP · +${res.coins} moedas${tipo === 'diaria' ? ' · clave' : ''}`);
   };
   const handleConfirmarAtributos = (novos: Atributos, novosLivres: number) => {
     comandos.current?.aplicarAtributos(novos, novosLivres);
-    mostrarAviso('📊 Atributos atualizados!');
+    mostrarAviso('Atributos atualizados!');
   };
   const falarCom = (n: Npc) => {
     if (n.acao === 'quiz') { abrirQuiz(); return; }
@@ -5779,7 +5782,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     return (
       <div className={raiz} style={estiloRaiz}>
         <div className="h-full flex flex-col items-center justify-center gap-5 p-8 text-center" style={{ background: 'radial-gradient(circle at 50% 40%, #2e7d32, #14100d 75%)' }}>
-          <div className="text-7xl" style={{ animation: 'girarCel 1.8s ease-in-out infinite' }}>📱</div>
+          <div className="text-7xl" style={{ animation: 'girarCel 1.8s ease-in-out infinite' }}><Icone n="celular" /></div>
           <style>{'@keyframes girarCel{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}'}</style>
           <h1 className="text-2xl font-black">Gire o celular</h1>
           <p className="text-white/80 max-w-xs">A Accord Land é jogada com o celular deitado. Se não girar, desative o bloqueio de rotação.</p>
@@ -5821,7 +5824,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       { id: '', nome: 'Nenhum' },
       ...ITENS_LOJA_VISUAL.filter(it => it.categoria === 'costas' && cosmSet.has(it.id)).map(it => ({
         id: String(it.valor),
-        nome: `${it.icone} ${it.nome}`,
+        nome: `${it.nome}`,
       })),
     ];
     const opc = (lista: string[], atual: string, set: (v: string) => void) => (
@@ -5842,7 +5845,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 onClick={() => setDirPreviewCriando(d => (d + 1) % 4)}
                 className="absolute bottom-2 right-2 px-2.5 h-8 rounded-xl bg-black/55 border border-white/20 text-xs font-black text-white active:scale-95"
               >
-                🔄 Girar
+                <Icone n="ciclo" /> Girar
               </button>
             </div>
             <button type="button" onClick={() => {
@@ -5892,7 +5895,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 cosmeticos: novo.cosmeticos || [],
               }));
               setCriando(false);
-            }} className="h-12 rounded-2xl bg-[#ff6b00] text-base font-black shadow-lg shrink-0">{salvo ? 'Salvar e voltar ▶' : 'Entrar na Accord Land ▶'}</button>
+            }} className="h-12 rounded-2xl bg-[#ff6b00] text-base font-black shadow-lg shrink-0">{salvo ? 'Salvar e voltar' : 'Entrar na Accord Land'}</button>
           </div>
           <div className="flex-1 min-w-0 overflow-y-auto pr-1">
             <div className="flex items-center justify-between mb-3">
@@ -5920,7 +5923,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               )}
               <div><p className="font-bold mb-1.5 text-white/80">Camisa</p>{opc(CORES_ROUPA, visual.camisa, v => setVisual({ ...visual, camisa: v }))}</div>
               <div><p className="font-bold mb-1.5 text-white/80">Calça</p>{opc(CORES_ROUPA, visual.calca, v => setVisual({ ...visual, calca: v }))}</div>
-              <p className="text-xs text-white/55 pt-1">🛍️ Compre mais peles, cabelos, olhos, barbas e asas na Loja do Seu Zé!</p>
+              <p className="text-xs text-white/55 pt-1"><Icone n="sacola" /> Compre mais peles, cabelos, olhos, barbas e asas na Loja do Seu Zé!</p>
             </div>
           </div>
         </div>
@@ -5938,7 +5941,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
     setQualidade(q);
-    mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito ✨' : 'Gráficos: Leve ⚡');
+    mostrarAviso(q === 'bonito' ? 'Gráficos: Bonito' : 'Gráficos: Leve');
   };
 
   return (

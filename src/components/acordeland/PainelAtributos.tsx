@@ -9,6 +9,7 @@ import {
 import type { KitInstrumento } from './instrumentos';
 import type { ArmaDef, ClasseInfo, SkillCatalogo } from './classes';
 
+import { Icone } from './Icone';
 export function PainelAtributos({
   nivel,
   atributos,
@@ -64,10 +65,10 @@ export function PainelAtributos({
       >
         <div className="flex items-center justify-between px-4 py-2 bg-[#2a1b12] border-b border-white/10 shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">📊</span>
+            <span className="text-lg"><Icone n="grafico" /></span>
             <h2 className="font-black text-sm sm:text-base truncate">Atributos · Nível {nivel}</h2>
             <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[11px] font-bold text-white/90 shrink-0">
-              {classeInfo ? `${classeInfo.icone} ${classeInfo.nome}` : `${kit.icone} ${kit.nome}`}
+              {classeInfo ? `${classeInfo.nome}` : `${kit.nome}`}
             </span>
           </div>
           <div className="flex items-center gap-2 shrink-0">
@@ -109,7 +110,7 @@ export function PainelAtributos({
                       <span
                         className="w-8 h-8 rounded-xl flex items-center justify-center text-base shrink-0 bg-black/35 border border-white/10"
                       >
-                        {info.icone}
+                        <Icone n={info.icone} />
                       </span>
                       <div className="min-w-0">
                         <p className="font-black text-xs sm:text-sm leading-tight flex items-center gap-1.5">
@@ -170,18 +171,18 @@ export function PainelAtributos({
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-white/85">
               {arma && (
                 <span>
-                  <b className="text-[#7dd3fc]">⚔️ {arma.nome}:</b> +{arma.dano} dano ({arma.bonus.descricao})
+                  <b className="text-[#7dd3fc]"><Icone n="espada" /> {arma.nome}:</b> +{arma.dano} dano ({arma.bonus.descricao})
                 </span>
               )}
               <span>
                 <b className="text-[#ffe066]">
-                  {(skillsEquipadas?.[0] || kit.skill1).icone} {(skillsEquipadas?.[0] || kit.skill1).nome}:
+                  <Icone n={(skillsEquipadas?.[0] || kit.skill1).icone} /> {(skillsEquipadas?.[0] || kit.skill1).nome}:
                 </b>{' '}
                 {(skillsEquipadas?.[0] || kit.skill1).descricao}
               </span>
               <span>
                 <b className="text-[#ffe066]">
-                  {(skillsEquipadas?.[1] || kit.skill2).icone} {(skillsEquipadas?.[1] || kit.skill2).nome}:
+                  <Icone n={(skillsEquipadas?.[1] || kit.skill2).icone} /> {(skillsEquipadas?.[1] || kit.skill2).nome}:
                 </b>{' '}
                 {(skillsEquipadas?.[1] || kit.skill2).descricao}
               </span>

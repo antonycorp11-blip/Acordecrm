@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Icone } from './Icone';
 export type MensagemChat = {
   uid: string;
   autorId: string;
@@ -14,16 +15,16 @@ export const MAX_HIST_CHAT = 6;
 export const DURACAO_BALAO_MS = 5000;
 
 export const MENSAGENS_PRONTAS_CHAT: readonly string[] = [
-  'Oi! 👋',
-  'Tchau! 👋',
-  'Me segue! 🏃',
-  'Bora lutar! ⚔️',
-  'Ajuda aqui! 🆘',
-  'Vamos no boss? 🐉',
-  'Valeu! 🙏',
-  'Boa! 🎉',
-  'Espera aí ✋',
-  'Vem pro grupo? 👥',
+  'Oi!',
+  'Tchau!',
+  'Me segue!',
+  'Bora lutar!',
+  'Ajuda aqui!',
+  'Vamos no boss?',
+  'Valeu!',
+  'Boa!',
+  'Espera aí',
+  'Vem pro grupo?',
 ];
 
 const PALAVROES_BASE = [
@@ -119,7 +120,7 @@ export function desenharBalaoChat(
   c.font = 'bold 6px sans-serif';
   c.textAlign = 'center';
 
-  const prefixo = soGrupo ? '👥 ' : '';
+  const prefixo = soGrupo ? '' : '';
   const completo = `${prefixo}${texto}`;
 
   // Quebra em no máximo 2 linhas compactas
@@ -280,7 +281,7 @@ export function ChatAccordLand({
         </div>
       )}
 
-      {/* Botão 💬 pequeno posicionado logo ACIMA do botão de Dash (sem cobrir outros botões) */}
+ {/* Botão pequeno posicionado logo ACIMA do botão de Dash (sem cobrir outros botões) */}
       {!ocultarBotao && !aberto && (
         <button
           type="button"
@@ -292,7 +293,7 @@ export function ChatAccordLand({
           }}
           className="absolute z-20 w-9 h-9 rounded-full bg-[#140e0b]/82 backdrop-blur-md border-2 border-white/40 shadow-[0_4px_12px_rgba(0,0,0,0.5)] flex items-center justify-center text-base active:scale-95 transition-transform"
         >
-          <span>💬</span>
+          <span><Icone n="balao" /></span>
           {naoLidas && (
             <span
               className="absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full bg-emerald-400 border border-[#052e16]"
@@ -315,7 +316,7 @@ export function ChatAccordLand({
             {/* Cabeçalho */}
             <div className="px-3.5 py-2 bg-[#261a14] border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="text-base">💬</span>
+                <span className="text-base"><Icone n="balao" /></span>
                 <h2 className="font-black text-sm truncate">Chat rápido</h2>
                 {emGrupo && (
                   <button
@@ -327,7 +328,7 @@ export function ChatAccordLand({
                         : 'bg-white/10 text-white/80 border-white/15'
                     }`}
                   >
-                    <span>👥</span>
+                    <span><Icone n="pessoas" /></span>
                     <span>{soGrupo ? 'Só grupo: ON' : 'Só grupo: OFF'}</span>
                   </button>
                 )}
@@ -351,7 +352,7 @@ export function ChatAccordLand({
               <div className="rounded-2xl bg-black/35 border border-white/10 p-2 space-y-1 max-h-24 overflow-y-auto">
                 {mensagens.length === 0 ? (
                   <p className="text-[11px] text-white/55 text-center py-1">
-                    Nenhuma mensagem ainda. Mande um oi! 👋
+                    Nenhuma mensagem ainda. Mande um oi! <Icone n="mao" />
                   </p>
                 ) : (
                   mensagens.slice(-MAX_HIST_CHAT).map(m => (

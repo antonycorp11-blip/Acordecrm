@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { Icone } from './Icone';
 // Minimapa da Accord Land + lista de quem está online (de qualquer lugar).
 // Leve: redesenha ~5x por segundo e guarda a miniatura do mapa em cache por cena.
 
@@ -84,14 +85,14 @@ export default function MiniMapa({ obterEstado, nomeCena, onConvidar }: {
       </button>
       {aberto && (
         <div className="mt-1.5 w-[220px] max-h-[46vh] overflow-y-auto rounded-xl bg-[#1d120d]/95 border border-white/15 p-2 text-white shadow-xl">
-          <p className="text-[11px] font-black text-[#7CFC9A] mb-1.5">🟢 Online agora ({totalOnline})</p>
+          <p className="text-[11px] font-black text-[#7CFC9A] mb-1.5"><Icone n="online" /> Online agora ({totalOnline})</p>
           {outrosOnline.length === 0 ? (
             <p className="text-[11px] text-white/70">Só você por enquanto.</p>
           ) : outrosOnline.map(o => (
             <div key={o.id} className="flex items-center justify-between gap-2 py-1 border-b border-white/10 last:border-0">
               <div className="min-w-0">
                 <p className="text-[12px] font-bold truncate">{o.nome}</p>
-                <p className="text-[10px] text-white/60 truncate">📍 {nomeCena(o.cena)}</p>
+                <p className="text-[10px] text-white/60 truncate"><Icone n="pino" /> {nomeCena(o.cena)}</p>
               </div>
               {onConvidar && (
                 <button type="button" onClick={() => onConvidar(o.id, o.nome)} className="shrink-0 h-7 px-2 rounded-lg bg-[#ff6b00] text-[10px] font-black">+ Grupo</button>

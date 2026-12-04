@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Icone } from './Icone';
 import {
   encontrarIndiceJogador,
   type AbaRanking,
@@ -6,20 +7,20 @@ import {
   type RankingsAccordLand,
 } from './ranking';
 
-const MEDALHAS_TOP = ['🥇', '🥈', '🥉'];
+const MEDALHAS_TOP = ['medalha', 'medalha_prata', 'medalha_bronze'];
 
 const ABAS: { id: AbaRanking; icone: string; rotulo: string; titulo: string }[] = [
-  { id: 'xp', icone: '⭐', rotulo: 'XP', titulo: 'XP da Accord Land' },
-  { id: 'kills', icone: '⚔️', rotulo: 'Monstros', titulo: 'Monstros abatidos' },
-  { id: 'pvp', icone: '🏆', rotulo: 'PVP', titulo: 'Vitórias PVP' },
-  { id: 'poder', icone: '💪', rotulo: 'Poder', titulo: 'Nível de poder' },
+  { id: 'xp', icone: 'estrela', rotulo: 'XP', titulo: 'XP da Accord Land' },
+  { id: 'kills', icone: 'espada', rotulo: 'Monstros', titulo: 'Monstros abatidos' },
+  { id: 'pvp', icone: 'trofeu', rotulo: 'PVP', titulo: 'Vitórias PVP' },
+  { id: 'poder', icone: 'forca', rotulo: 'Poder', titulo: 'Nível de poder' },
 ];
 
 function formatarMetrica(aba: AbaRanking, item: ItemRanking): string {
   if (aba === 'xp') return `${item.xp.toLocaleString('pt-BR')} XP`;
-  if (aba === 'kills') return `${item.kills.toLocaleString('pt-BR')} ⚔️`;
-  if (aba === 'pvp') return `${item.pvp.toLocaleString('pt-BR')} 🏆`;
-  return `${item.poder.toLocaleString('pt-BR')} 💪`;
+  if (aba === 'kills') return `${item.kills.toLocaleString('pt-BR')}`;
+  if (aba === 'pvp') return `${item.pvp.toLocaleString('pt-BR')}`;
+  return `${item.poder.toLocaleString('pt-BR')}`;
 }
 
 export function ModalRanking({
@@ -61,7 +62,7 @@ export function ModalRanking({
       >
         <div className="flex items-center justify-between px-4 py-2.5 bg-[#2a1b12] border-b border-white/10 shrink-0 gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">{infoAba.icone}</span>
+            <span className="text-lg"><Icone n={infoAba.icone} /></span>
             <h2 className="font-black text-sm sm:text-base truncate">Ranking Accord Land</h2>
             {lista.length > 0 && (
               <span className="px-2 py-0.5 rounded-lg bg-white/10 text-[10px] font-bold text-white/80 shrink-0">
@@ -77,7 +78,7 @@ export function ModalRanking({
               className="px-2.5 h-8 rounded-xl bg-white/10 text-white font-bold text-xs disabled:opacity-50"
               aria-label="Atualizar ranking"
             >
-              {carregando ? '⏳' : '🔄'}
+              <Icone n={carregando ? 'ampulheta' : 'ciclo'} />
             </button>
             <button
               type="button"
@@ -105,7 +106,7 @@ export function ModalRanking({
                     : 'bg-white/5 text-white/75 hover:bg-white/10'
                 }`}
               >
-                <span>{a.icone}</span>
+                <span><Icone n={a.icone} /></span>
                 <span className="truncate">{a.rotulo}</span>
               </button>
             );
@@ -119,7 +120,7 @@ export function ModalRanking({
                 {meuIndice + 1}º lugar
               </span>
               <span className="font-black text-[#ffe066] truncate">
-                Você · {meuItem.tipo === 'professor' ? '🎓 ' : ''}{meuItem.nome}
+                Você · {meuItem.tipo === 'professor' ? '' : ''}{meuItem.nome}
               </span>
             </div>
             <span className="font-black text-white tabular-nums shrink-0">
@@ -166,13 +167,13 @@ export function ModalRanking({
                         idx < 3 ? 'text-base bg-black/30' : 'text-xs bg-black/35 text-white/85'
                       }`}
                     >
-                      {posTxt}
+                      {idx < 3 ? <Icone n={posTxt} tam={18} /> : posTxt}
                     </div>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-1.5 min-w-0">
                         {ehProf && (
                           <span title="Professor" className="text-xs shrink-0">
-                            🎓
+                            <Icone n="formatura" />
                           </span>
                         )}
                         <p
