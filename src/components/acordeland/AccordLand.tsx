@@ -46,6 +46,7 @@ import {
 } from './lands';
 import {
   BOSSES_POR_LAND,
+  BOSS_RAID_SINCOPA,
   BOSS_RAIO_HIT,
   BOSS_RESET_INATIVIDADE_MS,
   BOSS_RESPAWN_SEG,
@@ -102,6 +103,7 @@ import {
 } from './ModalGrupo';
 import { obterCicloDiaNoite } from './ciclo';
 import { criarCanalOnline } from './online';
+import { obterAgendaMusical } from './eventos';
 import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
@@ -591,6 +593,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [conviteGrupo, setConviteGrupo] = useState<ConviteGrupo | null>(null);
   const [convidadosRecentes, setConvidadosRecentes] = useState<string[]>([]);
   const [bossHud, setBossHud] = useState<BossHudEstado | null>(null);
+  const [agenda, setAgenda] = useState(obterAgendaMusical);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => setAgenda(obterAgendaMusical()), 30_000);
+    return () => window.clearInterval(timer);
+  }, []);
   const [aviso, setAviso] = useState('');
   const [toastMissao, setToastMissao] = useState('');
   const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
@@ -1102,6 +1110,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const pos = posFixa || sortearPosNaLand(landId, true);
       return criarMonstroLand(landId, pos, ehNoite, invocadoBoss, runBoss);
     };
+    const criarCofreMaestro = (pos: { x: number; y: number }): Monstro => {
+      const m = criarMonstroLand('land_pantano', pos, false, false, 1, false);
+      m.tipo = 'cofre_maestro';
+      m.comportamento = 'perseguir';
+      m.cofreMaestro = true;
+      m.elite = false;
+      m.hp = m.max = 750;
+      m.danoBase = 12;
+      m.xpBase = 2;
+      m.coinsBase = 180;
+      m.chanceRaid = 0;
+      m.velMult = 0.7;
+      m.escala = 1.4;
+      return m;
+    };
     const novaPosNota = (): { x: number; y: number } => {
       let x = PRACA.x, y = PRACA.y + 80, tent = 0;
       do { x = (4 + Math.random() * (MW - 8)) * T; y = (4 + Math.random() * (MH - 8)) * T; tent++; }
@@ -1139,6 +1162,29 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const bossesPorLand = Object.fromEntries(
       Object.values(LANDS).map(land => [land.id, criarEstadoBoss(0, land.id)]),
     ) as Record<LandId, BossEstado>;
+    let bossNormalPicos: BossEstado | null = null;
+    let raidAtivaId: string | null = null;
+    let ultimaChecagemRaid = 0;
+    const atualizarRaid = (agora: number) => {
+      if (agora - ultimaChecagemRaid < 1000) return;
+      ultimaChecagemRaid = agora;
+      const id = obterAgendaMusical().raidId;
+      if (id === raidAtivaId) return;
+      if (id) {
+        if (!bossNormalPicos) bossNormalPicos = bossesPorLand.land_picos;
+        const idx = BOSSES_POR_LAND.land_picos.length - 1;
+        const raid = criarEstadoBoss(idx, 'land_picos');
+        raid.raidId = id;
+        bossesPorLand.land_picos = raid;
+        raidAtivaId = id;
+        mostrarAvisoRef.current(`Raid iniciada nos Picos do Eco: ${BOSS_RAID_SINCOPA.nome}! A síncope acentua o contratempo. Reúna seu grupo.`);
+      } else {
+        bossesPorLand.land_picos = bossNormalPicos || criarEstadoBoss(0, 'land_picos');
+        bossNormalPicos = null;
+        raidAtivaId = null;
+        mostrarAvisoRef.current('A raid terminou. Os guardiões dos Picos do Eco voltaram.');
+      }
+    };
     const obterBossDaCena = (id: string): BossEstado | null =>
       ehLandComBoss(id) ? bossesPorLand[id] : null;
     const criarGuardasArenaBoss = (landId: LandId, run: number): Monstro[] => {
@@ -1175,6 +1221,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const mapaLand = montarLandCached(id);
       const arena = obterArenaBoss(id);
       const monstrosInit: Monstro[] = Array.from({ length: land.maxMonstros }, () => novoMonstroLand(id, noiteAtual));
+      if (id === 'land_pantano') monstrosInit.push(criarCofreMaestro(sortearPosNaLand(id, false)));
       if (land.temBoss) {
         const runAtualBoss = bossesPorLand[id]?.run || 1;
         monstrosInit.push(...criarGuardasArenaBoss(id, runAtualBoss));
@@ -1353,6 +1400,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const ganhar = (xp: number, coins: number, x: number, y: number, sufixo = '') => {
+      if (xp > 0 && obterAgendaMusical().xpDobrado) xp *= 2;
       est.xp += xp; est.coins += coins;
       acumularProgresso({ xp });
       const txtCoins = coins > 0 ? `  +${coins}` : '';
@@ -1810,6 +1858,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       b.ultimoSync = agora;
       const payload: PayloadBossSync = {
         landId: b.landId,
+        raidId: b.raidId,
         hp: Math.max(0, Math.round(b.hp)),
         hpMax: Math.round(b.hpMax),
         x: Math.round(b.x),
@@ -1924,6 +1973,31 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       atualizarHudAgora();
     };
 
+    const concederRecompensaRaid = (raidId: string) => {
+      const chave = `accordland_raid_premio_${raidId}`;
+      if (localStorage.getItem(chave)) return;
+      localStorage.setItem(chave, '1');
+      const claves = 1;
+      est.clavesDouradas += claves;
+      const frag = adicionarFragmentosArmadura(24, 2, 1);
+      est.fragmentosArmadura = frag.fragmentos;
+      const suprema = Math.random() < 0.03
+        ? ARMADURAS.filter(a => a.raridade === 'suprema' && !est.armadurasDesbloqueadas.includes(a.id))
+        : [];
+      const peca = suprema.length ? suprema[Math.floor(Math.random() * suprema.length)] : null;
+      if (peca) {
+        est.armadurasDesbloqueadas.push(peca.id);
+        const salvoArm = lerJSON<Salvo>(CHAVE) || {} as Salvo;
+        localStorage.setItem(CHAVE, JSON.stringify({ ...salvoArm, armadurasDesbloqueadas: est.armadurasDesbloqueadas }));
+        window.dispatchEvent(new Event('accordland_equip'));
+      }
+      acumularProgresso({ kills: 1 });
+      ganhar(260, 1200, p.x, p.y);
+      salvar();
+      mostrarAvisoRef.current(`Raid vencida! +1 clave dourada, +24 fragmentos, +2 especiais${peca ? ` e peça suprema ${peca.nome}` : ''}. Síncope: acento fora do tempo forte.`);
+      atualizarHudAgora();
+    };
+
     const aplicarDanoNoBossComoDono = (b: BossEstado, deId: string, dano: number) => {
       if (b.morto) return;
       if (deId) b.participantes.add(deId);
@@ -1940,15 +2014,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (b.hp <= 0) {
         const defMorto = obterBossDefPorLand(b.landId, b.bossIdx);
         const listaLand = BOSSES_POR_LAND[b.landId];
-        const proximoIdx = listaLand.length > 0 ? (b.bossIdx + 1) % listaLand.length : 0;
+        const proximoIdx = b.raidId ? b.bossIdx : listaLand.length > 0 ? (b.bossIdx + 1) % (b.landId === 'land_picos' ? listaLand.length - 1 : listaLand.length) : 0;
         const listaPart = Array.from(b.participantes);
         const runMorto = b.run;
-        const proximaRun = b.run + 1;
+        const proximaRun = b.raidId ? 1 : b.run + 1;
         const bxMorto = Math.round(b.x);
         const byMorto = Math.round(b.y);
         b.morto = true;
         b.run = proximaRun;
-        b.respawn = BOSS_RESPAWN_SEG;
+        b.respawn = b.raidId ? (30 - obterAgendaMusical().minuto) * 60 + 5 : BOSS_RESPAWN_SEG;
         b.ultimoAtaqueEm = performance.now();
         b.ataque = 'idle';
         limparProjeteisBoss(b);
@@ -1960,6 +2034,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           event: 'bossMorto',
           payload: {
             landId: b.landId,
+            raidId: b.raidId,
             participantes: listaPart,
             bossId: defMorto.id,
             bossNome: defMorto.nome,
@@ -1973,7 +2048,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         });
         enviarEstadoBoss(b, performance.now(), true);
         if (listaPart.includes(meuId)) {
-          concederRecompensaBoss(b.landId, defMorto.id, defMorto.nome, runMorto, bxMorto, byMorto);
+          if (b.raidId) concederRecompensaRaid(b.raidId);
+          else concederRecompensaBoss(b.landId, defMorto.id, defMorto.nome, runMorto, bxMorto, byMorto);
         } else {
           mostrarAvisoRef.current(`${defMorto.nome} (Run ${runMorto}) foi derrotado!`);
         }
@@ -2006,7 +2082,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         canal.send({
           type: 'broadcast',
           event: 'bossHit',
-          payload: { landId: b.landId, de: meuId, deNome: meuNome, dano },
+          payload: { landId: b.landId, raidId: b.raidId, de: meuId, deNome: meuNome, dano },
         });
       }
     };
@@ -2214,6 +2290,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       .on('broadcast', { event: 'boss' }, ({ payload }: { payload: PayloadBossSync }) => {
         if (!payload || payload.dono === meuId) return;
         const landAlvo: LandId = payload.landId && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        if (landAlvo === 'land_picos' && (payload.raidId || null) !== raidAtivaId) return;
         const b = bossesPorLand[landAlvo];
         const listaLand = BOSSES_POR_LAND[landAlvo];
         const arena = obterJogadoresNaAreaBoss(landAlvo);
@@ -2284,6 +2361,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       .on('broadcast', { event: 'bossHit' }, ({ payload }: { payload: any }) => {
         if (!payload) return;
         const landAlvo: LandId = typeof payload.landId === 'string' && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        if (landAlvo === 'land_picos' && (payload.raidId || null) !== raidAtivaId) return;
         const b = bossesPorLand[landAlvo];
         if (b.morto) return;
         const arena = obterJogadoresNaAreaBoss(landAlvo);
@@ -2294,6 +2372,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       .on('broadcast', { event: 'bossMorto' }, ({ payload }: { payload: any }) => {
         if (!payload) return;
         const landAlvo: LandId = typeof payload.landId === 'string' && ehLandComBoss(payload.landId) ? payload.landId : CENA_BOSS;
+        if (landAlvo === 'land_picos' && (payload.raidId || null) !== raidAtivaId) return;
         const b = bossesPorLand[landAlvo];
         const listaLand = BOSSES_POR_LAND[landAlvo];
         const runMorto = typeof payload.runMorto === 'number' && payload.runMorto >= 1 ? Math.floor(payload.runMorto) : b.run;
@@ -2301,7 +2380,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         b.morto = true;
         b.hp = 0;
         b.run = proximaRun;
-        b.respawn = BOSS_RESPAWN_SEG;
+        b.respawn = b.raidId ? (30 - obterAgendaMusical().minuto) * 60 + 5 : BOSS_RESPAWN_SEG;
         b.ultimoAtaqueEm = performance.now();
         b.ataque = 'idle';
         limparProjeteisBoss(b);
@@ -2317,7 +2396,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const partsLista: string[] = Array.isArray(payload.participantes) ? payload.participantes : [];
         const arena = obterArenaBoss(landAlvo);
         if (partsLista.includes(meuId)) {
-          concederRecompensaBoss(landAlvo, bossIdMorto, nomeBoss, runMorto, bxMorto, byMorto);
+          if (b.raidId) concederRecompensaRaid(b.raidId);
+          else concederRecompensaBoss(landAlvo, bossIdMorto, nomeBoss, runMorto, bxMorto, byMorto);
         } else if (cena.id === landAlvo && Math.hypot(p.x - arena.x, p.y - arena.y) < RAIO_AREA_BOSS + 140) {
           mostrarAvisoRef.current(`${nomeBoss} (Run ${runMorto}) foi derrotado!`);
         }
@@ -2849,11 +2929,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         acumularProgresso({ kills: 1 });
         ganhar(xpGanho, coinsGanho, m.x, m.y, m.elite ? ' ★' : '');
         enviarXpGrupo(Math.round(xpGanho * 0.7), Math.round(coinsGanho * 0.5), m.x, m.y);
-        const dropRec = sortearDropRecursoMonstro(m.landId, m.regiao, m.elite);
+        const dropRec = m.cofreMaestro ? null : sortearDropRecursoMonstro(m.landId, m.regiao, m.elite);
         if (dropRec) {
           ganharRecursos({ [dropRec.tipo]: dropRec.qtd }, m.x + 10, m.y - 10);
         }
-        const chance = m.chanceRaid + (noiteAtual ? 0.08 : 0);
+        const chance = m.cofreMaestro ? 0 : m.chanceRaid + (noiteAtual ? 0.08 : 0);
         if (Math.random() < chance) {
           ganharItemRaid(m.x, m.y, m.elite);
         }
@@ -3461,7 +3541,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           cor: land.cor,
         });
         mostrarAvisoRef.current(
-          `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})`,
+          `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})${landId === 'land_pantano' ? ' · Cofre do Maestro: muitas moedas, pouco XP; renasce em 45s.' : ''}`,
         );
       }
       enviar(agora, true);
@@ -3954,6 +4034,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
+      atualizarRaid(agora);
       const ciclo = obterCicloDiaNoite();
       noiteAtual = ciclo.ehNoite;
       trocaCenaCd = Math.max(0, trocaCenaCd - dt);
@@ -4406,8 +4487,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const m = monstrosAtivos[i];
           if (m.morto) {
             m.morto -= dt;
-            if (m.morto <= -4) {
+            if (m.morto <= (m.cofreMaestro ? -45 : -4)) {
               if (m.invocadoBoss || m.guardaBoss) monstrosAtivos.splice(i, 1);
+              else if (m.cofreMaestro) monstrosAtivos[i] = criarCofreMaestro({ x: m.x, y: m.y });
               else if (m.landId) monstrosAtivos[i] = novoMonstroLand(m.landId, ciclo.ehNoite);
               else monstrosAtivos.splice(i, 1);
             }
@@ -5806,6 +5888,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const defB = obterBossDefPorLand(bossAtual.landId, bossAtual.bossIdx);
           setBossHud({
             visivel: true,
+            raidId: bossAtual.raidId,
             vivo: !bossAtual.morto,
             nome: defB.nome,
             titulo: defB.titulo,
@@ -6267,6 +6350,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         membrosGrupo={membrosGrupo}
         conviteGrupo={conviteGrupo}
         bossHud={bossHud}
+        agenda={agenda}
         estrelasBoss={hud.estrelasBoss}
         porta={porta}
         portalPerto={portalPerto}

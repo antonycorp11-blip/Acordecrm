@@ -15,6 +15,7 @@ export type TipoMonstroId =
   | 'espectro_areia'
   | 'yeti_baixo'
   | 'cristal_eco'
+  | 'cofre_maestro'
   | 'triangulo_baiao' | 'sanfona_baiao' | 'sintetizador_pop' | 'refrain_pop'
   | 'amplificador_rock' | 'pentatonica_rock' | 'blue_note' | 'shuffle_blues'
   | 'contratempo_reggae' | 'baixo_reggae' | 'setima_bossa' | 'sincopa_bossa'
@@ -71,6 +72,7 @@ export type Monstro = {
   invocadoBoss?: boolean;
   guardaBoss?: boolean;
   runBoss?: number;
+  cofreMaestro?: boolean;
   alertaBossT?: number;
   // Estados de comportamento (tiro, investida, explosão)
   cdAcao: number;
@@ -96,6 +98,12 @@ export type TiroMonstro = {
 const CONT = '#1d120d';
 
 export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
+  cofre_maestro: {
+    id: 'cofre_maestro', nome: 'Cofre do Maestro', comportamento: 'perseguir',
+    hpMult: 1, danoMult: 1, velMult: 0.7, xpMult: 0.1, escala: 1.4,
+    corBase: '#b45309', corClaro: '#fde68a', corEscuro: '#78350f', corDetalhe: '#fef9c3',
+    conceitoMusical: 'Na regência, o maestro indica o pulso e as entradas para manter a banda em conjunto.',
+  },
   ...Object.fromEntries(([
     ['triangulo_baiao', 'Triângulo do Pulso', 'atirar', 'Triângulo subdivide o pulso do baião com notas agudas.', '#ca8a04'],
     ['sanfona_baiao', 'Sanfona Mixolídia', 'perseguir', 'Modo mixolídio tem sétima menor e aparece muito no baião.', '#b45309'],
@@ -577,7 +585,22 @@ export function desenharMonstro(
 
   let topoY = my - Math.round(14 * s);
 
-  if (m.tipo === 'morcego_nota') {
+  if (m.tipo === 'cofre_maestro') {
+    topoY = my - Math.round(20 * s);
+    c.fillStyle = CONT;
+    c.fillRect(mx - 10 * s, my - 17 * s, 20 * s, 16 * s);
+    c.fillStyle = escuro;
+    c.fillRect(mx - 9 * s, my - 16 * s, 18 * s, 14 * s);
+    c.fillStyle = cor;
+    c.fillRect(mx - 8 * s, my - 15 * s, 16 * s, 6 * s);
+    c.fillStyle = claro;
+    c.fillRect(mx - 7 * s, my - 14 * s, 14 * s, 2 * s);
+    c.fillRect(mx - 6 * s, my - 8 * s, 12 * s, 5 * s);
+    c.fillStyle = CONT;
+    c.fillRect(mx - 2 * s, my - 10 * s, 4 * s, 7 * s);
+    c.fillStyle = det;
+    c.fillRect(mx - s, my - 8 * s, 2 * s, 3 * s);
+  } else if (m.tipo === 'morcego_nota') {
     // Morcego-Nota voando rápido com asas batendo
     const voo = Math.sin(m.fase * 1.6) * 2.5;
     const asa = Math.sin(m.fase * 3.2) * 3.5;
@@ -832,7 +855,7 @@ export function desenharMonstro(
   }
 
   // Tag "Nv X" sempre visível acima da cabeça de todo monstro (dourada se Elite, roxa se Guarda de Boss)
-  const labelNv = m.guardaBoss
+  const labelNv = m.cofreMaestro ? 'Cofre do Maestro' : m.guardaBoss
     ? (m.runBoss && m.runBoss > 1 ? `R${m.runBoss} Nv ${m.nivel}` : `Nv ${m.nivel}`)
     : m.elite
       ? `★ Nv ${m.nivel}`

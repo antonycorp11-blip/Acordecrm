@@ -18,6 +18,7 @@ import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
 import { formatarXpCompacto, type AbaRanking } from './ranking';
 import { RECURSOS_LISTA, type InventarioRecursos } from './recursos';
 import type { TelaoDef } from './telao';
+import type { AgendaMusical } from './eventos';
 
 import { Icone } from './Icone';
 export type QualidadeGrafica = 'leve' | 'bonito';
@@ -96,6 +97,7 @@ export type HudAccordLandProps = {
   membrosGrupo: string[];
   conviteGrupo: ConviteGrupo | null;
   bossHud: BossHudEstado | null;
+  agenda: AgendaMusical;
   estrelasBoss?: EstrelasBoss;
   fragmentosArmadura?: number;
   porta: Predio | null;
@@ -282,6 +284,7 @@ export function HudAccordLand({
   membrosGrupo,
   conviteGrupo,
   bossHud,
+  agenda,
   estrelasBoss,
   fragmentosArmadura = 0,
   porta,
@@ -516,6 +519,11 @@ export function HudAccordLand({
             </div>
           </div>
 
+          <div className="pointer-events-none rounded-lg bg-[#140e0b]/85 border border-amber-300/30 px-2 py-0.5 text-[9px] leading-tight text-amber-100 max-w-[230px]">
+            <span className="font-bold"><Icone n="musica" tam={10} /> {agenda.xpDobrado ? `XP dobrado agora · próximo: ${agenda.proximoXp}` : `Próximo XP dobrado: ${agenda.proximoXp}`}</span>
+            <span className="block">{agenda.raidId ? `Raid nos Picos do Eco até ${agenda.hora}:30` : `${agenda.avisoRaid ? 'Raid em breve' : 'Próxima raid'}: ${agenda.proximaRaid}`} · 12h, 19h, 21h</span>
+          </div>
+
           {/* Objetivo atual: linha única pequena e semitransparente que some sozinha */}
           {objetivo && !modalAberto && (
             objetivoVisivel ? (
@@ -635,7 +643,7 @@ export function HudAccordLand({
                           : 'bg-amber-400/25 border border-amber-300/60 text-amber-200'
                     }`}
                   >
-                    Run {bossHud.run}
+                    {bossHud.raidId ? 'RAID' : `Run ${bossHud.run}`}
                   </span>
                   {bossHud.fase === 2 && (
                     <span className="px-1.5 py-0.5 rounded bg-rose-600 text-[8.5px] text-white font-black shrink-0">
@@ -664,7 +672,7 @@ export function HudAccordLand({
             </div>
           ) : (
             <div className="mx-auto w-fit px-3.5 py-1 rounded-full bg-[#180d22]/88 backdrop-blur-md border border-purple-400/45 text-[11px] font-black text-purple-200 shadow-lg text-center">
-              <Icone n="ampulheta" /> {bossHud.nome} (Run {bossHud.run}) em {formatarTempoRespawn(bossHud.respawn)}
+              <Icone n="ampulheta" /> {bossHud.raidId ? `${bossHud.nome} vencido nesta raid` : `${bossHud.nome} (Run ${bossHud.run}) em ${formatarTempoRespawn(bossHud.respawn)}`}
             </div>
           )}
         </div>

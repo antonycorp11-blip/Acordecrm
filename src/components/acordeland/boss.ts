@@ -170,6 +170,16 @@ const BOSS_TITA_PERCUSSAO: BossDef = {
   conceitoMusical: 'Polirritmia e Backbeat: sobreposição de divisões rítmicas e acento forte nos tempos 2 e 4.',
 };
 
+export const BOSS_RAID_SINCOPA: BossDef = {
+  id: 'maestro_sincopa_raid', landId: 'land_picos', nome: 'Maestro da Síncope',
+  titulo: 'Raid coletiva do contratempo', icone: 'musica',
+  cor: '#b45309', corClaro: '#fef08a', corEscura: '#78350f', corDetalhe: '#7df9e4',
+  nivel: 30, hpBase: 18000, hpPorJogador: 6000, poderRef: 5000,
+  danoBase: 55, velocidade: 34,
+  ataques: ['cruz', 'ondas', 'silencio', 'espiral', 'invocar'],
+  conceitoMusical: 'Síncope desloca o acento do tempo forte para o tempo fraco ou contratempo.',
+};
+
 const NOVOS_BOSSES: BossDef[] = [
   { id: 'rei_zabumba', landId: 'land_baiao', nome: 'Rei da Zabumba', titulo: 'Pulso do Sertão', icone: 'tambor', cor: '#b45309', corClaro: '#fbbf24', corEscura: '#713f12', corDetalhe: '#fef08a', nivel: 12, hpBase: 1800, hpPorJogador: 760, poderRef: 1900, danoBase: 22, velocidade: 35, ataques: ['circulo', 'cruz', 'ondas'], conceitoMusical: 'No baião, zabumba marca o pulso grave e triângulo subdivide o tempo.' },
   { id: 'diva_refrao', landId: 'land_pop', nome: 'Diva do Refrão', titulo: 'Voz da Cidade Neon', icone: 'microfone', cor: '#db2777', corClaro: '#f9a8d4', corEscura: '#831843', corDetalhe: '#67e8f9', nivel: 16, hpBase: 2150, hpPorJogador: 880, poderRef: 2600, danoBase: 26, velocidade: 43, ataques: ['cone', 'chuva', 'ondas'], conceitoMusical: 'O refrão repete o gancho melódico para fixar a canção na memória.' },
@@ -184,7 +194,7 @@ export const BOSSES_POR_LAND: Record<LandId, BossDef[]> = {
   land_bosque: [],
   land_pantano: [BOSS_RAINHA_DESAFINADA],
   land_deserto: [BOSS_GOLEM_SILENCIO],
-  land_picos: [BOSS_DRAGAO_ECO, BOSS_MAESTRO_CAOS, BOSS_SINFONIA_FANTASMA, BOSS_TITA_PERCUSSAO],
+  land_picos: [BOSS_DRAGAO_ECO, BOSS_MAESTRO_CAOS, BOSS_SINFONIA_FANTASMA, BOSS_TITA_PERCUSSAO, BOSS_RAID_SINCOPA],
   ...Object.fromEntries(NOVOS_BOSSES.map(b => [b.landId, [b]])) as Record<typeof NOVOS_BOSSES[number]['landId'], BossDef[]>,
 };
 
@@ -196,6 +206,7 @@ export const BOSSES_LISTA: BossDef[] = [
   BOSS_GOLEM_SILENCIO,
   BOSS_RAINHA_DESAFINADA,
   ...NOVOS_BOSSES,
+  BOSS_RAID_SINCOPA,
 ];
 
 const BOSSES_POR_ID = new Map(BOSSES_LISTA.map(b => [b.id, b]));
@@ -377,6 +388,7 @@ export type NotaBoss = {
 
 export type BossEstado = {
   landId: LandId;
+  raidId?: string;
   bossIdx: number;
   run: number;
   poderGrupo: number;
@@ -413,6 +425,7 @@ export type BossEstado = {
 
 export type BossHudEstado = {
   visivel: boolean;
+  raidId?: string;
   vivo: boolean;
   nome: string;
   titulo?: string;
@@ -434,6 +447,7 @@ export type BossHudEstado = {
 
 export type PayloadBossSync = {
   landId?: LandId;
+  raidId?: string;
   hp: number;
   hpMax: number;
   x: number;
@@ -1292,6 +1306,20 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
     c.fillRect(bx - 1, by - 26 + clY, 3, 12);
     c.fillRect(bx - 5, by - 16 + clY, 6, 4);
     c.fillRect(bx + 1, by - 26 + clY, 5, 3);
+  } else if (def.id === 'maestro_sincopa_raid') {
+    // Regente da síncope: quatro tempos, com acento luminoso no contratempo.
+    c.fillStyle = CONT; c.fillRect(-21, by - 10, 42, 38);
+    c.fillStyle = corEsc; c.fillRect(-20, by - 9, 40, 36);
+    c.fillStyle = corCorpo; c.fillRect(-13, by - 7, 26, 31);
+    c.fillStyle = corCl; c.fillRect(-2, by - 6, 4, 27);
+    c.fillStyle = CONT; c.fillRect(-11, by - 26, 22, 19);
+    c.fillStyle = corCl; c.fillRect(-10, by - 25, 20, 17);
+    c.fillStyle = corEsc; c.fillRect(-7, by - 17, 5, 3); c.fillRect(2, by - 17, 5, 3);
+    c.fillStyle = corDet;
+    for (let tempo = 0; tempo < 4; tempo++) c.fillRect(-15 + tempo * 9, by + 20, 5, tempo === 1 || tempo === 3 ? 7 : 3);
+    const batuta = atacando ? Math.sin(agora / 45) * 7 : Math.sin(agora / 200) * 2;
+    c.fillStyle = corCl; c.fillRect(19, by - 27 + batuta, 2, 29);
+    c.fillRect(17, by - 29 + batuta, 6, 4);
   } else if (NOVOS_BOSSES.some(n => n.id === def.id)) {
     const forma = NOVOS_BOSSES.findIndex(n => n.id === def.id);
     const pulso = Math.sin(agora / (130 + forma * 18)) * 2;
@@ -1383,7 +1411,7 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
                   ? '✚ CRUZ DO CAOS!'
                   : b.ataque === 'invocar'
                     ? 'GUARDAS!'
-                    : `${def.nome} · Run ${b.run}`;
+                    : b.raidId ? `${def.nome} · RAID` : `${def.nome} · Run ${b.run}`;
   const tw = c.measureText(rotulo).width + 12;
   const labelY = Math.round(y - 84 + flutua);
   c.fillStyle = atacando ? 'rgba(153,27,27,0.95)' : furia ? 'rgba(127,29,29,0.92)' : 'rgba(26,14,44,0.92)';
