@@ -8,6 +8,7 @@ import { obterLand } from './lands';
 import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
 import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
 import { formatarXpCompacto, type AbaRanking } from './ranking';
+import { RECURSOS_LISTA, type InventarioRecursos } from './recursos';
 import type { TelaoDef } from './telao';
 
 export type QualidadeGrafica = 'leve' | 'bonito';
@@ -26,6 +27,18 @@ export type PortalPertoHud = {
   icone: string;
   cor: string;
   ehVolta?: boolean;
+};
+
+export type LotePertoHud = {
+  idx: number;
+  temDono: boolean;
+  ehMeu: boolean;
+  donoNome?: string | null;
+  tamanho: number;
+  precoCompra: number;
+  precoExpandir: number | null;
+  jaTenhoOutroLote: boolean;
+  ocupadoAcao?: boolean;
 };
 
 export type SegurarAcaoFn = (k: 'atacar' | 'skill1' | 'skill2' | 'dash') => {
@@ -70,6 +83,9 @@ export type HudAccordLandProps = {
   bossHud: BossHudEstado | null;
   porta: Predio | null;
   portalPerto?: PortalPertoHud | null;
+  lotePerto?: LotePertoHud | null;
+  recursos?: InventarioRecursos;
+  modoConstruir?: boolean;
   npc: Npc | null;
   telaoPerto: TelaoDef | null;
   bannerRegiao: BannerRegiao | null;
@@ -89,6 +105,9 @@ export type HudAccordLandProps = {
   onSair: () => void;
   onEntrarPorta: (p: Predio) => void;
   onUsarPortal?: () => void;
+  onComprarLote?: (idx: number) => void;
+  onExpandirLote?: () => void;
+  onAbrirConstruir?: () => void;
   onFalarNpc: (n: Npc) => void;
   onAceitarConvite: () => void;
   onRecusarConvite: () => void;
@@ -242,6 +261,9 @@ export function HudAccordLand({
   bossHud,
   porta,
   portalPerto,
+  lotePerto,
+  recursos,
+  modoConstruir = false,
   npc,
   telaoPerto,
   bannerRegiao,
@@ -261,6 +283,9 @@ export function HudAccordLand({
   onSair,
   onEntrarPorta,
   onUsarPortal,
+  onComprarLote,
+  onExpandirLote,
+  onAbrirConstruir,
   onFalarNpc,
   onAceitarConvite,
   onRecusarConvite,
@@ -346,6 +371,7 @@ export function HudAccordLand({
       <style>{`@keyframes acordeRegiaoBanner{0%{opacity:0;transform:translate(-50%,-6px) scale(.94)}14%{opacity:1;transform:translate(-50%,0) scale(1)}80%{opacity:1;transform:translate(-50%,0) scale(1)}100%{opacity:0;transform:translate(-50%,-4px) scale(.98)}}`}</style>
 
       {/* HUD Superior: esquerda compacta + direita com apenas 2 botões redondos */}
+      {!modoConstruir && (
       <div
         className="absolute inset-x-0 top-0 z-20 flex items-start justify-between gap-2 pointer-events-none"
         style={{
@@ -399,7 +425,7 @@ export function HudAccordLand({
                   </span>
                   <span
                     className="inline-flex items-center gap-0.5 text-[9.5px] font-extrabold text-sky-300 tabular-nums"
-                    title={`Nível de Poder: ${poder.toLocaleString('pt-BR')}`}
+                    title={`Nível de Poder: ${Number(poder || 0).toLocaleString('pt-BR')}`}
                   >
                     <span>💪</span>
                     <span>{formatarXpCompacto(poder)}</span>
@@ -478,9 +504,15 @@ export function HudAccordLand({
             >
               <span>{landAtual.icone}</span>
               <span className="truncate">{landAtual.nome}</span>
-              <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-rose-600/85 text-white shrink-0">
-                ⚔️ PVP
-              </span>
+              {landAtual.zonaSegura ? (
+                <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-emerald-600/85 text-white shrink-0">
+                  🛡️ Segura
+                </span>
+              ) : (
+                <span className="text-[9.5px] font-black px-1.5 py-0.5 rounded-full bg-rose-600/85 text-white shrink-0">
+                  ⚔️ PVP
+                </span>
+              )}
             </div>
           ) : (
             <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
@@ -528,6 +560,7 @@ export function HudAccordLand({
           </button>
         </div>
       </div>
+      )}
 
       {/* Barra de vida do Boss (logo abaixo da linha do topo quando perto da arena) */}
       {mostrarBossBar && bossHud && (
@@ -670,7 +703,7 @@ export function HudAccordLand({
       )}
 
       {/* Botões de contexto no centro-baixo (estritamente um por vez) */}
-      {!modalAberto && (
+      {!modalAberto && !modoConstruir && (
         <div
           className="absolute left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-1.5 pointer-events-none max-w-[min(320px,46vw)]"
           style={{ bottom: 'max(14px, env(safe-area-inset-bottom))' }}
@@ -736,6 +769,65 @@ export function HudAccordLand({
                 {telaoPerto.tituloCurto}
               </span>
             </button>
+          ) : lotePerto ? (
+            !lotePerto.temDono ? (
+              <div className="flex flex-col items-center gap-1">
+                <div className="px-3 py-1 rounded-full bg-[#140e0b]/88 backdrop-blur-md border border-[#facc15]/50 text-[#fef08a] text-[11px] font-extrabold shadow whitespace-nowrap">
+                  🏡 Lote #{lotePerto.idx + 1} · À venda — {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')} moedas
+                </div>
+                {lotePerto.jaTenhoOutroLote ? (
+                  <div className="px-3 py-1 rounded-full bg-[#140e0b]/75 border border-white/15 text-white/80 text-[10.5px] font-bold whitespace-nowrap">
+                    Você já possui um lote (máx. 1 por jogador)
+                  </div>
+                ) : onComprarLote ? (
+                  <button
+                    type="button"
+                    disabled={lotePerto.ocupadoAcao}
+                    onClick={() => onComprarLote(lotePerto.idx)}
+                    className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#f59e0b] border-2 border-white/75 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
+                  >
+                    <span>🏡</span>
+                    <span>{lotePerto.ocupadoAcao ? 'Comprando...' : 'Comprar lote'}</span>
+                    <span className="px-1.5 py-0.5 rounded-full bg-black/20 text-[9.5px] font-black tabular-nums">
+                      🪙 {Number(lotePerto.precoCompra || 0).toLocaleString('pt-BR')}
+                    </span>
+                  </button>
+                ) : null}
+              </div>
+            ) : lotePerto.ehMeu ? (
+              <div className="flex items-center gap-2">
+                {onAbrirConstruir && (
+                  <button
+                    type="button"
+                    onClick={onAbrirConstruir}
+                    className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] border-2 border-[#d1fae5]/80 text-[#052e16] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <span>🔨</span>
+                    <span>Construir</span>
+                  </button>
+                )}
+                {lotePerto.precoExpandir !== null && onExpandirLote && (
+                  <button
+                    type="button"
+                    disabled={lotePerto.ocupadoAcao}
+                    onClick={onExpandirLote}
+                    className="pointer-events-auto px-3.5 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap disabled:opacity-60"
+                  >
+                    <span>📐</span>
+                    <span>
+                      {lotePerto.ocupadoAcao
+                        ? 'Expandindo...'
+                        : `Expandir (${Number(lotePerto.precoExpandir || 0).toLocaleString('pt-BR')} 🪙)`}
+                    </span>
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="px-3.5 py-1.5 rounded-full bg-[#140e0b]/82 backdrop-blur-md border border-sky-400/45 text-white text-[11px] font-bold shadow whitespace-nowrap">
+                🏡 Lote #{lotePerto.idx + 1} · Casa de{' '}
+                <b className="text-sky-300">{lotePerto.donoNome || 'Morador'}</b>
+              </div>
+            )
           ) : naSala ? (
             <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
               Fale com os personagens · saia pela porta de baixo
@@ -745,7 +837,7 @@ export function HudAccordLand({
       )}
 
       {/* Canto inferior direito: botões de ação em leque organizado (sem sobreposição) */}
-      {emCombate && (
+      {emCombate && !modoConstruir && (
         <div
           className="absolute z-20 pointer-events-none"
           style={{
@@ -864,7 +956,7 @@ export function HudAccordLand({
                 <span className="truncate">{nomeJogador}</span>
                 <span className="text-[#ffe066] text-xs shrink-0">Nv.{nivel}</span>
                 <span className="px-1.5 py-0.5 rounded-md bg-sky-500/20 border border-sky-400/40 text-sky-200 text-[10px] font-black shrink-0 tabular-nums">
-                  💪 {poder.toLocaleString('pt-BR')}
+                  💪 {Number(poder || 0).toLocaleString('pt-BR')}
                 </span>
               </p>
               <p className="text-[11px] text-white/70 truncate mt-0.5">
@@ -903,12 +995,37 @@ export function HudAccordLand({
                     <p><b className="text-white">✨ 2 Magias:</b> skills equipadas (Q e E)</p>
                     <p><b className="text-white">💨 Dash:</b> esquiva rápida (Shift)</p>
                     <p><b className="text-white">💬 Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
-                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade é segura (sem PVP); siga a pé pelas estradas (Oeste/Norte) para Bosque e Pântano ou use os portais para Deserto e Picos (PVP e Bosses)</p>
+                    <p><b className="text-white">🛡️ / ⚔️:</b> a cidade e o Bosque das Cordas (24 lotes residenciais) são seguros; siga pelo Norte para o Pântano ou use os portais para Deserto e Picos (PVP e Bosses)</p>
+                    <p><b className="text-white">🪵 Recursos:</b> ataque ou toque em árvores, rochas, ferro e cristais na cidade e nas lands para construir sua casa no Bosque</p>
                   </div>
                 </div>
               </div>
             ) : (
               <>
+                {recursos && (
+                  <div className="rounded-xl bg-white/[0.05] border border-white/10 p-2 mb-1">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-white/65 mb-1.5 flex items-center justify-between">
+                      <span>🎒 Recursos</span>
+                      <span className="text-[9px] font-bold normal-case text-emerald-300/85">Construção</span>
+                    </p>
+                    <div className="grid grid-cols-4 gap-1">
+                      {RECURSOS_LISTA.map(r => (
+                        <div
+                          key={r.id}
+                          title={r.nome}
+                          className="rounded-lg bg-black/35 border border-white/10 py-1 px-1 flex flex-col items-center leading-tight"
+                        >
+                          <span className="text-xs">{r.icone}</span>
+                          <span className="text-[10px] font-black tabular-nums mt-0.5" style={{ color: r.corClara }}>
+                            {recursos[r.id] || 0}
+                          </span>
+                          <span className="text-[8px] text-white/55 truncate max-w-full">{r.nome}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -952,7 +1069,7 @@ export function HudAccordLand({
                     <span className="min-w-0">
                       <span className="block font-bold text-xs text-white leading-tight">Atributos</span>
                       <span className="block text-[10px] text-white/55 truncate">
-                        💪 Poder {poder.toLocaleString('pt-BR')}
+                        💪 Poder {Number(poder || 0).toLocaleString('pt-BR')}
                         {armaEquipada ? ` · ${armaEquipada.nome}` : ''}
                       </span>
                     </span>

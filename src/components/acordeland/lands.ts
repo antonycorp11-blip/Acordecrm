@@ -3,6 +3,7 @@
 // Cada Land é gerada UMA vez em canvas fora da tela e guardada em cache.
 
 import { T, bolha } from './desenho';
+import { BOSQUE_H, BOSQUE_W, LOTES_GEO, POSTES_BOSQUE } from './lotes';
 
 export type LandId = 'land_bosque' | 'land_pantano' | 'land_deserto' | 'land_picos';
 export type TipoAcessoLand = 'estrada' | 'portal';
@@ -28,6 +29,7 @@ export type LandDef = {
   corPortalClaro: string;
   acesso: TipoAcessoLand;
   bordaSaida?: BordaEstrada;
+  zonaSegura?: boolean;
   w: number;
   h: number;
   temBoss: boolean;
@@ -96,44 +98,41 @@ export const LANDS: Record<LandId, LandDef> = {
   land_bosque: {
     id: 'land_bosque',
     nome: 'Bosque das Cordas',
-    nivelTexto: 'Nv 1–5',
+    nivelTexto: 'Residencial',
     nivelMin: 1,
-    nivelMax: 5,
-    nivelRef: 3,
-    icone: '🌲',
+    nivelMax: 1,
+    nivelRef: 1,
+    icone: '🏡',
     cor: '#4ade80',
     corPortal: '#22c55e',
     corPortalClaro: '#bbf7d0',
     acesso: 'estrada',
     bordaSaida: 'leste',
-    w: LAND_W,
-    h: LAND_H,
+    zonaSegura: true,
+    w: BOSQUE_W,
+    h: BOSQUE_H,
     temBoss: false,
-    multHp: 1.15,
-    multDano: 1.05,
-    multXp: 1.15,
-    multCoins: 1.3,
-    chanceRaid: 0.22,
-    maxMonstros: 13,
-    maxBaus: 5,
-    moedasBauMin: 16,
-    moedasBauMax: 26,
-    chanceRaidBau: 0.48,
-    portalVolta: { tx: LAND_W - 1.2, ty: 23.5 },
-    spawnEntrada: { x: (LAND_W - 4.4) * T, y: 23.5 * T, dir: 1 },
-    coresMonstro: [
-      { cor: '#22c55e', claro: '#86efac', escuro: '#15803d', detalhe: '#fde047' },
-      { cor: '#14b8a6', claro: '#99f6e4', escuro: '#0f766e', detalhe: '#fef08a' },
-      { cor: '#65a30d', claro: '#bef264', escuro: '#3f6212', detalhe: '#f97316' },
-    ],
+    multHp: 1,
+    multDano: 1,
+    multXp: 1,
+    multCoins: 1,
+    chanceRaid: 0,
+    maxMonstros: 0,
+    maxBaus: 0,
+    moedasBauMin: 0,
+    moedasBauMax: 0,
+    chanceRaidBau: 0,
+    portalVolta: { tx: BOSQUE_W - 1.2, ty: 33 },
+    spawnEntrada: { x: (BOSQUE_W - 4.4) * T, y: 33 * T, dir: 1 },
+    coresMonstro: [],
   },
   land_pantano: {
     id: 'land_pantano',
     nome: 'Pântano Dissonante',
-    nivelTexto: 'Nv 5–10',
-    nivelMin: 5,
+    nivelTexto: 'Nv 1–10',
+    nivelMin: 1,
     nivelMax: 10,
-    nivelRef: 8,
+    nivelRef: 6,
     icone: '🐸',
     cor: '#2dd4bf',
     corPortal: '#14b8a6',
@@ -144,14 +143,14 @@ export const LANDS: Record<LandId, LandDef> = {
     h: LAND_H,
     temBoss: true,
     bossNome: 'Rainha Desafinada',
-    multHp: 1.3,
-    multDano: 1.15,
+    multHp: 1.25,
+    multDano: 1.12,
     multXp: 1.28,
     multCoins: 1.55,
     chanceRaid: 0.3,
-    maxMonstros: 14,
-    maxBaus: 5,
-    moedasBauMin: 26,
+    maxMonstros: 16,
+    maxBaus: 6,
+    moedasBauMin: 24,
     moedasBauMax: 40,
     chanceRaidBau: 0.58,
     portalVolta: { tx: 28, ty: LAND_H - 1.2 },
@@ -244,8 +243,8 @@ export const PASSAGENS_CIDADE: PassagemEstrada[] = [
     tyMax: 32.6,
     placaTx: 3.5,
     placaTy: 27.3,
-    placaTitulo: '← Bosque das Cordas (nv 1–5)',
-    placaSubtitulo: '⚔️ PVP · A pé pela estrada',
+    placaTitulo: '← Bosque das Cordas (Casas)',
+    placaSubtitulo: '🏡 Zona Segura · 24 lotes',
     voltaX: 4.5 * T,
     voltaY: 30 * T,
     voltaDir: 3,
@@ -260,7 +259,7 @@ export const PASSAGENS_CIDADE: PassagemEstrada[] = [
     tyMax: 1.45,
     placaTx: 45,
     placaTy: 3.3,
-    placaTitulo: '↑ Pântano Dissonante (nv 5–10)',
+    placaTitulo: '↑ Pântano Dissonante (nv 1–10)',
     placaSubtitulo: '⚔️ PVP · 🥀 Boss · A pé',
     voltaX: 45 * T,
     voltaY: 4.5 * T,
@@ -332,10 +331,10 @@ export function detectarSaidaEstradaLand(landId: LandId, xPx: number, yPx: numbe
   const tx = xPx / T;
   const ty = yPx / T;
   if (land.bordaSaida === 'leste') {
-    return tx >= land.w - 1.45 && ty >= 21.3 && ty <= 26.7;
+    return tx >= land.w - 1.45 && Math.abs(ty - land.portalVolta.ty) <= 2.8;
   }
   if (land.bordaSaida === 'sul') {
-    return ty >= land.h - 1.45 && tx >= 25.3 && tx <= 30.7;
+    return ty >= land.h - 1.45 && Math.abs(tx - land.portalVolta.tx) <= 2.8;
   }
   return false;
 }
@@ -355,7 +354,201 @@ export function montarLandCached(id: LandId): { canvas: HTMLCanvasElement; solid
   return gerado;
 }
 
+function montarBosqueResidencial(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Array } {
+  const W = land.w;
+  const H = land.h;
+  const cv = document.createElement('canvas');
+  cv.width = W * T;
+  cv.height = H * T;
+  const c = cv.getContext('2d')!;
+  const solido = new Uint8Array(W * H);
+
+  let semente = 517;
+  const rnd = () => {
+    semente = (semente * 9301 + 49297) % 233280;
+    return semente / 233280;
+  };
+
+  // 0 grama livre, 1 rua principal/calçada, 4 área de lote (gramado aparado)
+  const tipo = new Uint8Array(W * H);
+  const marca = (x0: number, y0: number, w: number, h: number, t: number) => {
+    for (let y = y0; y < y0 + h; y++) {
+      for (let x = x0; x < x0 + w; x++) {
+        if (x >= 0 && y >= 0 && x < W && y < H) tipo[y * W + x] = t;
+      }
+    }
+  };
+
+  // Ruas horizontais entre as 4 fileiras de lotes (e rua em frente à fileira 3)
+  marca(3, 16, W - 7, 3, 1);
+  marca(3, 31, W - 3, 4, 1); // avenida central que sai a leste para a Cidade!
+  marca(3, 47, W - 7, 3, 1);
+  marca(3, 62, W - 7, 3, 1);
+
+  // Ruas verticais entre as 6 colunas de lotes + avenida leste
+  marca(16, 4, 3, H - 7, 1);
+  marca(31, 4, 3, H - 7, 1);
+  marca(46, 4, 4, H - 7, 1); // avenida norte-sul central
+  marca(62, 4, 3, H - 7, 1);
+  marca(77, 4, 3, H - 7, 1);
+  marca(92, 4, 4, H - 7, 1); // avenida leste de chegada
+
+  // Marca os 24 lotes (12x12 cada) + pequena entrada de pedra para a rua
+  for (const g of LOTES_GEO) {
+    marca(g.tx, g.ty, g.w, g.h, 4);
+  }
+
+  // 1) Grama base acolhedora e flores
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const X = x * T;
+      const Y = y * T;
+      const t = tipo[y * W + x];
+      const r = rnd();
+
+      if (t === 4) {
+        // Gramado bem cuidado dentro dos lotes
+        c.fillStyle = (x + y) % 2 === 0 ? '#4ca846' : '#459e40';
+        c.fillRect(X, Y, T, T);
+        if (r > 0.72) {
+          c.fillStyle = '#5ec256';
+          c.fillRect(X + Math.floor(rnd() * 12) + 2, Y + Math.floor(rnd() * 12) + 2, 2, 1);
+        }
+      } else if (t === 1) {
+        // Rua pavimentada clara de paralelepípedos quentes
+        const ehBorda =
+          (y > 0 && tipo[(y - 1) * W + x] !== 1) ||
+          (y < H - 1 && tipo[(y + 1) * W + x] !== 1) ||
+          (x > 0 && tipo[y * W + (x - 1)] !== 1) ||
+          (x < W - 1 && tipo[y * W + (x + 1)] !== 1);
+        c.fillStyle = ehBorda ? '#d6c7ae' : (x + y) % 2 === 0 ? '#cbb89d' : '#c2ae92';
+        c.fillRect(X, Y, T, T);
+        c.fillStyle = ehBorda ? '#b8a58b' : '#b29d80';
+        c.fillRect(X, Y, T, 1);
+        c.fillRect(X, Y, 1, T);
+        if (r > 0.65) {
+          c.fillStyle = '#e5dac7';
+          c.fillRect(X + 3, Y + 4, 4, 2);
+        }
+      } else {
+        // Margens arborizadas com flores coloridas
+        c.fillStyle = r > 0.66 ? '#3d8b37' : r > 0.33 ? '#357a30' : '#44993d';
+        c.fillRect(X, Y, T, T);
+        for (let i = 0; i < 2; i++) {
+          c.fillStyle = rnd() > 0.5 ? '#286124' : '#58b350';
+          c.fillRect(X + Math.floor(rnd() * 13), Y + Math.floor(rnd() * 13), 2, 2);
+        }
+        if (rnd() > 0.78) {
+          const coresFlor = ['#fde047', '#f472b6', '#ffffff', '#93c5fd', '#fb923c'];
+          c.fillStyle = coresFlor[Math.floor(rnd() * coresFlor.length)];
+          c.fillRect(X + 4 + Math.floor(rnd() * 8), Y + 4 + Math.floor(rnd() * 8), 2, 2);
+          c.fillStyle = '#fef9c3';
+          c.fillRect(X + 5 + Math.floor(rnd() * 6), Y + 5 + Math.floor(rnd() * 6), 1, 1);
+        }
+      }
+    }
+  }
+
+  // Pequena entradinha de pedra na frente de cada lote
+  for (const g of LOTES_GEO) {
+    const ex = (g.tx + 5) * T;
+    const ey = (g.ty + g.h - 1) * T;
+    c.fillStyle = '#c8b496';
+    c.fillRect(ex + 2, ey + 10, 2 * T - 4, 6);
+    c.fillStyle = '#a89274';
+    c.fillRect(ex + 2, ey + 10, 2 * T - 4, 1);
+  }
+
+  // Árvores e flores na moldura externa (deixando a entrada leste aberta em y = 31..34)
+  const desenharArvore = (x: number, y: number, pinheiro: boolean) => {
+    const cx = x * T + 8;
+    const base = y * T + 15;
+    c.fillStyle = 'rgba(0,0,0,.22)';
+    c.fillRect(cx - 7, base - 2, 14, 3);
+    c.fillStyle = CONT;
+    c.fillRect(cx - 3, base - 10, 6, 10);
+    c.fillStyle = '#6d4325';
+    c.fillRect(cx - 2, base - 10, 4, 9);
+    if (pinheiro) {
+      c.fillStyle = CONT;
+      c.fillRect(cx - 8, base - 15, 16, 7);
+      c.fillRect(cx - 6, base - 21, 12, 7);
+      c.fillRect(cx - 3, base - 26, 6, 6);
+      c.fillStyle = '#1b5e20';
+      c.fillRect(cx - 7, base - 14, 14, 5);
+      c.fillStyle = '#2e7d32';
+      c.fillRect(cx - 5, base - 20, 10, 6);
+      c.fillStyle = '#43a047';
+      c.fillRect(cx - 2, base - 25, 4, 5);
+    } else {
+      bolha(c, cx, base - 17, 9, '#123818');
+      bolha(c, cx, base - 17, 8, '#1f6428');
+      bolha(c, cx - 2, base - 19, 5, '#43a047');
+      if ((x + y) % 3 === 0) {
+        c.fillStyle = '#f472b6';
+        c.fillRect(cx - 4, base - 19, 2, 2);
+        c.fillRect(cx + 2, base - 16, 2, 2);
+      }
+    }
+    solido[y * W + x] = 1;
+  };
+
+  const ehSaidaLeste = (y: number) => y >= 31 && y <= 34;
+
+  // Moldura sólida externa
+  for (let x = 0; x < W; x++) {
+    desenharArvore(x, 0, x % 2 === 0);
+    desenharArvore(x, 1, x % 3 === 0);
+    desenharArvore(x, H - 1, x % 2 === 1);
+    if (x % 2 === 0) desenharArvore(x, H - 2, x % 4 === 0);
+  }
+  for (let y = 2; y < H - 2; y++) {
+    desenharArvore(0, y, y % 2 === 0);
+    if (y % 2 === 0) desenharArvore(1, y, y % 3 === 0);
+    if (!ehSaidaLeste(y)) {
+      desenharArvore(W - 1, y, y % 2 === 1);
+      if (y % 2 === 1 && y !== 30 && y !== 35) desenharArvore(W - 2, y, y % 3 === 1);
+    }
+  }
+
+  // Canteiros de flores nos cantos internos do bosque (sem bloquear ruas ou lotes)
+  for (let x = 2; x < W - 2; x++) {
+    if (tipo[2 * W + x] === 0 && !solido[2 * W + x] && x % 3 === 0) {
+      const fx = x * T + 4;
+      const fy = 2 * T + 6;
+      c.fillStyle = '#15803d';
+      c.fillRect(fx, fy, 8, 5);
+      c.fillStyle = x % 6 === 0 ? '#fde047' : '#f472b6';
+      c.fillRect(fx + 1, fy + 1, 2, 2);
+      c.fillRect(fx + 5, fy + 2, 2, 2);
+    }
+  }
+
+  // Postes de iluminação aconchegantes nas esquinas das calçadas
+  for (const [px, py] of POSTES_BOSQUE) {
+    const lx = px * T + 8;
+    const base = py * T + 13;
+    c.fillStyle = 'rgba(0,0,0,0.22)';
+    c.fillRect(lx - 4, base - 1, 8, 2);
+    c.fillStyle = CONT;
+    c.fillRect(lx - 2, base - 15, 4, 15);
+    c.fillStyle = '#5c4033';
+    c.fillRect(lx - 1, base - 14, 2, 13);
+    c.fillStyle = CONT;
+    c.fillRect(lx - 4, base - 19, 8, 6);
+    c.fillStyle = '#fef08a';
+    c.fillRect(lx - 3, base - 18, 6, 4);
+    c.fillStyle = '#ffffff';
+    c.fillRect(lx - 1, base - 17, 2, 2);
+  }
+
+  return { canvas: cv, solido };
+}
+
 function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Array } {
+  if (land.id === 'land_bosque') {
+    return montarBosqueResidencial(land);
+  }
   const W = land.w;
   const H = land.h;
   const cv = document.createElement('canvas');
@@ -365,7 +558,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   const solido = new Uint8Array(W * H);
 
   // Semente determinística por Land (todos os jogadores online veem o mesmo mapa)
-  let semente = land.id === 'land_bosque' ? 37 : land.id === 'land_pantano' ? 73 : land.id === 'land_deserto' ? 113 : 197;
+  let semente = (land.id as string) === 'land_bosque' ? 37 : land.id === 'land_pantano' ? 73 : land.id === 'land_deserto' ? 113 : 197;
   const rnd = () => {
     semente = (semente * 9301 + 49297) % 233280;
     return semente / 233280;
@@ -430,7 +623,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
         }
       }
     }
-  } else if (land.id === 'land_bosque') {
+  } else if ((land.id as string) === 'land_bosque') {
     // Bosque das Cordas: duas clareiras acolhedoras
     marca(16, 14, 9, 7, 4);
     marca(31, 14, 9, 7, 4);
@@ -456,7 +649,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       const Y = y * T;
       const r = rnd();
 
-      if (land.id === 'land_bosque') {
+      if ((land.id as string) === 'land_bosque') {
         c.fillStyle = r > 0.66 ? '#3d8b37' : r > 0.33 ? '#357a30' : '#44993d';
         c.fillRect(X, Y, T, T);
         for (let i = 0; i < 3; i++) {
@@ -516,7 +709,7 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
       const Y = y * T;
 
       if (t === 1) {
-        if (land.id === 'land_bosque') {
+        if ((land.id as string) === 'land_bosque') {
           c.fillStyle = '#c8a16b';
           c.fillRect(X, Y, T, T);
           c.fillStyle = '#b48b55';
@@ -799,12 +992,12 @@ function montarLand(land: LandDef): { canvas: HTMLCanvasElement; solido: Uint8Ar
   };
 
   // Vegetação/cenário temático interno
-  const qtd = land.id === 'land_bosque' ? 140 : land.id === 'land_pantano' ? 95 : land.id === 'land_deserto' ? 85 : 100;
+  const qtd = (land.id as string) === 'land_bosque' ? 140 : land.id === 'land_pantano' ? 95 : land.id === 'land_deserto' ? 85 : 100;
   for (let i = 0; i < qtd; i++) {
     const x = 2 + Math.floor(rnd() * (W - 4));
     const y = 2 + Math.floor(rnd() * (H - 4));
     if (!livreEnfeite(x, y)) continue;
-    if (land.id === 'land_bosque') {
+    if ((land.id as string) === 'land_bosque') {
       arvoreVerde(x, y, rnd() > 0.5);
     } else if (land.id === 'land_pantano') {
       arvoreMorta(x, y);

@@ -220,8 +220,8 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
 };
 
 const POOL_LAND: Record<LandId, TipoMonstroId[]> = {
-  land_bosque: ['slime_nota', 'morcego_nota', 'morcego_nota', 'lobo_corda'],
-  land_pantano: ['cogumelo_tambor', 'sapo_sopro', 'morcego_nota', 'cogumelo_tambor', 'lobo_corda'],
+  land_bosque: ['slime_nota'],
+  land_pantano: ['slime_nota', 'cogumelo_tambor', 'sapo_sopro', 'morcego_nota', 'lobo_corda'],
   land_deserto: ['escorpiao_metronomo', 'escorpiao_metronomo', 'espectro_areia', 'morcego_nota'],
   land_picos: ['yeti_baixo', 'yeti_baixo', 'cristal_eco', 'morcego_nota'],
 };
@@ -365,7 +365,7 @@ export function criarMonstroLand(
     elite,
     invocadoBoss,
   );
-  const idxCor = Math.floor(Math.random() * land.coresMonstro.length);
+  const idxCor = Math.floor(Math.random() * Math.max(1, land.coresMonstro.length));
 
   return {
     x: pos.x,
