@@ -19,27 +19,27 @@ export const COR_RARIDADE: Record<RaridadeArmadura, string> = { comum: '#b9c7d6'
 const PECAS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
 const DEFESA: Record<RaridadeArmadura, number> = { comum: 3, rara: 8, epica: 15, lendaria: 25 };
 const TEMAS = [
-  { id: 'ensaio', conjunto: 'Ensaio', raridade: 'comum', nomes: ['Boina do Ensaio', 'Colete do Ensaio', 'Sapatos do Ensaio'] },
-  { id: 'samba', conjunto: 'Samba', raridade: 'comum', nomes: ['Chapéu do Samba', 'Colete do Samba', 'Passos do Samba'] },
-  { id: 'folk', conjunto: 'Folk', raridade: 'comum', nomes: ['Chapéu Folk', 'Jaqueta Folk', 'Botas Folk'] },
-  { id: 'estudio', conjunto: 'Estúdio', raridade: 'comum', nomes: ['Fones de Estúdio', 'Peitoral de Estúdio', 'Botas de Estúdio'] },
-  { id: 'jazz', conjunto: 'Jazz', raridade: 'rara', nomes: ['Fedora Jazz', 'Paletó Jazz', 'Sapatos Jazz'] },
-  { id: 'rock', conjunto: 'Roqueiro', raridade: 'rara', nomes: ['Coroa Roqueira', 'Jaqueta Roqueira', 'Coturnos Roqueiros'] },
-  { id: 'bossa', conjunto: 'Bossa Nova', raridade: 'rara', nomes: ['Boina Bossa Nova', 'Casaco Bossa Nova', 'Sapatos Bossa Nova'] },
-  { id: 'blues', conjunto: 'Blues', raridade: 'rara', nomes: ['Chapéu Blues', 'Colete Blues', 'Botas Blues'] },
-  { id: 'opera', conjunto: 'Ópera', raridade: 'epica', nomes: ['Diadema da Ópera', 'Manto da Ópera', 'Botas da Ópera'] },
-  { id: 'maestro', conjunto: 'Maestro', raridade: 'epica', nomes: ['Cartola do Maestro', 'Casaca do Maestro', 'Sapatos do Maestro'] },
-  { id: 'clave', conjunto: 'Clave Arcana', raridade: 'epica', nomes: ['Coroa da Clave', 'Armadura da Clave', 'Botas da Clave'] },
-  { id: 'ritual', conjunto: 'Ritual Rítmico', raridade: 'epica', nomes: ['Máscara do Ritual', 'Peitoral do Ritual', 'Botas do Ritual'] },
-  { id: 'orquestra', conjunto: 'Orquestra Real', raridade: 'lendaria', nomes: ['Coroa da Orquestra', 'Peitoral da Orquestra', 'Botas da Orquestra'] },
-  { id: 'celestial', conjunto: 'Sinfonia Celestial', raridade: 'lendaria', nomes: ['Aurora Celestial', 'Manto Celestial', 'Passos Celestiais'] },
-  { id: 'trovao', conjunto: 'Trovão Sonoro', raridade: 'lendaria', nomes: ['Elmo do Trovão', 'Armadura do Trovão', 'Botas do Trovão'] },
-  { id: 'tempo', conjunto: 'Tempo Eterno', raridade: 'lendaria', nomes: ['Coroa do Tempo', 'Peitoral do Tempo', 'Passos do Tempo'] },
+  { id: 'ensaio', conjunto: 'Ensaio', raridade: 'comum', nomes: ['Boina do Ensaio', 'Colete do Ensaio', 'Sapatos do Ensaio'], conceito: 'Praticar lento com metrônomo fixa o pulso antes de acelerar o BPM.' },
+  { id: 'samba', conjunto: 'Samba', raridade: 'comum', nomes: ['Chapéu do Samba', 'Colete do Samba', 'Passos do Samba'], conceito: 'Compasso 2/4 com surdo grave no tempo 2 e síncope que dá gingado à roda.' },
+  { id: 'folk', conjunto: 'Folk', raridade: 'comum', nomes: ['Chapéu Folk', 'Jaqueta Folk', 'Botas Folk'], conceito: 'Tríades abertas no violão e melodias cantáveis sobre I - IV - V.' },
+  { id: 'estudio', conjunto: 'Estúdio', raridade: 'comum', nomes: ['Fones de Estúdio', 'Peitoral de Estúdio', 'Botas de Estúdio'], conceito: 'Escuta ativa: equilibrar volume (dinâmica), afinação e espaço de cada instrumento.' },
+  { id: 'jazz', conjunto: 'Jazz', raridade: 'rara', nomes: ['Fedora Jazz', 'Paletó Jazz', 'Sapatos Jazz'], conceito: 'Cadência ii-V-I, acordes com 7ª e 9ª e improviso com swing.' },
+  { id: 'rock', conjunto: 'Roqueiro', raridade: 'rara', nomes: ['Coroa Roqueira', 'Jaqueta Roqueira', 'Coturnos Roqueiros'], conceito: 'Backbeat forte nos tempos 2 e 4, riffs pentatônicos e power chords (1ª + 5ª).' },
+  { id: 'bossa', conjunto: 'Bossa Nova', raridade: 'rara', nomes: ['Boina Bossa Nova', 'Casaco Bossa Nova', 'Sapatos Bossa Nova'], conceito: 'Batida de violão sincopada + acordes com 7M, 9ª e 13ª em volume suave.' },
+  { id: 'blues', conjunto: 'Blues', raridade: 'rara', nomes: ['Chapéu Blues', 'Colete Blues', 'Botas Blues'], conceito: 'Forma de 12 compassos (I7-IV7-V7) e escala pentatônica menor com blue note.' },
+  { id: 'opera', conjunto: 'Ópera', raridade: 'epica', nomes: ['Diadema da Ópera', 'Manto da Ópera', 'Botas da Ópera'], conceito: 'Projeção vocal, respiração diafragmática e grandes contrastes de dinâmica.' },
+  { id: 'maestro', conjunto: 'Maestro', raridade: 'epica', nomes: ['Cartola do Maestro', 'Casaca do Maestro', 'Sapatos do Maestro'], conceito: 'Regência unifica andamento, entradas e campo harmônico de toda a banda.' },
+  { id: 'clave', conjunto: 'Clave Arcana', raridade: 'epica', nomes: ['Coroa da Clave', 'Armadura da Clave', 'Botas da Clave'], conceito: 'A Clave de Sol fixa o Sol na 2ª linha da pauta e guia a leitura melódica.' },
+  { id: 'ritual', conjunto: 'Ritual Rítmico', raridade: 'epica', nomes: ['Máscara do Ritual', 'Peitoral do Ritual', 'Botas do Ritual'], conceito: 'Grooves brasileiros como baião, ijexá e maracatu nascem da percussão coletiva.' },
+  { id: 'orquestra', conjunto: 'Orquestra Real', raridade: 'lendaria', nomes: ['Coroa da Orquestra', 'Peitoral da Orquestra', 'Botas da Orquestra'], conceito: 'Arranjo completo: cordas, sopros, teclas e percussão em perfeita harmonia.' },
+  { id: 'celestial', conjunto: 'Sinfonia Celestial', raridade: 'lendaria', nomes: ['Aurora Celestial', 'Manto Celestial', 'Passos Celestiais'], conceito: 'Série harmônica: sobretons naturais que dão brilho único a cada timbre.' },
+  { id: 'trovao', conjunto: 'Trovão Sonoro', raridade: 'lendaria', nomes: ['Elmo do Trovão', 'Armadura do Trovão', 'Botas do Trovão'], conceito: 'Fortíssimo (ff) com precisão rítmica: potência máxima sem perder a afinação.' },
+  { id: 'tempo', conjunto: 'Tempo Eterno', raridade: 'lendaria', nomes: ['Coroa do Tempo', 'Peitoral do Tempo', 'Passos do Tempo'], conceito: 'Subdivisão interna (semínima, colcheia, semicolcheia) mantém o tempo inabalável.' },
 ] as const;
 
 export const ARMADURAS: Armadura[] = TEMAS.flatMap((tema, ti) => PECAS.map((peca, pi) => ({
   id: `${tema.raridade}_${tema.id}_${peca}`, nome: tema.nomes[pi], conjunto: tema.conjunto, tema: tema.id,
-  peca, raridade: tema.raridade, defesa: DEFESA[tema.raridade] + ti % 3, descricao: `Peça do conjunto ${tema.conjunto}.`,
+  peca, raridade: tema.raridade, defesa: DEFESA[tema.raridade] + ti % 3, descricao: `Conjunto ${tema.conjunto} · ${tema.conceito}`,
 })));
 const MAPA = new Map(ARMADURAS.map(a => [a.id, a]));
 const CHAVE = 'accordland_v1';

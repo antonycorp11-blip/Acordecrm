@@ -82,6 +82,11 @@ const G: Record<string, string[]> = {
   play: ['.kk.....', '.kwkk...', '.kwwwkk.', '.kwwwwwk', '.kwwwwwk', '.kwwwkk.', '.kwkk...', '.kk.....'],
   online: ['........', '..kkkk..', '.kggggk.', '.kgwggk.', '.kggggk.', '.kggggk.', '..kkkk..', '........'],
   movel: ['........', '........', 'kkkkkkkk', 'knnnnnnk', 'kNkkkkNk', 'kNnnnnNk', 'kkkkkkkk', '.k....k.'],
+  onda: ['........', '.kk..kk.', 'kcckkcck', 'kckkkckk', '.kk..kk.', '..kcck..', 'kck..kck', '.k....k.'],
+  bussola: ['..kkkk..', '.kllllk.', 'klkrrklk', 'klkrwklk', 'klkbbklk', 'klkbbklk', '.kllllk.', '..kkkk..'],
+  clave: ['...kkk..', '..kyryk.', '..ky.yk.', '...kyk..', '..kyyk..', '.kyykyk.', '..kkkk..', '...kk...'],
+  pandeiro: ['..kkkk..', '.knnnnk.', 'knllllnk', 'knllllnk', 'knllllnk', 'knllllnk', '.knnnnk.', '..kkkk..'],
+  sanfona: ['........', 'kkkkkkkk', 'krrkdkrk', 'krwkdkrk', 'krrkdkrk', 'krwkdkrk', 'kkkkkkkk', '........'],
 };
 
 // emoji antigo (ou nome) -> nome do ícone. Mantém compatibilidade com dados que ainda tragam emoji.

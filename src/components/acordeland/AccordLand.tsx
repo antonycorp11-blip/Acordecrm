@@ -126,10 +126,12 @@ import {
 } from './atributos';
 import { PainelAtributosPoder } from './PainelAtributosPoder';
 import {
+  adicionarArmadura,
   adicionarFragmentosArmadura,
   defesaTotal,
   lerFragmentosArmadura,
   migrarArmadurasSalvas,
+  obterArmaduraPorId,
 } from './armaduras';
 import { obterKitInstrumento, type KitInstrumento } from './instrumentos';
 import {
@@ -137,6 +139,7 @@ import {
   INVENTARIO_RAID_VAZIO,
   ITENS_RAID_MAPA,
   RARIDADE_INFO,
+  armasDaClasse,
   descontarItensRaid,
   ehClasseValida,
   normalizarProgressoCombate,
@@ -149,6 +152,18 @@ import {
   type InventarioRaid,
   type SkillCatalogo,
 } from './classes';
+import { sortearDicaMusical, type DicaMusical } from './dicasMusicais';
+import {
+  NPCS_HISTORIA,
+  carregarHistoria,
+  concluirMissaoHistoria,
+  obterMissaoHistoriaAtiva,
+  obterNpcHistoriaPorId,
+  type EstadoHistoria,
+  type MissaoHistoria,
+  type NpcHistoriaDef,
+} from './historia';
+import { ModalHistoriaNpc } from './ModalHistoriaNpc';
 import { ModalEscolhaClasse } from './ModalEscolhaClasse';
 import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
 import { ModalArmaria } from './ModalArmaria';
@@ -570,6 +585,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [aviso, setAviso] = useState('');
   const [toastMissao, setToastMissao] = useState('');
   const [missoes, setMissoes] = useState<EstadoMissoes>(carregarMissoes);
+  const [historia, setHistoria] = useState<EstadoHistoria>(carregarHistoria);
+  const [npcHistoriaAberto, setNpcHistoriaAberto] = useState<NpcHistoriaDef | null>(null);
+  const [dicaTela, setDicaTela] = useState<DicaMusical>(() => sortearDicaMusical());
+  const [transicaoDica, setTransicaoDica] = useState<{ titulo: string; cor: string; dica: DicaMusical } | null>(null);
   const [abrirMissoes, setAbrirMissoes] = useState(false);
   const [abrirAtributos, setAbrirAtributos] = useState(false);
   const [abrirMenu, setAbrirMenu] = useState(false);
@@ -586,6 +605,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     usarPortal: () => void;
     salvarPos: () => void;
     ganhar: (xp: number, coins: number) => void;
+    recompensaHistoria: (missao: MissaoHistoria) => void;
     aplicarAtributos: (a: Atributos, livres: number) => void;
     definirClasse: (cl: ClasseId) => void;
     desbloquearSkill: (sk: SkillCatalogo) => void;
@@ -622,9 +642,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   nomeJogadorRef.current = nomeJogador;
   const missoesRef = useRef<EstadoMissoes>(missoes);
   missoesRef.current = missoes;
+  const historiaRef = useRef<EstadoHistoria>(historia);
+  historiaRef.current = historia;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -644,6 +666,15 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const avisoTimer = useRef<number | null>(null);
   const toastTimer = useRef<number | null>(null);
   const bannerRegiaoTimer = useRef<number | null>(null);
+  const transicaoTimer = useRef<number | null>(null);
+
+  const mostrarTransicaoComDica = (titulo: string, cor = '#ffcc22') => {
+    setTransicaoDica({ titulo, cor, dica: sortearDicaMusical() });
+    if (transicaoTimer.current) window.clearTimeout(transicaoTimer.current);
+    transicaoTimer.current = window.setTimeout(() => setTransicaoDica(null), 1350);
+  };
+  const mostrarTransicaoRef = useRef(mostrarTransicaoComDica);
+  mostrarTransicaoRef.current = mostrarTransicaoComDica;
 
   const mostrarAviso = (t0: string) => {
     const t = semEmoji(t0);
@@ -657,9 +688,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   mostrarAvisoRef.current = mostrarAviso;
 
   const mostrarBannerRegiao = (reg: { nome: string; icone: string; cor: string }) => {
-    setBannerRegiao({ chave: Date.now(), ...reg });
+    const dica = sortearDicaMusical();
+    setBannerRegiao({ chave: Date.now(), ...reg, dica: `${dica.titulo}: ${dica.texto}` });
     if (bannerRegiaoTimer.current) window.clearTimeout(bannerRegiaoTimer.current);
-    bannerRegiaoTimer.current = window.setTimeout(() => setBannerRegiao(null), 2000);
+    bannerRegiaoTimer.current = window.setTimeout(() => setBannerRegiao(null), 2200);
   };
   const mostrarBannerRegiaoRef = useRef(mostrarBannerRegiao);
   mostrarBannerRegiaoRef.current = mostrarBannerRegiao;
@@ -842,6 +874,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
       if (toastTimer.current) window.clearTimeout(toastTimer.current);
       if (bannerRegiaoTimer.current) window.clearTimeout(bannerRegiaoTimer.current);
+      if (transicaoTimer.current) window.clearTimeout(transicaoTimer.current);
     };
   }, []);
 
@@ -1318,11 +1351,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       acumularProgresso({ xp });
       const txtCoins = coins > 0 ? `  +${coins}` : '';
       textos.push({ x, y: y - 20, txt: `+${xp} XP${txtCoins}${sufixo}`, cor: sufixo ? '#4ade80' : '#ffe066', vida: 1.05 });
-      const xpNec = xpParaNivel(est.nivel);
-      if (est.xp >= xpNec) {
-        est.xp -= xpNec;
+      let subiu = false;
+      while (est.xp >= xpParaNivel(est.nivel) && est.nivel < 999) {
+        est.xp -= xpParaNivel(est.nivel);
         est.nivel++;
         est.pontosLivres += PONTOS_POR_NIVEL;
+        subiu = true;
+      }
+      if (subiu) {
         const stNovo = statusComArma();
         p.hp = stNovo.hpMax;
         textos.push({ x: p.x, y: p.y - 36, txt: `NÍVEL ${est.nivel}! +3 PTS`, cor: '#fff', vida: 1.9 });
@@ -3394,6 +3430,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const entrarEmLand = (landId: LandId, agora: number) => {
       const land = LANDS[landId];
+      mostrarTransicaoRef.current(land.nome, land.cor);
       irPara(landId);
       p.x = land.spawnEntrada.x;
       p.y = land.spawnEntrada.y;
@@ -3509,6 +3546,41 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ganhar: (xp: number, coins: number) => {
         ganhar(xp, coins, p.x, p.y);
         atualizarHudAgora();
+      },
+      recompensaHistoria: (missao: MissaoHistoria) => {
+        const rec = missao.recompensa;
+        ganhar(rec.xp, rec.coins, p.x, p.y);
+        const extras: string[] = [];
+        if (rec.fragmentos && rec.fragmentos > 0) {
+          adicionarFragmentosArmadura(rec.fragmentos, 0, 1);
+          est.fragmentosArmadura = lerFragmentosArmadura().fragmentos;
+          extras.push(`+${rec.fragmentos} fragmentos`);
+        }
+        if (rec.armaduraId) {
+          const arm = obterArmaduraPorId(rec.armaduraId);
+          adicionarArmadura(rec.armaduraId);
+          const freshArm = lerJSON<Salvo>(CHAVE);
+          if (Array.isArray(freshArm?.armadurasDesbloqueadas)) {
+            est.armadurasDesbloqueadas = [...freshArm.armadurasDesbloqueadas];
+          }
+          if (arm) extras.push(`Armadura: ${arm.nome}`);
+        }
+        if (rec.armaRaridade) {
+          const cl = est.classe || 'espada';
+          const armaPremio = armasDaClasse(cl).find(a => a.raridade === rec.armaRaridade);
+          if (armaPremio) {
+            extras.push(concederArmaDropada(armaPremio, p.x, p.y));
+          }
+        }
+        estourar(p.x, p.y - 12, '#fde047', 22);
+        salvar();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+        void enviarProgresso({ poder: poderNivelRef.current.poder, nivel: est.nivel, forcar: true });
+        publicarFeed(
+          `História Cap.${missao.capitulo}: +${rec.xp} XP · +${rec.coins} moedas${extras.length ? ` · ${extras.join(' · ')}` : ''}`,
+          '#fde047',
+        );
       },
       aplicarAtributos: (novos: Atributos, novosLivres: number) => {
         const antes = statusComArma();
@@ -3793,15 +3865,31 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       },
     };
 
+    const npcsHistoriaRuntime = NPCS_HISTORIA.map(def => ({
+      def,
+      x: def.rota[0][0] * T + 8,
+      y: def.rota[0][1] * T + 14,
+      alvoIdx: def.rota.length > 1 ? 1 : 0,
+      dir: 0,
+      passo: 0,
+      pausa: Math.random() * 1.6,
+    }));
+
     const alvoTutorial = (): { x: number; y: number } | null => {
       const passo = passoTutorialAtual(missoesRef.current);
-      if (!passo) return null;
       const naV = cena.id === 'vila';
       const landT = obterLand(cena.id);
       const saida = () =>
         landT
           ? { x: landT.portalVolta.tx * T, y: landT.portalVolta.ty * T }
           : { x: (cena.w / 2) * T, y: (cena.h - 1) * T };
+      if (!passo) {
+        const histAtiva = obterMissaoHistoriaAtiva(historiaRef.current);
+        if (!histAtiva) return null;
+        if (!naV) return saida();
+        const nh = npcsHistoriaRuntime.find(n => n.def.id === histAtiva.npcId);
+        return nh ? { x: nh.x, y: nh.y } : null;
+      }
       if (passo.id === 'tut_praca') return naV ? { x: PRACA.x, y: PRACA.y } : saida();
       if (passo.id === 'tut_professor') {
         if (cena.id === 'escola') {
@@ -3854,6 +3942,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
+    mostrarTransicaoRef.current('Accord Land · Vila Musical', '#ffcc22');
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
@@ -4821,8 +4910,72 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const noBosque = cena.id === 'land_bosque';
       let loteGeoPertoIdx: number | null = null;
       if (naVila) {
+        // NPCs mentores da história caminham pelas ruas em rotas simples e param quando você chega perto
+        for (const nh of npcsHistoriaRuntime) {
+          const distJog = Math.hypot(p.x - nh.x, p.y - nh.y);
+          if (distJog < 34) {
+            nh.passo = 0;
+            const dxJ = p.x - nh.x, dyJ = p.y - nh.y;
+            nh.dir = Math.abs(dxJ) > Math.abs(dyJ) ? (dxJ < 0 ? 1 : 3) : (dyJ < 0 ? 2 : 0);
+            continue;
+          }
+          if (nh.def.rota.length < 2) { nh.passo = 0; continue; }
+          if (nh.pausa > 0) {
+            nh.pausa -= dt;
+            nh.passo = 0;
+            continue;
+          }
+          const [ax, ay] = nh.def.rota[nh.alvoIdx];
+          const tx = ax * T + 8, ty = ay * T + 14;
+          const dxN = tx - nh.x, dyN = ty - nh.y;
+          const distN = Math.hypot(dxN, dyN);
+          if (distN <= 2.5) {
+            nh.x = tx;
+            nh.y = ty;
+            nh.alvoIdx = (nh.alvoIdx + 1) % nh.def.rota.length;
+            nh.pausa = nh.def.pausaSeg;
+            nh.passo = 0;
+          } else {
+            const step = nh.def.velocidade * dt;
+            const nx = nh.x + (dxN / distN) * step;
+            const ny = nh.y + (dyN / distN) * step;
+            const btx = Math.floor(nx / T), bty = Math.floor(ny / T);
+            if (btx > 0 && bty > 0 && btx < MW - 1 && bty < MH - 1 && !vila.solido[bty * MW + btx]) {
+              nh.x = nx;
+              nh.y = ny;
+              nh.passo += dt * 7;
+              nh.dir = Math.abs(dxN) > Math.abs(dyN) ? (dxN < 0 ? 1 : 3) : (dyN < 0 ? 2 : 0);
+            } else {
+              nh.alvoIdx = (nh.alvoIdx + 1) % nh.def.rota.length;
+              nh.pausa = 1.2;
+              nh.passo = 0;
+            }
+          }
+        }
         PREDIOS.forEach(pr => { const pt = portaDe(pr); if (Math.hypot(p.x - pt.x, p.y - pt.y) < 20) portaAtual = pr; });
         if (Math.hypot(p.x - mqX, p.y - mqY) < 26) npcAtual = MAESTRO_QUIZ;
+        if (!npcAtual) {
+          const histAtiva = obterMissaoHistoriaAtiva(historiaRef.current);
+          let menorDistNh = 28;
+          for (const nh of npcsHistoriaRuntime) {
+            const dNh = Math.hypot(p.x - nh.x, p.y - nh.y);
+            if (dNh < menorDistNh) {
+              menorDistNh = dNh;
+              const ehAtivo = histAtiva?.npcId === nh.def.id;
+              npcAtual = {
+                nome: nh.def.nome,
+                fala: ehAtivo && histAtiva
+                  ? `Cap. ${histAtiva.capitulo}: ${histAtiva.titulo} — vamos aprender e fazer o quiz?`
+                  : nh.def.falaCurta,
+                acao: `historia:${nh.def.id}`,
+                rotulo: ehAtivo && histAtiva ? `Missão Cap.${histAtiva.capitulo}` : `Falar com ${nh.def.nome.split(' ')[0]}`,
+                visual: nh.def.visual,
+                x: Math.floor(nh.x / T),
+                y: Math.floor(nh.y / T),
+              };
+            }
+          }
+        }
         telaoPertoAtual = encontrarTelaoPerto(p.x, p.y);
         for (const pt of PORTAIS_CIDADE) {
           if (Math.hypot(p.x - pt.tx * T, p.y - pt.ty * T) < 34) {
@@ -5197,6 +5350,39 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillStyle = 'rgba(29,18,13,.85)'; c.fillRect(mqX - tw / 2, mqY + 2, tw, 8);
           c.fillStyle = '#ffe066'; c.fillText(MAESTRO_QUIZ.nome, mqX, mqY + 8);
         } });
+      }
+      if (naVila) {
+        const histAtivaDes = obterMissaoHistoriaAtiva(historiaRef.current);
+        for (const nh of npcsHistoriaRuntime) {
+          if (nh.x < camX - 28 || nh.x > camX + VW + 28 || nh.y < camY - 44 || nh.y > camY + VH + 28) continue;
+          const ehAtivo = histAtivaDes?.npcId === nh.def.id;
+          const pertoNh = npcAtual?.acao === `historia:${nh.def.id}`;
+          ents.push({ y: nh.y, d: () => {
+            if (ehAtivo) {
+              const pulso = Math.sin(agora / 220) * 1.4;
+              c.save();
+              c.strokeStyle = '#facc15';
+              c.globalAlpha = 0.85;
+              c.lineWidth = 1.4;
+              c.beginPath();
+              c.ellipse(nh.x, nh.y - 1, 9 + pulso, 3.8 + pulso * 0.35, 0, 0, Math.PI * 2);
+              c.stroke();
+              c.restore();
+            }
+            desenharBoneco(c, nh.def.visual, nh.x, nh.y, nh.dir, nh.passo);
+            const pulo = Math.sin(agora / 240 + nh.def.capitulo) * 1.6;
+            const ic = pertoNh ? 'balao' : ehAtivo ? 'pergaminho' : nh.def.icone;
+            desenharIcone(c, ic, nh.x - 6, nh.y - 40 + pulo, ehAtivo || pertoNh ? 12 : 10);
+            c.font = 'bold 6px sans-serif';
+            c.textAlign = 'center';
+            const label = ehAtivo ? `${nh.def.nome} ★` : nh.def.nome;
+            const tw = c.measureText(label).width + 6;
+            c.fillStyle = ehAtivo ? 'rgba(66,32,6,.92)' : 'rgba(29,18,13,.85)';
+            c.fillRect(nh.x - tw / 2, nh.y + 2, tw, 8);
+            c.fillStyle = ehAtivo ? '#fde047' : nh.def.cor;
+            c.fillText(label, nh.x, nh.y + 8);
+          } });
+        }
       }
       const teloesVisiveis: { telao: TelaoDef; cv: HTMLCanvasElement }[] = [];
       if (naVila) {
@@ -5735,13 +5921,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     aplicarEventoMissao({ tipo: 'falou_npc', nome: MAESTRO_QUIZ.nome, salaId: 'vila' });
   };
   const responderQuiz = (acertou: boolean) => {
-    if (acertou) comandos.current?.ganhar(4, 15);
+    if (acertou) comandos.current?.ganhar(15, 40);
     aplicarEventoMissao({ tipo: 'respondeu_quiz' });
   };
   const proximaPergunta = () => {
     const q = sortearPergunta(quizRecentes.current);
     quizRecentes.current = [...quizRecentes.current.slice(-14), q.id];
     setPerguntaQuiz(q);
+  };
+  const handleConcluirMissaoHistoria = (missao: MissaoHistoria) => {
+    const res = concluirMissaoHistoria(historiaRef.current, missao.id);
+    if (res.jaConcluida) return;
+    historiaRef.current = res.estado;
+    setHistoria(res.estado);
+    comandos.current?.recompensaHistoria(missao);
+    mostrarToastMissao([`Cap.${missao.capitulo}: ${missao.titulo}`]);
   };
   const handleResgatar = (tipo: 'tutorial' | 'diaria' | 'bonus', id?: string) => {
     const res = resgatarRecompensa(missoesRef.current, tipo, id);
@@ -5759,6 +5953,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const falarCom = (n: Npc) => {
     if (n.acao === 'quiz') { abrirQuiz(); return; }
     aplicarEventoMissao({ tipo: 'falou_npc', nome: n.nome, salaId: hud.cena });
+    if (n.acao.startsWith('historia:')) {
+      const npcDef = obterNpcHistoriaPorId(n.acao.slice('historia:'.length));
+      if (npcDef) {
+        setNpcHistoriaAberto(npcDef);
+        return;
+      }
+    }
     if (n.acao === 'magias' || n.acao === 'forja') {
       setAbaSalaMagias(n.acao);
       return;
@@ -5786,7 +5987,18 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           <style>{'@keyframes girarCel{0%,20%{transform:rotate(0)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0)}}'}</style>
           <h1 className="text-2xl font-black">Gire o celular</h1>
           <p className="text-white/80 max-w-xs">A Accord Land é jogada com o celular deitado. Se não girar, desative o bloqueio de rotação.</p>
-          <button type="button" onClick={onSair} className="mt-2 h-12 px-6 rounded-2xl bg-white/15 font-bold">Voltar</button>
+          <div className="max-w-xs rounded-2xl bg-black/45 border border-[#ffcc22]/40 p-3 text-left space-y-1">
+            <p className="text-[11px] font-black text-[#ffe066] flex items-center gap-1.5">
+              <Icone n={dicaTela.icone} tam={13} /> Dica Musical · {dicaTela.titulo}
+            </p>
+            <p className="text-xs text-white/85 leading-snug">{dicaTela.texto}</p>
+          </div>
+          <div className="flex items-center gap-2 mt-1">
+            <button type="button" onClick={() => setDicaTela(d => sortearDicaMusical(undefined, d.id))} className="h-11 px-4 rounded-2xl bg-white/10 font-bold text-xs">
+              <Icone n="ciclo" /> Outra dica
+            </button>
+            <button type="button" onClick={onSair} className="h-11 px-6 rounded-2xl bg-white/15 font-bold">Voltar</button>
+          </div>
         </div>
       </div>
     );
@@ -5924,6 +6136,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               <div><p className="font-bold mb-1.5 text-white/80">Camisa</p>{opc(CORES_ROUPA, visual.camisa, v => setVisual({ ...visual, camisa: v }))}</div>
               <div><p className="font-bold mb-1.5 text-white/80">Calça</p>{opc(CORES_ROUPA, visual.calca, v => setVisual({ ...visual, calca: v }))}</div>
               <p className="text-xs text-white/55 pt-1"><Icone n="sacola" /> Compre mais peles, cabelos, olhos, barbas e asas na Loja do Seu Zé!</p>
+              <div className="rounded-2xl bg-white/[0.06] border border-[#ffcc22]/30 p-2.5 flex items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="text-[11px] font-black text-[#ffe066]">
+                    <Icone n={dicaTela.icone} tam={13} /> Dica Musical · {dicaTela.titulo}
+                  </p>
+                  <p className="text-[11px] text-white/80 leading-snug mt-0.5">{dicaTela.texto}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setDicaTela(d => sortearDicaMusical(undefined, d.id))}
+                  className="px-2 h-7 rounded-lg bg-white/10 text-[10px] font-black text-white shrink-0"
+                >
+                  <Icone n="ciclo" />
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -5936,7 +6163,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -6014,6 +6241,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         armaEquipada={armaEquipadaDef}
         skillsEquipadas={skillsEquipadasDef}
         missoes={missoes}
+        historia={historia}
         pendentesMissoes={pendentesMissoes}
         membrosGrupo={membrosGrupo}
         conviteGrupo={conviteGrupo}
@@ -6089,9 +6317,41 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       {abrirMissoes && (
         <PainelMissoes
           missoes={missoes}
+          historia={historia}
           onResgatar={handleResgatar}
           onFechar={() => setAbrirMissoes(false)}
         />
+      )}
+      {npcHistoriaAberto && (
+        <ModalHistoriaNpc
+          npc={npcHistoriaAberto}
+          historia={historia}
+          classeJogador={hud.classe}
+          onConcluirMissao={handleConcluirMissaoHistoria}
+          onFechar={() => setNpcHistoriaAberto(null)}
+        />
+      )}
+      {transicaoDica && !modalAberto && (
+        <div
+          onClick={() => setTransicaoDica(null)}
+          className="fixed inset-x-0 bottom-5 z-30 flex justify-center px-3 pointer-events-none"
+        >
+          <div
+            className="pointer-events-auto max-w-md w-full rounded-2xl bg-[#140e0b]/92 backdrop-blur-md border-2 px-3.5 py-2 shadow-2xl flex items-start gap-2.5"
+            style={{ borderColor: `${transicaoDica.cor}99` }}
+          >
+            <span className="w-8 h-8 rounded-xl bg-white/10 flex items-center justify-center shrink-0 mt-0.5">
+              <Icone n={transicaoDica.dica.icone} tam={18} />
+            </span>
+            <div className="min-w-0 flex-1 leading-snug">
+              <p className="text-[10px] font-black uppercase tracking-wider" style={{ color: transicaoDica.cor }}>
+                {transicaoDica.titulo} · Dica Musical
+              </p>
+              <p className="text-xs font-black text-[#ffe066] truncate">{transicaoDica.dica.titulo}</p>
+              <p className="text-[11px] text-white/85 leading-tight mt-0.5">{transicaoDica.dica.texto}</p>
+            </div>
+          </div>
+        </div>
       )}
       {perguntaQuiz && (
         <ModalQuiz

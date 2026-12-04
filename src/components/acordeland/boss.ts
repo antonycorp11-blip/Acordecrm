@@ -40,6 +40,7 @@ export type BossDef = {
   velocidade: number;
   ataques: BossAtaque[];
   repeteEco?: boolean;
+  conceitoMusical: string;
 };
 
 export const LANDS_COM_BOSS: LandId[] = ['land_pantano', 'land_deserto', 'land_picos'];
@@ -65,6 +66,7 @@ const BOSS_RAINHA_DESAFINADA: BossDef = {
   danoBase: 19,
   velocidade: 36,
   ataques: ['pocas', 'ondas', 'invocar'],
+  conceitoMusical: 'Dissonância & Trítono: tensão harmônica (como no acorde G7) que exige resolução na tônica.',
 };
 
 const BOSS_GOLEM_SILENCIO: BossDef = {
@@ -84,6 +86,7 @@ const BOSS_GOLEM_SILENCIO: BossDef = {
   danoBase: 26,
   velocidade: 30,
   ataques: ['silencio', 'circulo', 'ondas', 'invocar'],
+  conceitoMusical: 'Pausa Musical: silêncio medido no compasso que dá respiro e destaque ao groove.',
 };
 
 const BOSS_DRAGAO_ECO: BossDef = {
@@ -104,6 +107,7 @@ const BOSS_DRAGAO_ECO: BossDef = {
   velocidade: 38,
   ataques: ['cone', 'circulo', 'ondas', 'invocar'],
   repeteEco: true,
+  conceitoMusical: 'Ostinato e Delay: motivo repetido em camadas que amplia a textura da música.',
 };
 
 const BOSS_MAESTRO_CAOS: BossDef = {
@@ -123,6 +127,7 @@ const BOSS_MAESTRO_CAOS: BossDef = {
   danoBase: 29,
   velocidade: 37,
   ataques: ['circulo', 'ondas', 'invocar'],
+  conceitoMusical: 'Modulação: trocar de tonalidade no meio da música para surpreender e elevar a energia.',
 };
 
 const BOSS_SINFONIA_FANTASMA: BossDef = {
@@ -142,6 +147,7 @@ const BOSS_SINFONIA_FANTASMA: BossDef = {
   danoBase: 28,
   velocidade: 42,
   ataques: ['circulo', 'ondas', 'invocar'],
+  conceitoMusical: 'Acorde Diminuto (º): empilha terças menores (1-3b-5b) criando clima misterioso e suspenso.',
 };
 
 const BOSS_TITA_PERCUSSAO: BossDef = {
@@ -161,6 +167,7 @@ const BOSS_TITA_PERCUSSAO: BossDef = {
   danoBase: 33,
   velocidade: 31,
   ataques: ['circulo', 'ondas', 'invocar'],
+  conceitoMusical: 'Polirritmia e Backbeat: sobreposição de divisões rítmicas e acento forte nos tempos 2 e 4.',
 };
 
 export const BOSSES_POR_LAND: Record<LandId, BossDef[]> = {

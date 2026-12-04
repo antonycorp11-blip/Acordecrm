@@ -13,6 +13,7 @@ import { SALAS, desenharBoneco, type Npc, type Predio, type Visual } from './des
 import type { KitInstrumento } from './instrumentos';
 import { LANDS, obterLand } from './lands';
 import { MISSOES_DIARIAS, passoTutorialAtual, type EstadoMissoes } from './missoes';
+import { obterMissaoHistoriaAtiva, obterNpcHistoriaPorId, type EstadoHistoria } from './historia';
 import { MAX_MEMBROS_GRUPO, type ConviteGrupo } from './ModalGrupo';
 import { formatarXpCompacto, type AbaRanking } from './ranking';
 import { RECURSOS_LISTA, type InventarioRecursos } from './recursos';
@@ -26,6 +27,7 @@ export type BannerRegiao = {
   nome: string;
   icone: string;
   cor: string;
+  dica?: string;
 };
 
 export type PortalPertoHud = {
@@ -89,6 +91,7 @@ export type HudAccordLandProps = {
   armaEquipada: ArmaDef | null;
   skillsEquipadas: [SkillCatalogo, SkillCatalogo];
   missoes: EstadoMissoes;
+  historia?: EstadoHistoria;
   pendentesMissoes: number;
   membrosGrupo: string[];
   conviteGrupo: ConviteGrupo | null;
@@ -274,6 +277,7 @@ export function HudAccordLand({
   armaEquipada,
   skillsEquipadas,
   missoes,
+  historia,
   pendentesMissoes,
   membrosGrupo,
   conviteGrupo,
@@ -338,7 +342,9 @@ export function HudAccordLand({
   const cdDashMax = statusAtual.cdDash;
 
   const passoAtivo = passoTutorialAtual(missoes);
-  const diariaAtiva = !passoAtivo
+  const histAtiva = !passoAtivo && historia ? obterMissaoHistoriaAtiva(historia) : null;
+  const npcHistAtiva = histAtiva ? obterNpcHistoriaPorId(histAtiva.npcId) : null;
+  const diariaAtiva = !passoAtivo && !histAtiva
     ? MISSOES_DIARIAS.find(d => missoes.diarias[d.id].prog < d.meta) || null
     : null;
 
@@ -348,15 +354,25 @@ export function HudAccordLand({
         texto: passoAtivo.curto,
         prog: missoes.tutorial[passoAtivo.id].prog,
         meta: passoAtivo.meta,
+        icone: 'alvo',
       }
-    : diariaAtiva
+    : histAtiva
       ? {
-          chave: `dia:${diariaAtiva.id}:${missoes.diarias[diariaAtiva.id].prog}`,
-          texto: diariaAtiva.curto,
-          prog: missoes.diarias[diariaAtiva.id].prog,
-          meta: diariaAtiva.meta,
+          chave: `hist:${histAtiva.id}`,
+          texto: `Cap.${histAtiva.capitulo}: ${histAtiva.titulo}${npcHistAtiva ? ` (${npcHistAtiva.nome.split(' ')[0]})` : ''}`,
+          prog: 0,
+          meta: 1,
+          icone: 'livro',
         }
-      : null;
+      : diariaAtiva
+        ? {
+            chave: `dia:${diariaAtiva.id}:${missoes.diarias[diariaAtiva.id].prog}`,
+            texto: diariaAtiva.curto,
+            prog: missoes.diarias[diariaAtiva.id].prog,
+            meta: diariaAtiva.meta,
+            icone: 'alvo',
+          }
+        : null;
 
   const objetivoChave = objetivo?.chave || '';
 
@@ -508,7 +524,7 @@ export function HudAccordLand({
                 onClick={onAbrirMissoes}
                 className="pointer-events-auto max-w-[260px] flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-[#140e0b]/55 backdrop-blur-sm border border-[#ffcc22]/25 text-[10.5px] font-semibold text-[#ffe899]/95 shadow transition-opacity duration-300"
               >
-                <span className="shrink-0 text-[10px]"><Icone n="alvo" /></span>
+                <span className="shrink-0 text-[10px]"><Icone n={objetivo.icone} /></span>
                 <span className="truncate">{objetivo.texto}</span>
                 {objetivo.meta > 1 && (
                   <span className="shrink-0 text-white/75 tabular-nums font-bold">
@@ -664,14 +680,21 @@ export function HudAccordLand({
             className="w-52 h-[2px] mb-1.5 opacity-90"
             style={{ background: `linear-gradient(90deg, transparent, ${bannerRegiao.cor}, transparent)` }}
           />
-          <div className="px-8 py-2 rounded-2xl bg-[#140e0b]/75 backdrop-blur-md border border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.6)] flex items-center gap-2.5">
-            <Icone n={bannerRegiao.icone} tam={24} />
-            <span
-              className="text-lg sm:text-2xl font-black tracking-wide whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
-              style={{ color: bannerRegiao.cor }}
-            >
-              {bannerRegiao.nome}
-            </span>
+          <div className="px-6 py-2 rounded-2xl bg-[#140e0b]/82 backdrop-blur-md border border-white/10 shadow-[0_8px_28px_rgba(0,0,0,0.6)] flex flex-col items-center gap-0.5 max-w-[82vw]">
+            <div className="flex items-center gap-2.5">
+              <Icone n={bannerRegiao.icone} tam={24} />
+              <span
+                className="text-lg sm:text-2xl font-black tracking-wide whitespace-nowrap drop-shadow-[0_2px_6px_rgba(0,0,0,0.9)]"
+                style={{ color: bannerRegiao.cor }}
+              >
+                {bannerRegiao.nome}
+              </span>
+            </div>
+            {bannerRegiao.dica && (
+              <p className="text-[10.5px] sm:text-xs font-semibold text-[#fff3c4]/90 text-center leading-tight line-clamp-2">
+                <Icone n="nota" tam={11} /> {bannerRegiao.dica}
+              </p>
+            )}
           </div>
           <div
             className="w-52 h-[2px] mt-1.5 opacity-90"
@@ -761,13 +784,15 @@ export function HudAccordLand({
                 <span>
                   <Icone n={npc.acao === 'quiz'
                     ? 'nota'
-                    : npc.acao === 'magias'
-                      ? 'orbe'
-                      : npc.acao === 'forja'
-                        ? 'martelo'
-                        : npc.acao === 'loja_visual'
-                          ? 'sacola'
-                          : 'controle'} />
+                    : npc.acao.startsWith('historia:')
+                      ? 'livro'
+                      : npc.acao === 'magias'
+                        ? 'orbe'
+                        : npc.acao === 'forja'
+                          ? 'martelo'
+                          : npc.acao === 'loja_visual'
+                            ? 'sacola'
+                            : 'controle'} />
                 </span>
                 <span>{npc.rotulo}</span>
               </button>
@@ -1039,6 +1064,7 @@ export function HudAccordLand({
                     <p><b className="text-white"><Icone n="vento" /> Dash:</b> esquiva rápida (Shift)</p>
                     <p><b className="text-white"><Icone n="balao" /> Centro-baixo:</b> entrar em prédios, falar com NPCs ou ver o ranking</p>
                     <p><b className="text-white"><Icone n="escudo" /> / <Icone n="espada" />:</b> a cidade e o Bosque das Cordas são seguros e sem monstros; siga ao Norte para o Pântano ou use os portais para Deserto e Picos (PVP, monstros e Bosses)</p>
+                    <p><b className="text-white"><Icone n="livro" /> História Musical:</b> 7 mentores caminham pela cidade ensinando teoria musical popular! Complete os quizzes para subir de nível e ganhar moedas, armaduras e armas.</p>
                     <p><b className="text-white"><Icone n="coroa" /> Bosses & Baús:</b> bosses ficam mais fortes a cada Run (renascem em 30s) e soltam Baú Especial com Fragmentos de Armadura</p>
                   </div>
                 </div>
@@ -1090,6 +1116,9 @@ export function HudAccordLand({
                             </p>
                             <p className="text-[9.5px] text-white/60 truncate">
                               {landInfo?.nome || 'Land'} · Nv {b.nivel}
+                            </p>
+                            <p className="text-[9.5px] text-amber-100/75 leading-tight mt-0.5">
+                              {b.conceitoMusical}
                             </p>
                           </div>
                           <span

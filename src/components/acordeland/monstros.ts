@@ -33,6 +33,7 @@ export type TipoMonstroDef = {
   corDetalhe: string;
   corTiro?: string;
   tiroLento?: boolean;
+  conceitoMusical: string;
 };
 
 export type Monstro = {
@@ -104,6 +105,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#86efac',
     corEscuro: '#15803d',
     corDetalhe: '#fde047',
+    conceitoMusical: 'Semitom: a menor distância entre duas notas (ex.: Mi-Fá e Si-Dó).',
   },
   morcego_nota: {
     id: 'morcego_nota',
@@ -118,6 +120,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#c4b5fd',
     corEscuro: '#4c1d95',
     corDetalhe: '#fde047',
+    conceitoMusical: 'Colcheia: figura rítmica veloz que divide cada tempo em duas batidas iguais.',
   },
   lobo_corda: {
     id: 'lobo_corda',
@@ -132,6 +135,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#86efac',
     corEscuro: '#14532d',
     corDetalhe: '#fbbf24',
+    conceitoMusical: 'Pentatônica: escala de 5 notas sem semitons tensos, ágil para improvisar solos.',
   },
   cogumelo_tambor: {
     id: 'cogumelo_tambor',
@@ -146,6 +150,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#d9f99d',
     corEscuro: '#3f6212',
     corDetalhe: '#c084fc',
+    conceitoMusical: 'Síncope: ataque no tempo fraco que se prolonga pelo tempo forte, alma do samba.',
   },
   sapo_sopro: {
     id: 'sapo_sopro',
@@ -162,6 +167,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corDetalhe: '#a3e635',
     corTiro: '#a3e635',
     tiroLento: true,
+    conceitoMusical: 'Dinâmica (p / f): variar entre piano (suave) e forte (intenso) dá vida à frase.',
   },
   escorpiao_metronomo: {
     id: 'escorpiao_metronomo',
@@ -176,6 +182,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#fcd34d',
     corEscuro: '#78350f',
     corDetalhe: '#ef4444',
+    conceitoMusical: 'BPM (Batidas Por Minuto): mede a velocidade exata do pulso no metrônomo.',
   },
   espectro_areia: {
     id: 'espectro_areia',
@@ -191,6 +198,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corEscuro: '#7f1d1d',
     corDetalhe: '#fde047',
     corTiro: '#fbbf24',
+    conceitoMusical: 'Modo Mixolídio: escala maior com 7ª menor, muito usada no baião e no rock.',
   },
   yeti_baixo: {
     id: 'yeti_baixo',
@@ -205,6 +213,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corClaro: '#ffffff',
     corEscuro: '#0369a1',
     corDetalhe: '#38bdf8',
+    conceitoMusical: 'Baixo invertido (ex.: C/E): nota mais grave que sustenta e liga os acordes.',
   },
   cristal_eco: {
     id: 'cristal_eco',
@@ -220,6 +229,7 @@ export const TIPOS_MONSTRO: Record<TipoMonstroId, TipoMonstroDef> = {
     corEscuro: '#1e3a8a',
     corDetalhe: '#facc15',
     corTiro: '#7dd3fc',
+    conceitoMusical: 'Oitava: mesma nota repetida com o dobro da frequência (12 semitons acima).',
   },
 };
 

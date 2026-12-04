@@ -412,6 +412,11 @@ export function ModalSalaMagias({
                         <p className="text-[10px] text-[#ffe066] font-bold mt-0.5 leading-tight">
                           <Icone n="brilho" /> {arma.bonus.descricao}
                         </p>
+                        {arma.notaMusical && (
+                          <p className="text-[9.5px] text-white/70 mt-0.5 leading-snug">
+                            <Icone n="nota" /> {arma.notaMusical}
+                          </p>
+                        )}
                       </div>
                     </div>
 

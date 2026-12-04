@@ -273,8 +273,9 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                 <div className="flex-1 min-w-0 leading-tight">
                   <p className="font-black text-sm truncate" style={{ color: RAR[focada.raridade].borda }}>{focada.nome}{possuida && nivelArmadura(focada.id) > 0 ? ` +${nivelArmadura(focada.id)}` : ''}</p>
                   <p className="text-[10px] text-white/60">{NOME_RAR[focada.raridade]} · {NOME_SLOT[focada.peca]} · {focada.conjunto}</p>
-                  <p className="text-xs font-black text-sky-300"><Icone n="escudo" /> {defesaArmadura(focada.id)} {!equipadaFoco && deltaDef !== 0 && <span className={deltaDef > 0 ? 'text-emerald-400' : 'text-rose-400'}>({deltaDef > 0 ? '+' : ''}{deltaDef})</span>}</p>
-                  {!possuida && <p className="text-[10px] text-white/50">Ainda não forjada</p>}
+                  <p className="text-[10px] text-amber-100/80 leading-snug mt-0.5 line-clamp-2">{focada.descricao}</p>
+                  <p className="text-xs font-black text-sky-300 mt-0.5"><Icone n="escudo" /> {defesaArmadura(focada.id)} {!equipadaFoco && deltaDef !== 0 && <span className={deltaDef > 0 ? 'text-emerald-400' : 'text-rose-400'}>({deltaDef > 0 ? '+' : ''}{deltaDef})</span>}</p>
+                  {!possuida && <p className="text-[10px] text-white/50">Ainda não forjada (ou ganhe na História Musical!)</p>}
                 </div>
                 {possuida && (
                   <div className="flex gap-1.5 shrink-0">

@@ -89,6 +89,7 @@ export type ArmaDef = {
   nivelMin: number;
   moedas: number;
   itensRaid: CustoRaid;
+  notaMusical?: string;
 };
 
 export type SkillClasseId =
@@ -141,7 +142,7 @@ export const ITENS_RAID_LISTA: ItemRaidInfo[] = [
     nomeCurto: 'Clave',
     icone: 'nota',
     cor: '#38bdf8',
-    descricao: 'Estilhaço musical usado para forjar espadas e magias.',
+    descricao: 'Clave de Sol marca a 2ª linha como Sol; usada para forjar armas e magias.',
   },
   {
     id: 'corda_encantada',
@@ -149,7 +150,7 @@ export const ITENS_RAID_LISTA: ItemRaidInfo[] = [
     nomeCurto: 'Corda',
     icone: 'camisa',
     cor: '#f59e0b',
-    descricao: 'Fio afinado que fortalece arcos e disparos velozes.',
+    descricao: 'Cordas afinadas em quartas justas (Mi-Lá-Ré-Sol); fortalece armas de cordas.',
   },
   {
     id: 'pele_tambor',
@@ -157,7 +158,7 @@ export const ITENS_RAID_LISTA: ItemRaidInfo[] = [
     nomeCurto: 'Pele',
     icone: 'tambor',
     cor: '#f97316',
-    descricao: 'Couro resistente que dá peso aos martelos rítmicos.',
+    descricao: 'Sustenta a marcação do surdo no 2/4 e do backbeat no 4/4; forja martelos.',
   },
   {
     id: 'cristal_ressonancia',
@@ -165,7 +166,7 @@ export const ITENS_RAID_LISTA: ItemRaidInfo[] = [
     nomeCurto: 'Cristal',
     icone: 'gema',
     cor: '#c084fc',
-    descricao: 'Gema sonora que amplifica cajados e habilidades raras.',
+    descricao: 'Ressonância amplifica harmônicos naturais da voz e das magias raras.',
   },
 ];
 
@@ -321,6 +322,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 1,
     moedas: 0,
     itensRaid: {},
+    notaMusical: 'Oitava: 12 semitons até repetir a mesma nota com o dobro da frequência.',
   },
   {
     id: 'espada_sustenido',
@@ -337,6 +339,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 3,
     moedas: 12_000,
     itensRaid: { fragmento_clave: 1 },
+    notaMusical: 'Sustenido (#): eleva qualquer nota em 1 semitom (meio tom).',
   },
   {
     id: 'espada_harmonia',
@@ -354,6 +357,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 5,
     moedas: 50_000,
     itensRaid: { fragmento_clave: 2, cristal_ressonancia: 1 },
+    notaMusical: 'Harmonia: combinação de acordes (tríades e tétrades) que sustentam a melodia.',
   },
   {
     id: 'espada_crescendo',
@@ -371,6 +375,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 8,
     moedas: 200_000,
     itensRaid: { fragmento_clave: 3, cristal_ressonancia: 2 },
+    notaMusical: 'Crescendo: aumentar gradualmente a intensidade sonora até o clímax.',
   },
   {
     id: 'espada_sinfonia',
@@ -388,6 +393,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 12,
     moedas: 500_000,
     itensRaid: { fragmento_clave: 5, cristal_ressonancia: 3, corda_encantada: 2 },
+    notaMusical: '88 teclas cobrindo mais de 7 oitavas: harmonia e melodia juntas nas duas mãos.',
   },
 
   // ===== ARCO / CORDAS (Arco de Braço de Violão/Guitarra) =====
@@ -406,6 +412,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 1,
     moedas: 0,
     itensRaid: {},
+    notaMusical: '6 cordas afinadas em E-A-D-G-B-E; cada casa no braço vale 1 semitom.',
   },
   {
     id: 'arco_arpejo',
@@ -422,6 +429,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 3,
     moedas: 12_000,
     itensRaid: { corda_encantada: 1 },
+    notaMusical: 'Contrabaixo conecta ritmo e harmonia tocando a fundamental e a 5ª dos acordes.',
   },
   {
     id: 'arco_steel',
@@ -439,6 +447,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 5,
     moedas: 50_000,
     itensRaid: { corda_encantada: 2, fragmento_clave: 1 },
+    notaMusical: 'Power chord (1ª + 5ª justa): base pesada dos riffs de rock.',
   },
   {
     id: 'arco_overdrive',
@@ -456,6 +465,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 8,
     moedas: 200_000,
     itensRaid: { corda_encantada: 3, cristal_ressonancia: 2 },
+    notaMusical: 'Pentatônica menor + bends: a linguagem clássica dos solos de rock e blues.',
   },
   {
     id: 'arco_virtuoso',
@@ -473,6 +483,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 12,
     moedas: 500_000,
     itensRaid: { corda_encantada: 5, cristal_ressonancia: 3, fragmento_clave: 2 },
+    notaMusical: 'Arpejo completo em tétrades (7M, 9ª): cada corda soa em cascata cristalina.',
   },
 
   // ===== CAJADO / VOZ (Pedestal / Microfone) =====
@@ -491,6 +502,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 1,
     moedas: 0,
     itensRaid: {},
+    notaMusical: 'Melodia: linha principal cantada que une altura das notas e ritmo das sílabas.',
   },
   {
     id: 'cajado_falsete',
@@ -507,6 +519,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 3,
     moedas: 12_000,
     itensRaid: { cristal_ressonancia: 1 },
+    notaMusical: 'Registro vocal leve e doce, marca de grandes intérpretes da Bossa Nova e MPB.',
   },
   {
     id: 'cajado_soprano',
@@ -524,6 +537,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 5,
     moedas: 50_000,
     itensRaid: { cristal_ressonancia: 2, fragmento_clave: 1 },
+    notaMusical: 'Soprano é a classificação da voz feminina mais aguda na música vocal.',
   },
   {
     id: 'cajado_opera',
@@ -541,6 +555,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 8,
     moedas: 200_000,
     itensRaid: { cristal_ressonancia: 3, corda_encantada: 2 },
+    notaMusical: 'A batuta marca o compasso (2/4, 3/4, 4/4) e guia a dinâmica de toda a equipe.',
   },
   {
     id: 'cajado_diva',
@@ -558,6 +573,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 12,
     moedas: 500_000,
     itensRaid: { cristal_ressonancia: 5, fragmento_clave: 3, pele_tambor: 2 },
+    notaMusical: 'Afinação justa e apoio respiratório fazem a voz preencher o palco inteiro.',
   },
 
   // ===== MARTELO / BATERA (Baqueta / Tambor) =====
@@ -576,6 +592,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 1,
     moedas: 0,
     itensRaid: {},
+    notaMusical: 'Pulso constante é o chão da banda: sem ritmo firme, a harmonia escorrega.',
   },
   {
     id: 'martelo_bumbo',
@@ -592,6 +609,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 3,
     moedas: 12_000,
     itensRaid: { pele_tambor: 1 },
+    notaMusical: 'Viradas nos tons anunciam a chegada do refrão e renovam a energia da canção.',
   },
   {
     id: 'martelo_metronomo',
@@ -609,6 +627,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 5,
     moedas: 50_000,
     itensRaid: { pele_tambor: 2, fragmento_clave: 1 },
+    notaMusical: 'A caixa acentua os tempos 2 e 4 (backbeat) no rock, pop, funk e soul.',
   },
   {
     id: 'martelo_trovao',
@@ -626,6 +645,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 8,
     moedas: 200_000,
     itensRaid: { pele_tambor: 3, cristal_ressonancia: 2 },
+    notaMusical: 'Bumbo e zabumba desenham o grave da síncope no baião, samba e rock.',
   },
   {
     id: 'martelo_titanico',
@@ -643,6 +663,7 @@ export const ARMAS: ArmaDef[] = [
     nivelMin: 12,
     moedas: 500_000,
     itensRaid: { pele_tambor: 5, cristal_ressonancia: 3, corda_encantada: 2 },
+    notaMusical: 'Compasso organiza tempos fortes e fracos (2/4 samba, 3/4 valsa, 4/4 pop/rock).',
   },
 ];
 

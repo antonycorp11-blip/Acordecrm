@@ -61,7 +61,7 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     id: 'tut_professor',
     titulo: 'Falar com o Professor',
     curto: 'Fale com o Professor na Escola',
-    descricao: 'Entre na Escola () e converse com o Professor.',
+    descricao: 'Entre na Escola e converse com o Professor.',
     icone: 'livro',
     meta: 1,
     xp: 14,
@@ -81,7 +81,7 @@ export const MISSOES_TUTORIAL: DefMissao<PassoTutorialId>[] = [
     id: 'tut_ritmo',
     titulo: 'Jogar na Casa do Ritmo',
     curto: 'Jogue 1 jogo na Casa do Ritmo',
-    descricao: 'Entre na Casa do Ritmo () e complete 1 partida de um jogo.',
+    descricao: 'Entre na Casa do Ritmo e complete 1 partida de um jogo.',
     icone: 'tambor',
     meta: 1,
     xp: 22,
@@ -159,18 +159,26 @@ export const BONUS_DIARIO = {
 };
 
 export function hojeLocal(ref = new Date()): string {
-  const y = ref.getFullYear();
-  const m = String(ref.getMonth() + 1).padStart(2, '0');
-  const d = String(ref.getDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'America/Cuiaba',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(ref);
+  } catch {
+    const y = ref.getFullYear();
+    const m = String(ref.getMonth() + 1).padStart(2, '0');
+    const d = String(ref.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
 }
 
 export function ehHojeLocal(iso: string): boolean {
   if (!iso || typeof iso !== 'string') return false;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return false;
-  const h = new Date();
-  return d.getFullYear() === h.getFullYear() && d.getMonth() === h.getMonth() && d.getDate() === h.getDate();
+  return hojeLocal(d) === hojeLocal(new Date());
 }
 
 export function lerHistoricoHoje(): RegistroHistorico[] {

@@ -159,7 +159,7 @@ export function janelasDe(p: Predio): { x: number; y: number }[] {
 const npcV = (pele: string, cabelo: number, corCabelo: string, camisa: string, calca = '#3b2a22'): Visual => ({ pele, cabelo, corCabelo, camisa, calca, olhos: 0 });
 export const MAESTRO_QUIZ: Npc = {
   nome: 'Maestro Quiz',
-  fala: 'Quer testar seus conhecimentos de música e ganhar XP?',
+  fala: 'Dica: I, IV e V são maiores no campo harmônico! Quer testar sua teoria e ganhar +15 XP?',
   acao: 'quiz',
   rotulo: 'Responder Quiz',
   visual: npcV('#e8b48a', 1, '#f5f5f5', '#2c2440', '#1e1b2e'),
@@ -168,35 +168,35 @@ export const MAESTRO_QUIZ: Npc = {
 };
 export const SALAS: Record<string, Sala> = {
   ritmo: { id: 'ritmo', nome: 'Casa do Ritmo', w: 16, h: 11, piso: '#c98b55', parede: '#f6dcc0', npcs: [
-    { nome: 'Mestre Batuque', fala: 'Bora seguir o metrônomo?', acao: 'metrobird', rotulo: 'Jogar MetroBird', visual: npcV('#c68642', 1, '#2b2118', '#e8590c'), x: 5, y: 5 },
-    { nome: 'DJ Compasso', fala: 'Sente a batida e marca o tempo!', acao: 'ritmopro', rotulo: 'Desafio do Ritmo', visual: npcV('#f9d7b5', 3, '#7d3cff', '#1e88e5'), x: 11, y: 5 },
+    { nome: 'Mestre Batuque', fala: 'BPM mede batidas por minuto! No samba 2/4, o surdo responde no tempo 2. Bora treinar?', acao: 'metrobird', rotulo: 'Jogar MetroBird', visual: npcV('#c68642', 1, '#2b2118', '#e8590c'), x: 5, y: 5 },
+    { nome: 'DJ Compasso', fala: 'No rock 4/4 a caixa bate forte no 2 e 4 (backbeat). Sente a batida e marca o tempo!', acao: 'ritmopro', rotulo: 'Desafio do Ritmo', visual: npcV('#f9d7b5', 3, '#7d3cff', '#1e88e5'), x: 11, y: 5 },
   ] },
   acordes: { id: 'acordes', nome: 'Torre dos Acordes', w: 16, h: 11, piso: '#9fa8da', parede: '#dfe4ff', npcs: [
-    { nome: 'Lia Cordas', fala: 'Acerta os acordes no tempo!', acao: 'chordrush', rotulo: 'Jogar Chord Rush', visual: npcV('#e8b48a', 2, '#c0392b', '#3f51b5'), x: 4, y: 5 },
-    { nome: 'Sensei Tríade', fala: 'Encontre as três notas, ninja.', acao: 'triadeninja', rotulo: 'Jogar Tríade Ninja', visual: npcV('#8d5524', 4, '#2b2118', '#2b2118', '#2b2118'), x: 8, y: 4 },
-    { nome: 'Gênio', fala: 'Repete a sequência se for capaz!', acao: 'acordegenius', rotulo: 'Jogar Acorde Genius', visual: npcV('#f9d7b5', 0, '#e0b13a', '#8e44ad'), x: 12, y: 5 },
+    { nome: 'Lia Cordas', fala: 'Baixar a terça em meio tom transforma acorde maior em menor! Acerta os acordes no tempo!', acao: 'chordrush', rotulo: 'Jogar Chord Rush', visual: npcV('#e8b48a', 2, '#c0392b', '#3f51b5'), x: 4, y: 5 },
+    { nome: 'Sensei Tríade', fala: 'Toda tríade usa 1ª, 3ª e 5ª (em C: Dó, Mi e Sol). Encontre as três notas, ninja!', acao: 'triadeninja', rotulo: 'Jogar Tríade Ninja', visual: npcV('#8d5524', 4, '#2b2118', '#2b2118', '#2b2118'), x: 8, y: 4 },
+    { nome: 'Gênio', fala: 'Treinar o ouvido para intervalos (3ª, 5ª e 8ª) ajuda a tirar músicas! Repete a sequência?', acao: 'acordegenius', rotulo: 'Jogar Acorde Genius', visual: npcV('#f9d7b5', 0, '#e0b13a', '#8e44ad'), x: 12, y: 5 },
   ] },
   observatorio: { id: 'observatorio', nome: 'Observatório', w: 16, h: 11, piso: '#4a3f7a', parede: '#e4dcff', npcs: [
-    { nome: 'Astra', fala: 'As cifras estão nas estrelas!', acao: 'cifras', rotulo: 'Jogar Cifras Estelares', visual: npcV('#5c3a1e', 2, '#f5f5f5', '#5e35b1'), x: 8, y: 5 },
+    { nome: 'Astra', fala: 'Nas cifras: A=Lá, B=Si, C=Dó, D=Ré, E=Mi, F=Fá, G=Sol! Leia as cifras nas estrelas!', acao: 'cifras', rotulo: 'Jogar Cifras Estelares', visual: npcV('#5c3a1e', 2, '#f5f5f5', '#5e35b1'), x: 8, y: 5 },
   ] },
   palco: { id: 'palco', nome: 'Palco', w: 18, h: 11, piso: '#7a3e5c', parede: '#ffe1ee', npcs: [
-    { nome: 'Diva Voz', fala: 'Solta a voz e afina comigo!', acao: 'voicerush', rotulo: 'Jogar Voice Rush', visual: npcV('#e8b48a', 2, '#d81b60', '#ffcc22'), x: 9, y: 5 },
+    { nome: 'Diva Voz', fala: 'Cantar uma oitava acima dobra a frequência da nota! Solta a voz e afina comigo!', acao: 'voicerush', rotulo: 'Jogar Voice Rush', visual: npcV('#e8b48a', 2, '#d81b60', '#ffcc22'), x: 9, y: 5 },
   ] },
   escola: { id: 'escola', nome: 'Escola', w: 16, h: 11, piso: '#d9b779', parede: '#fff2c4', npcs: [
-    { nome: 'Professor', fala: 'Assista às aulas e libere prêmios!', acao: 'aulas', rotulo: 'Ver vídeo-aulas', visual: npcV('#c68642', 0, '#2b2118', '#ff6b00'), x: 8, y: 4 },
+    { nome: 'Professor', fala: 'Teoria musical popular vira prática quando você toca! Assista às aulas e libere prêmios!', acao: 'aulas', rotulo: 'Ver vídeo-aulas', visual: npcV('#c68642', 0, '#2b2118', '#ff6b00'), x: 8, y: 4 },
   ] },
   loja: { id: 'loja', nome: 'Loja', w: 14, h: 10, piso: '#a5d6a7', parede: '#d6f5e2', npcs: [
-    { nome: 'Seu Zé', fala: 'Bem-vindo à Loja de Visual! Peles, cabelos, barbas e asas!', acao: 'loja_visual', rotulo: 'Abrir Loja', visual: { ...npcV('#f9d7b5', 12, '#f5f5f5', '#1b8a4a'), olhos: 2, barba: 5 }, x: 7, y: 4 },
+    { nome: 'Seu Zé', fala: 'Estilo de palco conta na dinâmica! Peles, cabelos, barbas e asas para brilhar no show!', acao: 'loja_visual', rotulo: 'Abrir Loja', visual: { ...npcV('#f9d7b5', 12, '#f5f5f5', '#1b8a4a'), olhos: 2, barba: 5 }, x: 7, y: 4 },
   ] },
   armaria: { id: 'armaria', nome: 'Armaria', w: 16, h: 11, piso: '#7d6557', parede: '#d7c4a8', npcs: [
-    { nome: 'Mestre Bigorna', fala: 'Aqui você forja, equipa, sintetiza e aprimora suas armaduras.', acao: 'armaria', rotulo: 'Abrir Armaria', visual: { ...npcV('#a46e4c', 10, '#3b2a22', '#713f2b', '#22202c'), barba: 4 }, x: 8, y: 5 },
+    { nome: 'Mestre Bigorna', fala: 'Cada conjunto carrega um ritmo — do Samba à Bossa Nova! Forje e aprimore suas armaduras.', acao: 'armaria', rotulo: 'Abrir Armaria', visual: { ...npcV('#a46e4c', 10, '#3b2a22', '#713f2b', '#22202c'), barba: 4 }, x: 8, y: 5 },
   ] },
   magias: { id: 'magias', nome: 'Sala das Magias', w: 16, h: 11, piso: '#4b326d', parede: '#ede7ff', npcs: [
-    { nome: 'Arquimaga Clave', fala: 'Quer aprender novas magias e equipar seu grimório?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
-    { nome: 'Ferreiro Bemol', fala: 'Trago armas lendárias forjadas no som! Quer ver?', acao: 'forja', rotulo: 'Abrir Forja', visual: npcV('#c68642', 1, '#2b2118', '#c2410c', '#292524'), x: 11, y: 5 },
+    { nome: 'Arquimaga Clave', fala: 'Staccato é nota curta e seca; Fermata prolonga o som! Quer aprender novas magias?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
+    { nome: 'Ferreiro Bemol', fala: 'Bemol (b) desce meio tom e sustenido (#) sobe meio tom! Forje instrumentos lendários!', acao: 'forja', rotulo: 'Abrir Forja', visual: npcV('#c68642', 1, '#2b2118', '#c2410c', '#292524'), x: 11, y: 5 },
   ] },
   casa: { id: 'casa', nome: 'Móveis & Decoração', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [
-    { nome: 'Dona Mobília', fala: 'Móveis lindos para a sua casa! Tudo à venda.', acao: 'moveis', rotulo: 'Ver móveis', visual: npcV('#e8b48a', 2, '#6b3e1e', '#d97706'), x: 7, y: 4 },
+    { nome: 'Dona Mobília', fala: 'Todo grande músico precisa de um cantinho de estudo com boa acústica! Veja os móveis!', acao: 'moveis', rotulo: 'Ver móveis', visual: npcV('#e8b48a', 2, '#6b3e1e', '#d97706'), x: 7, y: 4 },
   ] },
 };
 

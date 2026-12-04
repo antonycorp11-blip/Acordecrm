@@ -67,7 +67,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corEscura: '#92400e',
       textoEscuro: true,
       recarga: 1.4,
-      descricao: 'Dispara 3 notas em leque à frente',
+      descricao: 'Arpejo toca as notas do acorde uma a uma: dispara 3 notas em leque.',
     },
     skill2: {
       id: 'batida_forte',
@@ -78,7 +78,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#fdba74',
       corEscura: '#7c2d12',
       recarga: 3.8,
-      descricao: 'Cone sonoro que causa dano e empurra inimigos',
+      descricao: 'Acento forte no ritmo (backbeat): cone sonoro que empurra inimigos.',
     },
   },
   guitarra: {
@@ -95,7 +95,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#fda4af',
       corEscura: '#881337',
       recarga: 1.5,
-      descricao: 'Projétil elétrico rápido que atravessa inimigos',
+      descricao: 'Frase rápida na escala pentatônica: projétil elétrico que atravessa inimigos.',
     },
     skill2: {
       id: 'distorcao',
@@ -123,7 +123,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#a5b4fc',
       corEscura: '#312e81',
       recarga: 2.0,
-      descricao: 'Golpe curto potente que atordoa inimigos',
+      descricao: 'Slap percussivo no polegar do baixo: golpe curto que atordoa inimigos.',
     },
     skill2: {
       id: 'grave_profundo',
@@ -151,7 +151,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#7dd3fc',
       corEscura: '#0c4a6e',
       recarga: 1.8,
-      descricao: 'Fileira de 4 notas em linha reta',
+      descricao: 'Escala subindo grau a grau (T-T-S-T-T-T-S): 4 notas em linha reta.',
     },
     skill2: {
       id: 'acorde_maior',
@@ -162,7 +162,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#86efac',
       corEscura: '#14532d',
       recarga: 5.0,
-      descricao: 'Área luminosa que causa dano e cura você',
+      descricao: 'Tríade maior (1ª-3ªM-5ª) brilhante: área que causa dano e cura você.',
     },
   },
   canto: {
@@ -185,12 +185,12 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       id: 'vibrato',
       nome: 'Vibrato',
       nomeCurto: 'Vibrato',
-      icone: '〰',
+      icone: 'onda',
       cor: '#9333ea',
       corClaro: '#d8b4fe',
       corEscura: '#581c87',
       recarga: 4.5,
-      descricao: 'Aura vibrante que deixa inimigos lentos',
+      descricao: 'Vibrato oscila suavemente a afinação: aura vibrante que desacelera inimigos.',
     },
   },
   bateria: {
@@ -207,7 +207,7 @@ const KITS: Record<InstrumentoId, KitInstrumento> = {
       corClaro: '#fdba74',
       corEscura: '#7c2d12',
       recarga: 2.2,
-      descricao: 'Sequência de 4 golpes rápidos à frente',
+      descricao: 'Rufo de semicolcheias na caixa: 4 golpes rápidos à frente.',
     },
     skill2: {
       id: 'prato',
