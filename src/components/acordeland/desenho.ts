@@ -136,7 +136,7 @@ export const PREDIOS: Predio[] = [
   { id: 'acordes', nome: 'Torre dos Acordes', icone: 'guitarra', x: 12, y: 16, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
   { id: 'observatorio', nome: 'Observatório', icone: 'alvo', x: 58, y: 18, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
   { id: 'palco', nome: 'Palco', icone: 'microfone', x: 68, y: 19, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
-  { id: 'arena', nome: 'Arena do Contratempo', icone: 'trofeu', x: 81, y: 11, w: 8, h: 7, parede: '#e5d7f5', telhado: '#6b21a8' },
+  { id: 'arena', nome: 'Coliseu dos Compassos', icone: 'trofeu', x: 81, y: 20, w: 10, h: 6, parede: '#d9c9ad', telhado: '#786b64' },
   { id: 'escola', nome: 'Escola', icone: 'livro', x: 10, y: 43, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
   { id: 'armaria', nome: 'Armaria', icone: 'martelo', x: 22, y: 44, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
   { id: 'loja', nome: 'Loja', icone: 'sacola', x: 30, y: 44, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
@@ -199,8 +199,8 @@ export const SALAS: Record<string, Sala> = {
   casa: { id: 'casa', nome: 'Móveis & Decoração', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [
     { nome: 'Dona Mobília', fala: 'Todo grande músico precisa de um cantinho de estudo com boa acústica! Veja os móveis!', acao: 'moveis', rotulo: 'Ver móveis', visual: npcV('#e8b48a', 2, '#6b3e1e', '#d97706'), x: 7, y: 4 },
   ] },
-  arena: { id: 'arena', nome: 'Arena do Contratempo', w: 18, h: 12, piso: '#58416f', parede: '#e5d7f5', npcs: [
-    { nome: 'Mestre Contratempo', fala: 'Contratempo acentua a parte fraca do pulso. Desafie a sombra de outro músico e escolha seu ataque!', acao: 'arena', rotulo: 'Desafiar sombras', visual: npcV('#c68642', 1, '#2b2118', '#7c3aed'), x: 9, y: 5 },
+  arena: { id: 'arena', nome: 'Coliseu dos Compassos', w: 18, h: 12, piso: '#58416f', parede: '#d9c9ad', npcs: [
+    { nome: 'Mestre do Compasso', fala: 'No samba, o surdo marca o pulso; na luta, seu tempo de ataque também decide. Entre e enfrente até cinco sombras por dia!', acao: 'arena', rotulo: 'Entrar no Coliseu', visual: npcV('#c68642', 1, '#2b2118', '#7c3aed'), x: 9, y: 5 },
   ] },
 };
 
@@ -1017,6 +1017,28 @@ function simboloPredio(c: CanvasRenderingContext2D, id: string, cx: number, cy: 
 
 function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Array) {
   const X = p.x * T, Y = p.y * T, W = p.w * T, H = p.h * T;
+  if (p.id === 'arena') {
+    // Arquibancadas elípticas de pedra, pista central e bandeiras em pixel art.
+    const cx = X + W / 2, cy = Y + H / 2 - 5;
+    for (let camada = 0; camada < 5; camada++) {
+      c.fillStyle = ['#4b4545', '#b9aa93', '#e0d2b8', '#8d806e', '#c9b99e'][camada];
+      const rx = W / 2 + 4 - camada * 9, ry = H / 2 - camada * 5;
+      for (let py = -ry; py <= ry; py += 2) {
+        const meio = Math.floor(rx * Math.sqrt(Math.max(0, 1 - py * py / (ry * ry))));
+        c.fillRect(cx - meio, cy + py, meio * 2 + 1, 2);
+      }
+    }
+    c.fillStyle = '#79665c'; c.fillRect(cx - 18, cy + 20, 36, H / 2 - 11);
+    c.fillStyle = '#3e3032'; c.fillRect(cx - 12, Y + H - 19, 24, 19);
+    c.fillStyle = '#d9c9ad'; c.fillRect(cx - 10, Y + H - 17, 20, 3);
+    for (const [bx, cor] of [[X + 9, '#b91c1c'], [X + W - 12, '#1d4ed8']] as const) {
+      c.fillStyle = '#4b3529'; c.fillRect(bx, Y - 14, 2, 31);
+      c.fillStyle = cor; c.fillRect(bx + 2, Y - 13, 13, 9);
+      c.fillStyle = '#fbbf24'; c.fillRect(bx + 3, Y - 11, 9, 2);
+    }
+    for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) solido[y * MW + x] = 1;
+    return;
+  }
   const tel = T * 2 + (p.h > 8 ? T : 0); // altura do telhado (vista de cima/frente)
   const material: Record<string, 'tijolo' | 'madeira' | 'pedra' | 'reboco'> = {
     escola: 'tijolo', ritmo: 'madeira', acordes: 'pedra', observatorio: 'pedra', palco: 'reboco', arena: 'pedra',

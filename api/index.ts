@@ -5778,11 +5778,16 @@ async function startServer() {
         } catch (e: any) { res.status(500).json({ error: 'Erro ao construir' }); }
     });
 
-    // Arena do Contratempo: perfis e duelos são registros novos, sem alterar dados antigos.
-    const diaArena = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Cuiaba', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    // Coliseu: cinco duelos por dia no fuso de Cuiabá; nenhuma alteração nos dados antigos.
+    const diaArena = () => getDateBR();
     const semanaArena = (dia: string) => {
         const d = new Date(`${dia}T12:00:00Z`);
         d.setUTCDate(d.getUTCDate() - ((d.getUTCDay() + 6) % 7));
+        return d.toISOString().slice(0, 10);
+    };
+    const semanaAnteriorArena = (dia: string) => {
+        const d = new Date(`${semanaArena(dia)}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() - 7);
         return d.toISOString().slice(0, 10);
     };
     const pontosArena = async (semana: string) => {
@@ -5795,7 +5800,9 @@ async function startServer() {
         return total;
     };
     const perfisArena = async () => {
-        const todos = await fetchAllRows(() => supabase.from('accordland_arena_perfis').select('id, tipo, ref_id, classe, arma, armaduras').order('id'));
+        let todos: any[];
+        try { todos = await fetchAllRows(() => supabase.from('accordland_arena_perfis').select('id, tipo, ref_id, classe, arma, armaduras, snapshot').order('id')); }
+        catch { todos = await fetchAllRows(() => supabase.from('accordland_arena_perfis').select('id, tipo, ref_id, classe, arma, armaduras').order('id')); }
         const perfis = new Map<string, any>();
         todos.forEach((p: any) => perfis.set(`${p.tipo === 'aluno' ? 'a' : 'p'}${p.ref_id}`, p));
         return perfis;
@@ -5809,80 +5816,81 @@ async function startServer() {
             const arma = String(req.body?.arma || '').slice(0, 60);
             const a = req.body?.armaduras || {};
             const armaduras = Object.fromEntries(['capacete', 'peito', 'botas'].map(k => [k, String(a[k] || '').slice(0, 60)]));
-            const { data: ultimo } = await supabase.from('accordland_arena_perfis').select('classe, arma, armaduras').eq('tipo', eu.tipo).eq('ref_id', eu.id).order('id', { ascending: false }).limit(1).maybeSingle();
-            if (ultimo && ultimo.classe === classe && ultimo.arma === arma && JSON.stringify(ultimo.armaduras) === JSON.stringify(armaduras)) return res.json({ success: true });
-            const { error } = await supabase.from('accordland_arena_perfis').insert({ tipo: eu.tipo, ref_id: eu.id, classe, arma, armaduras });
-            if (error) throw error;
+            const visual = req.body?.visual || {}, atributos = req.body?.atributos || {};
+            const snapshot = {
+                visual: { pele: String(visual.pele || '#c68642').slice(0, 20), cabelo: Number(visual.cabelo) || 0, corCabelo: String(visual.corCabelo || '#33251b').slice(0, 20), camisa: String(visual.camisa || '#7c3aed').slice(0, 20), calca: String(visual.calca || '#352649').slice(0, 20), olhos: Number(visual.olhos) || 0, barba: Number(visual.barba) || 0, costas: String(visual.costas || '').slice(0, 40), armadura: armaduras },
+                classe, arma, armaduras,
+                nivel: Math.max(1, Math.min(999, Number(req.body?.nivel) || 1)),
+                poder: Math.max(0, Math.min(10000000, Number(req.body?.poder) || 0)),
+                atributos: Object.fromEntries(['forca', 'agilidade', 'vida', 'ritmo'].map(k => [k, Math.max(1, Math.min(1000, Number(atributos[k]) || 1))])),
+                niveisArmaduras: Object.fromEntries(Object.entries(req.body?.niveisArmaduras || {}).slice(0, 20).map(([k,v]) => [String(k).slice(0, 60), Math.max(0, Math.min(10, Number(v) || 0))])),
+                skills: (Array.isArray(req.body?.skills) ? req.body.skills : []).slice(0, 2).map((x: any) => String(x).slice(0, 60)),
+            };
+            const { data: ultimo } = await supabase.from('accordland_arena_perfis').select('snapshot').eq('tipo', eu.tipo).eq('ref_id', eu.id).order('id', { ascending: false }).limit(1).maybeSingle();
+            if (ultimo?.snapshot && JSON.stringify(ultimo.snapshot) === JSON.stringify(snapshot)) return res.json({ success: true });
+            const { error } = await supabase.from('accordland_arena_perfis').insert({ tipo: eu.tipo, ref_id: eu.id, classe, arma, armaduras, snapshot });
+            if (error) {
+                // Esquema anterior: salva ao menos o equipamento até a nova coluna existir.
+                const { error: antigo } = await supabase.from('accordland_arena_perfis').insert({ tipo: eu.tipo, ref_id: eu.id, classe, arma, armaduras });
+                if (antigo) throw antigo;
+            }
             res.json({ success: true });
-        } catch (e: any) { res.status(503).json({ error: 'Arena indisponível; progresso local ativo' }); }
+        } catch (e: any) { res.status(503).json({ error: 'Coliseu indisponível; perfil salvo neste aparelho' }); }
     });
     app.get('/api/accordland/arena', async (req: any, res) => {
         try {
             const eu = await quemSouAccord(req);
             if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
-            const dia = diaArena(), semana = semanaArena(dia), perfis = await perfisArena(), pontos = await pontosArena(semana);
+            const dia = diaArena(), semana = semanaArena(dia), anterior = semanaAnteriorArena(dia);
+            const [perfis, pontos, pontosAnteriores] = await Promise.all([perfisArena(), pontosArena(semana), pontosArena(anterior)]);
             const stats = await fetchAllRows(() => supabase.from('accordland_stats').select('tipo, ref_id, nome, nivel, poder').order('ref_id'));
             const jogadores = stats.map((s: any) => {
                 const id = `${s.tipo === 'aluno' ? 'a' : 'p'}${s.ref_id}`, perfil = perfis.get(id);
-                return { id, nome: s.nome, nivel: Number(s.nivel) || 1, poder: Number(s.poder) || 0, classe: perfil?.classe || 'espada', arma: perfil?.arma || '', armaduras: perfil?.armaduras || {}, pontos: pontos.get(id) || 0 };
-            }).filter((j: any) => j.poder > 0 && perfis.has(j.id)).sort((a: any, b: any) => b.pontos - a.pontos || a.id.localeCompare(b.id));
-            const duelosHoje = await fetchAllRows(() => supabase.from('accordland_arena_duelos').select('sombra_tipo, sombra_id').eq('dia', dia).eq('desafiante_tipo', eu.tipo).eq('desafiante_id', eu.id).order('id'));
-            const domingo = new Date(`${dia}T12:00:00Z`).getUTCDay() === 0;
+                const foto = perfil?.snapshot || {};
+                return { id, nome: s.nome, nivel: Number(foto.nivel) || Number(s.nivel) || 1, poder: Number(foto.poder) || Number(s.poder) || 0,
+                    visual: { pele: '#c68642', cabelo: 1, corCabelo: '#33251b', camisa: '#7c3aed', calca: '#352649', olhos: 0, ...(foto.visual || {}) },
+                    classe: perfil?.classe || 'espada', arma: perfil?.arma || '', armaduras: perfil?.armaduras || {},
+                    atributos: foto.atributos || { forca: 1, agilidade: 1, vida: 1, ritmo: 1 },
+                    niveisArmaduras: foto.niveisArmaduras || {}, skills: foto.skills || ['', ''], pontos: pontos.get(id) || 0 };
+            }).sort((a: any, b: any) => b.pontos - a.pontos || a.id.localeCompare(b.id));
+            const duelosHoje = await fetchAllRows(() => supabase.from('accordland_arena_duelos').select('id').eq('dia', dia).eq('desafiante_tipo', eu.tipo).eq('desafiante_id', eu.id).order('id'));
+            const campeao = [...pontosAnteriores].filter(([, valor]) => valor > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
             let premio: any = null;
-            if (domingo) {
-                const campeao = [...pontos].filter(([, valor]) => valor > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-                const meuId = `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`;
-                if (campeao && campeao[0] === meuId) {
-                    const { data: baus } = await supabase.from('accordland_arena_baus').select('montaria_id').eq('semana', semana).eq('dono_tipo', eu.tipo).eq('dono_id', eu.id).limit(1);
-                    premio = { semana, aberto: Boolean(baus?.length), montaria: baus?.[0]?.montaria_id || null };
-                }
+            if (campeao?.[0] === `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`) {
+                const { data: baus } = await supabase.from('accordland_arena_baus').select('montaria_id').eq('semana', anterior).eq('dono_tipo', eu.tipo).eq('dono_id', eu.id).limit(1);
+                premio = { semana: anterior, aberto: Boolean(baus?.length), montaria: baus?.[0]?.montaria_id || null };
             }
             const conquistas = await fetchAllRows(() => supabase.from('accordland_arena_baus').select('montaria_id').eq('dono_tipo', eu.tipo).eq('dono_id', eu.id).not('montaria_id', 'is', null).order('id'));
-            res.json({ meuId: `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`, jogadores, duelosHoje: duelosHoje.map((d: any) => `${d.sombra_tipo === 'aluno' ? 'a' : 'p'}${d.sombra_id}`), premio, semana, montarias: conquistas.map((b: any) => b.montaria_id) });
-        } catch (e: any) { res.status(503).json({ error: 'Arena indisponível; progresso local ativo' }); }
+            res.json({ meuId: `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`, jogadores, desafiosHoje: duelosHoje.length, premio, semana, montarias: conquistas.map((b: any) => b.montaria_id) });
+        } catch (e: any) { res.status(503).json({ error: 'Coliseu indisponível; progresso local ativo' }); }
     });
     app.post('/api/accordland/arena/duelo', async (req: any, res) => {
         try {
             const eu = await quemSouAccord(req);
             if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
-            if (new Date(`${diaArena()}T12:00:00Z`).getUTCDay() === 0) return res.status(400).json({ error: 'Domingo é dia de abrir os Baús da Arena; novos duelos na segunda' });
             const alvo = /^([ap])(\d{1,10})$/.exec(String(req.body?.alvo || ''));
-            if (!alvo) return res.status(400).json({ error: 'Sombra inválida' });
+            if (!alvo || typeof req.body?.venceu !== 'boolean') return res.status(400).json({ error: 'Resultado inválido' });
             const sombraTipo = alvo[1] === 'a' ? 'aluno' : 'professor', sombraId = Number(alvo[2]);
             if (sombraTipo === eu.tipo && sombraId === eu.id) return res.status(400).json({ error: 'Escolha outro músico' });
-            const { data: meu } = await supabase.from('accordland_stats').select('poder, nivel').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
-            const { data: sombra } = await supabase.from('accordland_stats').select('poder, nivel').eq('tipo', sombraTipo).eq('ref_id', sombraId).maybeSingle();
+            const { data: meu } = await supabase.from('accordland_stats').select('poder').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            const { data: sombra } = await supabase.from('accordland_stats').select('poder').eq('tipo', sombraTipo).eq('ref_id', sombraId).maybeSingle();
             if (!meu || !sombra) return res.status(404).json({ error: 'Sombra ainda não disponível' });
-            const estilos = ['pulso', 'sincopa', 'contratempo'];
-            const jogadas = Array.isArray(req.body?.jogadas) ? req.body.jogadas.slice(0, 3) : [];
-            if (jogadas.length !== 3 || jogadas.some((x: any) => !estilos.includes(x))) return res.status(400).json({ error: 'Escolha três ataques musicais' });
-            let vidaEu = 100, vidaSombra = 100;
-            const turnos = jogadas.map((j: string) => {
-                const resposta = estilos[Math.floor(Math.random() * 3)];
-                const vantagem = (estilos.indexOf(j) + 1) % 3 === estilos.indexOf(resposta) ? 1.35 : j === resposta ? 1 : .72;
-                const forca = Math.max(.55, Math.min(1.55, Math.sqrt((Number(meu.poder) + 100) / (Number(sombra.poder) + 100))));
-                vidaSombra -= Math.round(27 * vantagem * forca);
-                vidaEu -= Math.round(27 * (2 - vantagem) / forca);
-                return { seu: j, sombra: resposta, dano: Math.round(27 * vantagem * forca) };
-            });
-            const venceu = vidaSombra <= vidaEu;
+            const venceu = req.body.venceu, pontos = venceu ? Math.max(15, Math.min(30, Math.round(20 + 10 * (Number(sombra.poder) - Number(meu.poder)) / Math.max(100, Number(meu.poder))))) : 0;
             const dia = diaArena();
-            const { error } = await supabase.from('accordland_arena_duelos').insert({ semana: semanaArena(dia), dia, desafiante_tipo: eu.tipo, desafiante_id: eu.id, sombra_tipo: sombraTipo, sombra_id: sombraId, venceu, pontos: venceu ? 25 : 0 });
-            if (error?.code === '23505') return res.status(409).json({ error: 'Você já enfrentou esta sombra hoje' });
+            const { data: registrado, error } = await supabase.rpc('registrar_duelo_coliseu', { p_dia: dia, p_semana: semanaArena(dia), p_tipo: eu.tipo, p_id: eu.id, p_sombra_tipo: sombraTipo, p_sombra_id: sombraId, p_venceu: venceu, p_pontos: pontos });
             if (error) throw error;
-            res.json({ venceu, pontos: venceu ? 25 : 0, turnos });
+            if (!registrado) return res.status(409).json({ error: 'Os cinco desafios de hoje terminaram' });
+            res.json({ venceu, pontos });
         } catch (e: any) { res.status(503).json({ error: 'Duelo indisponível; tente novamente' }); }
     });
     app.post('/api/accordland/arena/bau', async (req: any, res) => {
         try {
             const eu = await quemSouAccord(req);
             if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
-            const dia = diaArena(), domingo = new Date(`${dia}T12:00:00Z`).getUTCDay() === 0;
-            if (!domingo) return res.status(400).json({ error: 'Os Baús da Arena abrem no domingo' });
-            const semana = semanaArena(dia);
+            const semana = semanaAnteriorArena(diaArena());
             const pontos = await pontosArena(semana);
             const campeao = [...pontos].filter(([, valor]) => valor > 0).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0];
-            if (!campeao || campeao[0] !== `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`) return res.status(403).json({ error: 'Baú reservado ao líder desta semana' });
+            if (!campeao || campeao[0] !== `${eu.tipo === 'aluno' ? 'a' : 'p'}${eu.id}`) return res.status(403).json({ error: 'Baú reservado ao líder da semana anterior' });
             const montarias = ['corcel_baiao', 'lobo_sincopa', 'cervo_bossa'];
             const montaria = Math.random() < .16 ? montarias[Math.floor(Math.random() * montarias.length)] : null;
             const { error } = await supabase.from('accordland_arena_baus').insert({ semana, dono_tipo: eu.tipo, dono_id: eu.id, montaria_id: montaria });

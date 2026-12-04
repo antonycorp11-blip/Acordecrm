@@ -203,6 +203,7 @@ import {
 import { ModalRanking } from './ModalRanking';
 import { ModalArena } from './ModalArena';
 import { CHAVE_APELIDO, ModalNovoNome, buscarApelidoServidor, lerApelidoLocal } from './ModalNovoNome';
+import { registrarPerfilArena, type FotoArena } from './arena';
 import { HudAccordLand, type BannerRegiao, type LotePertoHud, type PortalPertoHud } from './HudAccordLand';
 import {
   RECURSOS_MAPA,
@@ -6324,6 +6325,19 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
   const meuIdArena = meuDonoRankingRef.current || String(rankings.poder.find(r => r.nome === (nomeJogador || salvo?.nome))?.id || `local_${nomeJogador || salvo?.nome || 'musico'}`);
+  const perfilArena: FotoArena = {
+    visual: visualEquip, classe: hud.classe || 'espada', nivel: hud.nivel,
+    poder: calcularPoder({ nivel: hud.nivel, atributos: hud.atributos, arma: armaEquipadaDef, armadurasEquipadas: armadurasEquipadasHud }),
+    atributos: hud.atributos, arma: hud.armaEquipada || '', armaduras: armadurasEquipadasHud as Record<string, string>,
+    niveisArmaduras: (() => { try { return JSON.parse(localStorage.getItem(CHAVE) || '{}').niveisArmaduras || {}; } catch { return {}; } })(),
+    skills: [skillsEquipadasDef[0].id, skillsEquipadasDef[1].id],
+  };
+  const perfilArenaJson = JSON.stringify(perfilArena);
+  useEffect(() => {
+    if (!salvo || !meuIdArena) return;
+    const timer = window.setTimeout(() => { void registrarPerfilArena(JSON.parse(perfilArenaJson), meuIdArena); }, 700);
+    return () => window.clearTimeout(timer);
+  }, [meuIdArena, perfilArenaJson]);
   const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
@@ -6562,7 +6576,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       {abrirArena && <ModalArena
         ranking={rankings.poder}
         meuId={meuIdArena}
-        perfil={{ classe: hud.classe || 'espada', arma: hud.armaEquipada || '', armaduras: armadurasEquipadasHud as Record<string, string> }}
+        perfil={perfilArena}
         onMoedas={q => comandos.current?.ganhar(0, q)}
         onMontaria={id => { if (concederMontaria(id)) mostrarAviso(`Montaria rara: ${MONTARIAS[id].nome}. ${MONTARIAS[id].descricao}`); }}
         onRanking={() => { setAbrirArena(false); setAbaRanking('arena'); setAbrirRanking(true); }}
