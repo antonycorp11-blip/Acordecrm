@@ -43,25 +43,25 @@ const DURACAO_EFEITO: Record<string, number> = {
   nota: 0.26,
   onda: 0.45,
   // novas skills de classe
-  corte_staccato: 0.3,
-  laminas_oitava: 0.42,
-  escudo_fermata: 0.52,
-  golpe_fortissimo: 0.38,
-  tempestade_clave: 0.48,
-  flecha_harmonica: 0.3,
-  chuva_notas: 0.32,
-  armadilha_acorde: 0.6,
-  disparo_crescendo: 0.36,
-  orbe_melodia: 0.32,
-  canto_curativo: 0.55,
-  eco_arcano: 0.6,
-  falsete_astral: 0.45,
-  coro_celestial: 0.52,
+  corte_staccato: 0.39,
+  laminas_oitava: 0.55,
+  escudo_fermata: 0.68,
+  golpe_fortissimo: 0.49,
+  tempestade_clave: 0.62,
+  flecha_harmonica: 0.39,
+  chuva_notas: 0.42,
+  armadilha_acorde: 0.78,
+  disparo_crescendo: 0.47,
+  orbe_melodia: 0.42,
+  canto_curativo: 0.72,
+  eco_arcano: 0.78,
+  falsete_astral: 0.59,
+  coro_celestial: 0.68,
   impacto_bumbo: 0.36,
-  batida_sismica: 0.38,
-  ritmo_ferro: 0.52,
-  solo_trovao: 0.6,
-  terremoto_compasso: 0.58,
+  batida_sismica: 0.49,
+  ritmo_ferro: 0.68,
+  solo_trovao: 0.78,
+  terremoto_compasso: 0.75,
 };
 
 const COR_EFEITO: Record<string, string> = {
@@ -125,6 +125,73 @@ function desenharNota(c: CanvasRenderingContext2D, x: number, y: number, tam: nu
   c.beginPath(); c.ellipse(x, y, tam, tam * 0.7, -0.4, 0, Math.PI * 2); c.fill();
   c.fillRect(x + tam * 0.55, y - tam * 2.7, Math.max(1, tam * 0.38), tam * 2.6);
   c.fillRect(x + tam * 0.7, y - tam * 2.7, tam * 1.1, Math.max(1, tam * 0.4));
+}
+
+// ---------- ajudantes de efeitos (leves: só retângulos, arcos e linhas) ----------
+const ease = (t: number) => 1 - Math.pow(1 - Math.max(0, Math.min(1, t)), 3);
+function brilhoChao(c: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string, a: number) {
+  if (a <= 0.01) return;
+  c.globalAlpha = Math.min(1, a) * 0.6; c.fillStyle = cor;
+  c.beginPath(); c.ellipse(x, y + 2, r, r * 0.38, 0, 0, 6.28); c.fill();
+}
+function lamina(c: CanvasRenderingContext2D, x: number, y: number, r: number, ang: number, abertura: number, a: number, cor: string, larg: number) {
+  c.globalAlpha = Math.min(1, a); c.strokeStyle = cor; c.lineCap = 'round';
+  for (let i = 0; i < 3; i++) {
+    c.lineWidth = Math.max(1, larg - i * 1.3);
+    c.beginPath(); c.arc(x, y, r - i * 2.5, ang - abertura * (1 - i * 0.18), ang + abertura * (1 - i * 0.18)); c.stroke();
+  }
+}
+function poligono(c: CanvasRenderingContext2D, x: number, y: number, r: number, lados: number, rot: number) {
+  c.beginPath();
+  for (let i = 0; i <= lados; i++) { const a = rot + (i / lados) * 6.283 - 1.5708; const px = x + Math.cos(a) * r, py = y + Math.sin(a) * r; if (i) c.lineTo(px, py); else c.moveTo(px, py); }
+  c.closePath();
+}
+function losango(c: CanvasRenderingContext2D, x: number, y: number, comp: number, larg: number, rot: number, cor: string, borda: string, a: number) {
+  c.save(); c.translate(x, y); c.rotate(rot); c.globalAlpha = Math.min(1, a);
+  c.fillStyle = borda; c.beginPath(); c.moveTo(0, -comp - 1); c.lineTo(larg + 1, 0); c.lineTo(0, comp + 1); c.lineTo(-larg - 1, 0); c.closePath(); c.fill();
+  c.fillStyle = cor; c.beginPath(); c.moveTo(0, -comp); c.lineTo(larg, 0); c.lineTo(0, comp); c.lineTo(-larg, 0); c.closePath(); c.fill();
+  c.restore();
+}
+function estrela4(c: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string, halo: string, a: number) {
+  c.globalAlpha = Math.min(1, a) * 0.45; c.fillStyle = halo; c.beginPath(); c.arc(x, y, r * 0.9, 0, 6.28); c.fill();
+  c.globalAlpha = Math.min(1, a); c.fillStyle = cor;
+  c.beginPath(); c.moveTo(x, y - r); c.lineTo(x + r * 0.22, y - r * 0.22); c.lineTo(x + r, y); c.lineTo(x + r * 0.22, y + r * 0.22);
+  c.lineTo(x, y + r); c.lineTo(x - r * 0.22, y + r * 0.22); c.lineTo(x - r, y); c.lineTo(x - r * 0.22, y - r * 0.22); c.closePath(); c.fill();
+}
+// número pseudo-aleatório estável (sem guardar estado por efeito)
+const rnd = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+function relampago(c: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, semente: number, cor: string, halo: string, a: number) {
+  const pts: [number, number][] = [[x1, y1]];
+  const passos = 6;
+  for (let i = 1; i < passos; i++) { const t = i / passos; pts.push([x1 + (x2 - x1) * t + (rnd(semente * 7 + i) - 0.5) * 14, y1 + (y2 - y1) * t]); }
+  pts.push([x2, y2]);
+  c.lineJoin = 'round'; c.lineCap = 'round';
+  for (const [larg, cr, al] of [[6, halo, 0.45], [2.2, cor, 1]] as [number, string, number][]) {
+    c.globalAlpha = Math.min(1, a) * al; c.strokeStyle = cr; c.lineWidth = larg;
+    c.beginPath(); pts.forEach(([px, py], i) => (i ? c.lineTo(px, py) : c.moveTo(px, py))); c.stroke();
+  }
+}
+function rachaduras(c: CanvasRenderingContext2D, x: number, y: number, r: number, cor: string, a: number, semente: number) {
+  c.globalAlpha = Math.min(1, a) * 0.85; c.strokeStyle = '#1b1310'; c.lineWidth = 2;
+  for (let i = 0; i < 5; i++) {
+    const ang = i * 1.256 + rnd(semente + i) * 0.6;
+    c.beginPath(); c.moveTo(x, y);
+    c.lineTo(x + Math.cos(ang) * r * 0.5, y + Math.sin(ang) * r * 0.25 + 1);
+    c.lineTo(x + Math.cos(ang + 0.25) * r, y + Math.sin(ang + 0.25) * r * 0.45);
+    c.stroke();
+  }
+  c.globalAlpha = Math.min(1, a) * 0.6; c.strokeStyle = cor; c.lineWidth = 1;
+  for (let i = 0; i < 5; i++) { const ang = i * 1.256 + rnd(semente + i) * 0.6; c.beginPath(); c.moveTo(x, y - 1); c.lineTo(x + Math.cos(ang) * r * 0.5, y + Math.sin(ang) * r * 0.25); c.stroke(); }
+}
+function faiscas(c: CanvasRenderingContext2D, ef: EfeitoVisual, a: number, inv: number, n: number, alcance: number, ang: number, abertura: number) {
+  const qtd = modoBonito ? n : Math.ceil(n / 2);
+  for (let i = 0; i < qtd; i++) {
+    const aa = ang + (rnd(ef.x + i * 3.1) - 0.5) * 2 * abertura;
+    const d = 8 + ease(inv) * alcance * (0.6 + rnd(ef.y + i) * 0.6);
+    const px = ef.x + Math.cos(aa) * d, py = ef.y - 8 + Math.sin(aa) * d;
+    c.globalAlpha = Math.min(1, a); c.fillStyle = i % 3 === 0 ? '#ffffff' : ef.cor;
+    c.fillRect(px - 1.5, py - 1.5, 3, 3);
+  }
 }
 
 export function criarEfeitoVisual(
@@ -234,95 +301,119 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
     case 'corte_staccato':
     case 'golpe_fortissimo':
     case 'batida_sismica': {
-      const r = 14 + inv * (ef.tipo === 'corte_staccato' ? 38 : 48);
-      c.globalAlpha = p * 0.4;
+      // Cortes em leque: 3 lâminas de luz que abrem em sequência + rastro de velocidade
+      const forte = ef.tipo !== 'corte_staccato';
+      const alcance = forte ? 58 : 46;
+      const r = 12 + ease(inv) * alcance;
+      brilhoChao(c, ef.x + ef.dx * r * 0.5, ef.y + ef.dy * r * 0.5, r * 0.9, ef.cor, p * 0.35);
+      c.globalAlpha = p * 0.32;
       c.fillStyle = ef.cor;
-      c.beginPath();
-      c.moveTo(ef.x, ef.y - 8);
-      c.arc(ef.x, ef.y - 8, r, ang - 1.0, ang + 1.0);
-      c.closePath();
-      c.fill();
-      c.globalAlpha = p * 0.95;
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r, ang - 1.0, ang + 1.0);
-      c.stroke();
+      c.beginPath(); c.moveTo(ef.x, ef.y - 8); c.arc(ef.x, ef.y - 8, r, ang - 1.05, ang + 1.05); c.closePath(); c.fill();
+      for (let k = 0; k < 3; k++) {
+        const atraso = k * 0.12;
+        const q = Math.max(0, Math.min(1, (inv - atraso) / 0.6));
+        if (q <= 0) continue;
+        const rr = 10 + ease(q) * alcance * (1 - k * 0.12);
+        lamina(c, ef.x, ef.y - 8, rr, ang + (k - 1) * 0.18, 0.95 - k * 0.12, p, k === 0 ? '#ffffff' : ef.cor, forte ? 5 - k : 4 - k);
+      }
+      faiscas(c, ef, p, inv, forte ? 10 : 7, alcance, ang, 1.0);
+      if (forte && inv > 0.35) rachaduras(c, ef.x + ef.dx * 26, ef.y + ef.dy * 26, 30 * ease(inv), ef.cor, p, ef.x);
       break;
     }
 
     case 'laminas_oitava':
     case 'falsete_astral':
     case 'terremoto_compasso': {
-      const r = 14 + inv * (ef.tipo === 'terremoto_compasso' ? 68 : 54);
-      c.globalAlpha = p * 0.32;
-      c.fillStyle = ef.cor;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
-      c.fill();
-      c.globalAlpha = p;
-      c.strokeStyle = ef.cor;
-      c.lineWidth = 4;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
-      c.stroke();
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r * 0.72, 0, 6.28);
-      c.stroke();
+      // Anel que expande com lâminas/estrelas girando em volta
+      const max = ef.tipo === 'terremoto_compasso' ? 74 : 60;
+      const r = 14 + ease(inv) * max;
+      brilhoChao(c, ef.x, ef.y, r, ef.cor, p * 0.4);
+      c.globalAlpha = p * 0.18; c.fillStyle = ef.cor;
+      c.beginPath(); c.arc(ef.x, ef.y - 8, r, 0, 6.28); c.fill();
+      c.globalAlpha = p; c.strokeStyle = ef.cor; c.lineWidth = 4;
+      c.beginPath(); c.arc(ef.x, ef.y - 8, r, 0, 6.28); c.stroke();
+      c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(ef.x, ef.y - 8, r * 0.78, 0, 6.28); c.stroke();
+      const n = modoBonito ? 10 : 6;
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * 6.28 + inv * 5;
+        const bx = ef.x + Math.cos(a) * r * 0.9, by = ef.y - 8 + Math.sin(a) * r * 0.9;
+        if (ef.tipo === 'laminas_oitava') losango(c, bx, by, 7, 3, a + 1.57, '#e0f2fe', ef.cor, p);
+        else if (ef.tipo === 'falsete_astral') estrela4(c, bx, by, 5 + Math.sin(inv * 20 + i) * 1.5, '#ffffff', ef.cor, p);
+        else { c.globalAlpha = p; c.fillStyle = i % 2 ? '#fde68a' : '#a16207'; c.fillRect(bx - 3, by - 2, 6, 4); }
+      }
+      if (ef.tipo === 'terremoto_compasso') rachaduras(c, ef.x, ef.y, r * 0.95, ef.cor, p, ef.y);
       break;
     }
 
     case 'escudo_fermata':
     case 'canto_curativo':
     case 'ritmo_ferro': {
-      const r = 12 + inv * 40;
-      c.globalAlpha = p * 0.28;
-      c.fillStyle = '#4ade80';
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
-      c.fill();
-      c.globalAlpha = p;
-      c.strokeStyle = '#bbf7d0';
-      c.lineWidth = 3;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 8, r, 0, 6.28);
-      c.stroke();
+      // Bolha protetora hexagonal pulsando + sinais subindo (cura) ou faixas (escudo)
+      const r = 16 + ease(Math.min(1, inv * 2.2)) * 22 + Math.sin(inv * 18) * 1.5;
+      const cor = ef.cor;
+      brilhoChao(c, ef.x, ef.y, r * 1.2, cor, p * 0.45);
+      c.globalAlpha = p * 0.22; c.fillStyle = cor;
+      poligono(c, ef.x, ef.y - 10, r, 6, inv * 0.8); c.fill();
+      c.globalAlpha = p; c.strokeStyle = '#ffffff'; c.lineWidth = 2.5;
+      poligono(c, ef.x, ef.y - 10, r, 6, inv * 0.8); c.stroke();
+      c.strokeStyle = cor; c.lineWidth = 1.5;
+      poligono(c, ef.x, ef.y - 10, r * 0.72, 6, -inv * 0.8); c.stroke();
+      const n = modoBonito ? 7 : 4;
+      for (let i = 0; i < n; i++) {
+        const fase = (inv * 1.4 + i / n) % 1;
+        const sx = ef.x + Math.sin(i * 2.3) * r * 0.7;
+        const sy = ef.y - 4 - fase * 34;
+        c.globalAlpha = p * (1 - fase);
+        if (ef.tipo === 'canto_curativo') { c.fillStyle = '#bbf7d0'; c.fillRect(sx - 1, sy - 4, 2, 8); c.fillRect(sx - 4, sy - 1, 8, 2); }
+        else if (ef.tipo === 'escudo_fermata') desenharNota(c, sx, sy, 2, '#ecfeff');
+        else { c.fillStyle = '#d9f99d'; c.fillRect(sx - 3, sy - 1, 6, 2); }
+      }
       break;
     }
 
     case 'disparo_crescendo': {
+      // Raio de energia: brilho largo + núcleo + anéis correndo + clarão na ponta
       const len = 135;
-      const x1 = ef.x + ef.dx * 8;
-      const y1 = ef.y - 10 + ef.dy * 8;
-      const x2 = x1 + ef.dx * len;
-      const y2 = y1 + ef.dy * len;
-      c.globalAlpha = p * 0.9;
-      c.strokeStyle = ef.cor;
-      c.lineWidth = 9 * p + 2;
+      const x1 = ef.x + ef.dx * 8, y1 = ef.y - 10 + ef.dy * 8;
+      const x2 = x1 + ef.dx * len, y2 = y1 + ef.dy * len;
       c.lineCap = 'round';
-      c.beginPath();
-      c.moveTo(x1, y1);
-      c.lineTo(x2, y2);
-      c.stroke();
-      c.strokeStyle = '#fef08a';
-      c.lineWidth = 3 * p + 1;
-      c.beginPath();
-      c.moveTo(x1, y1);
-      c.lineTo(x2, y2);
-      c.stroke();
+      c.globalAlpha = p * 0.35; c.strokeStyle = ef.cor; c.lineWidth = 18 * p + 4;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      c.globalAlpha = p * 0.95; c.lineWidth = 8 * p + 2;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      c.strokeStyle = '#fff7cc'; c.lineWidth = 3 * p + 1;
+      c.beginPath(); c.moveTo(x1, y1); c.lineTo(x2, y2); c.stroke();
+      const nx = -ef.dy, ny = ef.dx;
+      for (let i = 0; i < 4; i++) {
+        const t = ((inv * 2.5 + i / 4) % 1);
+        const cx = x1 + (x2 - x1) * t, cy = y1 + (y2 - y1) * t;
+        c.globalAlpha = p * (1 - t * 0.5); c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
+        c.beginPath(); c.ellipse(cx, cy, 3, 9 * p + 3, Math.atan2(ny, nx), 0, 6.28); c.stroke();
+      }
+      estrela4(c, x2, y2, 9 + Math.sin(inv * 30) * 3, '#ffffff', ef.cor, p);
+      estrela4(c, x1, y1, 6, '#ffffff', ef.cor, p);
       break;
     }
 
     case 'tempestade_clave':
     case 'coro_celestial': {
-      const dist = 10 + inv * 56;
-      c.globalAlpha = p;
-      c.fillStyle = ef.cor;
-      for (let i = 0; i < 8; i++) {
-        const a = i * (Math.PI / 4) + inv * 0.6;
-        c.fillRect(ef.x + Math.cos(a) * dist - 3, ef.y - 10 + Math.sin(a) * dist - 3, 6, 6);
+      // Tempestade: raios caindo em volta. Coro: colunas de luz descendo do céu.
+      const dist = 14 + ease(inv) * 52;
+      brilhoChao(c, ef.x, ef.y, dist + 10, ef.cor, p * 0.4);
+      const n = modoBonito ? 8 : 6;
+      for (let i = 0; i < n; i++) {
+        const a = i * (6.28 / n) + inv * 0.8;
+        const bx = ef.x + Math.cos(a) * dist, by = ef.y - 4 + Math.sin(a) * dist * 0.75;
+        const vis = Math.sin((inv * 3 + i * 0.37) * Math.PI);
+        if (vis <= 0) continue;
+        if (ef.tipo === 'tempestade_clave') relampago(c, bx, by - 70, bx, by, i + Math.floor(inv * 8), '#fef9c3', ef.cor, p * vis);
+        else {
+          c.globalAlpha = p * vis * 0.5; c.fillStyle = ef.cor; c.fillRect(bx - 4, by - 70, 8, 70);
+          c.globalAlpha = p * vis; c.fillStyle = '#ffffff'; c.fillRect(bx - 1.5, by - 70, 3, 70);
+        }
+        c.globalAlpha = p * vis; c.strokeStyle = '#ffffff'; c.lineWidth = 1.5;
+        c.beginPath(); c.ellipse(bx, by, 7, 3, 0, 0, 6.28); c.stroke();
       }
       break;
     }
@@ -330,13 +421,27 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
     case 'flecha_harmonica':
     case 'chuva_notas':
     case 'orbe_melodia': {
-      const dist = 10 + inv * 62;
+      // Projéteis viram notas brilhantes com rastro
+      const dist = 10 + ease(inv) * 66;
       const spreads = ef.tipo === 'chuva_notas' ? [-0.36, -0.18, 0, 0.18, 0.36] : ef.tipo === 'orbe_melodia' ? [-0.25, 0, 0.25] : [0];
-      c.globalAlpha = p;
-      c.fillStyle = ef.cor;
-      spreads.forEach(sp => {
+      spreads.forEach((sp, k) => {
         const a = ang + sp;
-        c.fillRect(ef.x + Math.cos(a) * dist - 3, ef.y - 10 + Math.sin(a) * dist - 3, 6, 6);
+        const px = ef.x + Math.cos(a) * dist, py = ef.y - 10 + Math.sin(a) * dist + Math.sin(inv * 14 + k) * 2;
+        for (let t = 1; t <= 4; t++) {
+          c.globalAlpha = p * (0.5 - t * 0.1); c.fillStyle = ef.cor;
+          c.fillRect(px - Math.cos(a) * t * 6 - 2, py - Math.sin(a) * t * 6 - 2, 4, 4);
+        }
+        if (ef.tipo === 'orbe_melodia') {
+          c.globalAlpha = p * 0.4; c.fillStyle = ef.cor; c.beginPath(); c.arc(px, py, 8, 0, 6.28); c.fill();
+          c.globalAlpha = p; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(px, py, 3.5, 0, 6.28); c.fill();
+        } else if (ef.tipo === 'flecha_harmonica') {
+          c.globalAlpha = p; c.strokeStyle = '#fff7cc'; c.lineWidth = 3; c.lineCap = 'round';
+          c.beginPath(); c.moveTo(px - Math.cos(a) * 16, py - Math.sin(a) * 16); c.lineTo(px, py); c.stroke();
+          estrela4(c, px, py, 6, '#ffffff', ef.cor, p);
+        } else {
+          c.globalAlpha = p; desenharNota(c, px, py, 3, '#ffffff');
+          c.globalAlpha = p * 0.8; desenharNota(c, px + 0.5, py + 0.5, 2.2, ef.cor);
+        }
       });
       break;
     }
@@ -344,18 +449,23 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
     case 'armadilha_acorde':
     case 'eco_arcano':
     case 'solo_trovao': {
-      const r = 34 + Math.sin(inv * 16) * 5;
-      c.globalAlpha = p * 0.32;
-      c.fillStyle = ef.cor;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 6, r, 0, 6.28);
-      c.fill();
-      c.globalAlpha = p * 0.9;
-      c.strokeStyle = '#ffffff';
-      c.lineWidth = 2;
-      c.beginPath();
-      c.arc(ef.x, ef.y - 6, r, 0, 6.28);
-      c.stroke();
+      // Círculo rúnico girando no chão; trovão cai no centro
+      const r = 30 + Math.sin(inv * 16) * 3;
+      brilhoChao(c, ef.x, ef.y, r * 1.1, ef.cor, p * 0.5);
+      c.save();
+      c.translate(ef.x, ef.y - 4); c.scale(1, 0.62);
+      c.globalAlpha = p * 0.25; c.fillStyle = ef.cor; c.beginPath(); c.arc(0, 0, r, 0, 6.28); c.fill();
+      c.globalAlpha = p; c.strokeStyle = '#ffffff'; c.lineWidth = 2;
+      c.beginPath(); c.arc(0, 0, r, 0, 6.28); c.stroke();
+      c.strokeStyle = ef.cor; c.lineWidth = 1.5;
+      c.beginPath(); c.arc(0, 0, r * 0.7, 0, 6.28); c.stroke();
+      c.rotate(inv * 4);
+      poligono(c, 0, 0, r * 0.7, 3, 0); c.stroke();
+      poligono(c, 0, 0, r * 0.7, 3, Math.PI); c.stroke();
+      for (let i = 0; i < 8; i++) { const a = i * 0.785; c.fillStyle = '#ffffff'; c.fillRect(Math.cos(a) * r * 0.86 - 1.5, Math.sin(a) * r * 0.86 - 1.5, 3, 3); }
+      c.restore();
+      if (ef.tipo === 'solo_trovao' && Math.floor(inv * 10) % 3 !== 2) relampago(c, ef.x, ef.y - 90, ef.x, ef.y - 6, Math.floor(inv * 12), '#ffffff', ef.cor, p);
+      if (ef.tipo === 'eco_arcano') for (let k = 0; k < 2; k++) { const rr = ((inv * 1.8 + k * 0.5) % 1) * r * 1.4; c.globalAlpha = p * (1 - rr / (r * 1.4)); c.strokeStyle = ef.cor; c.lineWidth = 2; c.beginPath(); c.ellipse(ef.x, ef.y - 4, rr, rr * 0.62, 0, 0, 6.28); c.stroke(); }
       break;
     }
 
@@ -555,7 +665,8 @@ export function desenharEfeitoVisual(c: CanvasRenderingContext2D, ef: EfeitoVisu
         const a = ang + sp;
         const px = ef.x + Math.cos(a) * dist;
         const py = ef.y - 10 + Math.sin(a) * dist;
-        c.fillRect(px - 3, py - 3, 6, 6);
+        c.globalAlpha = p * 0.4; c.fillStyle = ef.cor; c.fillRect(px - ef.dx * 8 - 2, py - ef.dy * 8 - 2, 4, 4);
+        c.globalAlpha = p; desenharNota(c, px, py, 2.8, '#ffffff'); desenharNota(c, px + 0.6, py + 0.4, 2, ef.cor);
       });
       break;
     }
