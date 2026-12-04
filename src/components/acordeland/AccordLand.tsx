@@ -101,6 +101,7 @@ import {
 } from './ModalGrupo';
 import { obterCicloDiaNoite } from './ciclo';
 import { criarCanalOnline } from './online';
+import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
   carregarMissoes,
@@ -446,6 +447,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   });
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
   const [online, setOnline] = useState(1);
+  const miniEstadoRef = useRef<() => EstadoMiniMapa | null>(() => null);
+  const obterMiniEstado = useRef(() => miniEstadoRef.current()).current;
   const [hud, setHud] = useState<HudEstado>(() => {
     const s = normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit);
     const nivel = s?.nivel || 1;
@@ -1373,6 +1376,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const canal = criarCanalOnline();
+    // presença: lista de TODOS os jogadores online (de qualquer cena), enviada pelo servidor
+    let presenca: JogadorOnline[] = [];
+    canal.on('broadcast', { event: 'presenca' }, ({ payload }: { payload: any }) => {
+      presenca = Array.isArray(payload?.lista) ? payload.lista.filter((o: any) => o && typeof o.id === 'string') : [];
+    });
+    const pedirPresenca = () => { try { canal.send({ type: 'broadcast', event: 'presenca?', payload: {} }); } catch { /* */ } };
+    const timerPresencaIni = window.setTimeout(pedirPresenca, 1500);
+    const timerPresenca = window.setInterval(pedirPresenca, 5000);
 
     // Envio econômico: máx ~4.5x/s (220ms) quando muda; parado 1x a cada 3s (3000ms)
     let ultimoEnvio = 0, ultimaPos = '';
@@ -3147,6 +3158,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       atualizarHudAgora();
     };
 
+    miniEstadoRef.current = () => ({
+      cenaId: cena.id,
+      mapa: cena.mapa,
+      larguraPx: cena.w * T,
+      alturaPx: cena.h * T,
+      eu: { x: p.x, y: p.y },
+      meuId,
+      pertos: Array.from(outros.entries()).filter(([, o]) => o.cena === cena.id).map(([id, o]) => ({ id, x: o.x, y: o.y, grupo: ehDoGrupo(id) })),
+      online: presenca,
+      grupo: grupoMembros,
+    });
     comandos.current = {
       entrar: (pr: Predio) => {
         if (trocaCenaCd > 0) return;
@@ -5079,7 +5101,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const def = maisPerto ? RECURSOS_MAPA[maisPerto.tipo] : null;
           setRecursoPerto(prev => (def ? (prev && prev.nome === def.nome ? prev : { icone: def.icone, nome: def.nome }) : null));
         }
-        setPorta(portaAtual); setPortalPerto(portalPertoAtual); setLotePerto(lotePertoAtual); setNpc(npcAtual); setTelaoPerto(telaoPertoAtual); setOnline(1 + outros.size);
+        setPorta(portaAtual); setPortalPerto(portalPertoAtual); setLotePerto(lotePertoAtual); setNpc(npcAtual); setTelaoPerto(telaoPertoAtual); setOnline(Math.max(1 + outros.size, 1 + presenca.filter(o => o.id !== meuId).length));
         const listaOnline: JogadorOnlineItem[] = [];
         outros.forEach((o, id) => {
           const localNome = o.cena === 'vila'
@@ -5166,6 +5188,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
         canal.send({ type: 'broadcast', event: 'sai', payload: { id: meuId } });
       } catch { /* */ }
+      window.clearTimeout(timerPresencaIni); window.clearInterval(timerPresenca); miniEstadoRef.current = () => null;
       canal.fechar();
       cancelAnimationFrame(raf);
       if (debounceSalvarLoteTimer) {
@@ -5405,6 +5428,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         </div>
       ))}
 
+      {!criando && !retrato && (
+        <MiniMapa
+          obterEstado={obterMiniEstado}
+          nomeCena={(id: string) => id === 'vila' ? 'Cidade' : (LANDS as Record<string, { nome: string }>)[id]?.nome || SALAS[id]?.nome || (id.startsWith('casa_') ? 'Dentro de uma casa' : 'Accord Land')}
+          onConvidar={(id: string) => comandos.current?.convidarGrupo(id)}
+        />
+      )}
       <HudAccordLand
         recursoPerto={recursoPerto}
         nomeJogador={salvo?.nome || nomeJogador || 'Músico'}
