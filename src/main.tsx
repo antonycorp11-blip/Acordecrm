@@ -1,6 +1,7 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
+import { ProtecaoErro } from './components/ProtecaoErro';
 import './index.css';
 import { iniciarGuardaLegibilidade } from './utils/campoLegivel';
 
@@ -20,8 +21,15 @@ window.fetch = async (...args) => {
 // Garante contraste em todos os campos de digitação (texto branco em fundo branco, etc.)
 iniciarGuardaLegibilidade();
 
+// Depois de uma publicação, arquivos antigos somem: recarrega uma vez em vez de ficar em branco
+window.addEventListener('vite:preloadError', () => {
+  if (!sessionStorage.getItem('recarregou_erro')) { sessionStorage.setItem('recarregou_erro', '1'); window.location.reload(); }
+});
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <ProtecaoErro>
+      <App />
+    </ProtecaoErro>
   </StrictMode>,
 );
