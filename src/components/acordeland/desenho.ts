@@ -132,15 +132,15 @@ export const escurecer = (hex: string, f = .72) => {
 };
 
 export const PREDIOS: Predio[] = [
-  { id: 'ritmo', nome: 'Casa do Ritmo', icone: 'tambor', x: 8, y: 12, w: 9, h: 6, parede: '#f6dcc0', telhado: '#e8590c' },
-  { id: 'acordes', nome: 'Torre dos Acordes', icone: 'guitarra', x: 24, y: 8, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
-  { id: 'observatorio', nome: 'Observatório', icone: 'alvo', x: 56, y: 10, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
-  { id: 'palco', nome: 'Palco', icone: 'microfone', x: 71, y: 11, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
-  { id: 'escola', nome: 'Escola', icone: 'livro', x: 10, y: 38, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
-  { id: 'armaria', nome: 'Armaria', icone: 'martelo', x: 21, y: 39, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
-  { id: 'loja', nome: 'Loja', icone: 'sacola', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
-  { id: 'magias', nome: 'Sala das Magias', icone: 'orbe', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
-  { id: 'casa', nome: 'Móveis & Decoração', icone: 'movel', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
+  { id: 'ritmo', nome: 'Casa do Ritmo', icone: 'tambor', x: 23, y: 20, w: 9, h: 6, parede: '#f6dcc0', telhado: '#e8590c' },
+  { id: 'acordes', nome: 'Torre dos Acordes', icone: 'guitarra', x: 12, y: 16, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
+  { id: 'observatorio', nome: 'Observatório', icone: 'alvo', x: 58, y: 18, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
+  { id: 'palco', nome: 'Palco', icone: 'microfone', x: 68, y: 19, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
+  { id: 'escola', nome: 'Escola', icone: 'livro', x: 10, y: 43, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
+  { id: 'armaria', nome: 'Armaria', icone: 'martelo', x: 22, y: 44, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
+  { id: 'loja', nome: 'Loja', icone: 'sacola', x: 30, y: 44, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
+  { id: 'magias', nome: 'Sala das Magias', icone: 'orbe', x: 49, y: 44, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
+  { id: 'casa', nome: 'Móveis & Decoração', icone: 'movel', x: 58, y: 44, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
 export const POSTES: [number, number][] = [
@@ -656,6 +656,9 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   marca(14, 72, 104, 3, 1);  // estrada sul (Floresta dos Acordes -> Lago Harmônico -> Leste)
   marca(114, 39, 4, 36, 1);  // estrada leste subindo do Lago Harmônico até a Arena nas Ruínas
 
+  // Calçadões na frente das fileiras de prédios (bairro da Música ao norte, bairro dos Serviços ao sul)
+  marca(10, 26, 24, 2, 1); marca(57, 26, 23, 2, 1);
+  marca(9, 50, 30, 2, 1); marca(48, 50, 19, 2, 1);
   // Ruazinhas da porta de cada prédio até a rua (sem passar por baixo dos prédios)
   PREDIOS.forEach(p => {
     const px = Math.floor(p.x + p.w / 2) - 1, base = p.y + p.h;
@@ -834,6 +837,21 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   for (let y = 28; y < 32; y++) for (let x = 43; x < 47; x++) solido[y * MW + x] = 1;
 
   PREDIOS.forEach(p => desenharPredio(c, p, solido));
+  // Canteiros de flores dos dois lados de cada porta (no calçadão)
+  const canteiro = (x: number, y: number, k: number) => {
+    const X = x * T + 1, Y = y * T + 3;
+    c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(X, Y + 11, 14, 2);
+    c.fillStyle = CONT; c.fillRect(X - 1, Y + 3, 16, 10);
+    c.fillStyle = '#8d5b34'; c.fillRect(X, Y + 7, 14, 5); c.fillStyle = '#a46c3f'; c.fillRect(X, Y + 7, 14, 1);
+    c.fillStyle = '#2f7d32'; c.fillRect(X, Y + 4, 14, 3);
+    const flores = ['#f472b6', '#facc15', '#f8fafc', '#fb7185', '#a78bfa'];
+    for (let i = 0; i < 4; i++) { c.fillStyle = flores[(k + i) % flores.length]; c.fillRect(X + 1 + i * 3.5, Y + 2 + (i % 2), 2, 2); }
+    solido[y * MW + x] = 1;
+  };
+  PREDIOS.forEach((p, k) => {
+    const px = Math.floor(p.x + p.w / 2) - 1, base = p.y + p.h;
+    canteiro(px - 2, base, k); canteiro(px + 3, base, k + 2);
+  });
 
   const livreParaEnfeite = (x: number, y: number) => {
     for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
