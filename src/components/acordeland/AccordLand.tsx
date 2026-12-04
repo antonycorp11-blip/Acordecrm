@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  ARVORES_VILA,
   T,
   MW,
   MH,
@@ -455,6 +456,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
   });
   const [porta, setPorta] = useState<Predio | null>(null);
+  const [recursoPerto, setRecursoPerto] = useState<{ icone: string; nome: string } | null>(null);
   const [portalPerto, setPortalPerto] = useState<PortalPertoHud | null>(null);
   const [lotePerto, setLotePerto] = useState<LotePertoHud | null>(null);
   const [modoConstruir, setModoConstruir] = useState(false);
@@ -998,6 +1000,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     ];
     const monstrosVila: Monstro[] = regioesSpawn.map(r => novoMonstroVila(cicloInit.ehNoite, r));
     const nosVila: NoRecurso[] = gerarNosRecursosVila(vila.solido, MW, MH, PRACA.x, PRACA.y);
+    // todas as árvores do cenário da vila também dão madeira
+    ARVORES_VILA.forEach((a, i) => {
+      if (Math.hypot(a.x - PRACA.x, a.y - PRACA.y) < 60) return;
+      if (!vila.solido[Math.floor(a.y / T) * MW + Math.floor(a.x / T)]) return; // árvore coberta por outra coisa
+      nosVila.push({ id: 900000 + i, tipo: 'madeira', x: a.x, y: a.y, hp: 3, hpMax: 3, hit: 0, respawn: 0, fase: Math.random() * 6, decorativo: true });
+    });
     type EstadoLand = { monstros: Monstro[]; baus: BauTesouro[]; notas: NotaColetavel[]; nos: NoRecurso[] };
     const estadosLand: Partial<Record<LandId, EstadoLand>> = {};
     const obterEstadoLand = (id: LandId): EstadoLand => {
@@ -4730,6 +4738,19 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           sincronizarGrupoUI();
         }
         atualizarHudAgora();
+        {
+          // recurso coletável bem perto: o botão Atacar vira "Coletar"
+          let maisPerto: NoRecurso | null = null, dMin = 30;
+          if (cena.id === 'vila' || ehLand(cena.id)) {
+            for (const no of obterNosAtuais()) {
+              if (no.respawn > 0) continue;
+              const d = Math.hypot(p.x - no.x, p.y - no.y);
+              if (d < dMin) { dMin = d; maisPerto = no; }
+            }
+          }
+          const def = maisPerto ? RECURSOS_MAPA[maisPerto.tipo] : null;
+          setRecursoPerto(prev => (def ? (prev && prev.nome === def.nome ? prev : { icone: def.icone, nome: def.nome }) : null));
+        }
         setPorta(portaAtual); setPortalPerto(portalPertoAtual); setLotePerto(lotePertoAtual); setNpc(npcAtual); setTelaoPerto(telaoPertoAtual); setOnline(1 + outros.size);
         const listaOnline: JogadorOnlineItem[] = [];
         outros.forEach((o, id) => {
@@ -5049,6 +5070,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ))}
 
       <HudAccordLand
+        recursoPerto={recursoPerto}
         nomeJogador={salvo?.nome || nomeJogador || 'Músico'}
         visual={visualEquip}
         nivel={hud.nivel}

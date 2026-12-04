@@ -29,6 +29,8 @@ export type NoRecurso = {
   hit: number;
   respawn: number;
   fase: number;
+  /** árvore do cenário (já desenhada no mapa): só coleta, sem desenho próprio */
+  decorativo?: boolean;
 };
 
 export const RECURSOS_VAZIO: InventarioRecursos = {
@@ -300,6 +302,14 @@ export function gerarNosRecursosLand(
 const CONT = '#1d120d';
 
 export function desenharNoRecurso(c: CanvasRenderingContext2D, no: NoRecurso, agora: number): void {
+  if (no.decorativo) {
+    // árvore do cenário: só um brilho de folhas quando apanha
+    if (no.hit > 0 && no.respawn <= 0) {
+      c.fillStyle = '#86efac';
+      for (let i = 0; i < 4; i++) c.fillRect(no.x - 8 + ((i * 7 + Math.floor(agora / 40)) % 16), no.y - 24 + ((i * 5) % 10), 2, 2);
+    }
+    return;
+  }
   const tremor = no.hit > 0 ? Math.sin(agora * 0.08) * 1.8 : 0;
   const x = Math.round(no.x + tremor);
   const y = Math.round(no.y);

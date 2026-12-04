@@ -49,6 +49,8 @@ export type SegurarAcaoFn = (k: 'atacar' | 'skill1' | 'skill2' | 'dash') => {
 };
 
 export type HudAccordLandProps = {
+  /** recurso coletável perto (madeira/pedra/ferro/cristal): o botão Atacar vira "Coletar" */
+  recursoPerto?: { icone: string; nome: string } | null;
   nomeJogador: string;
   visual: Visual;
   nivel: number;
@@ -227,6 +229,7 @@ function BotaoSkillCircular({
 }
 
 export function HudAccordLand({
+  recursoPerto,
   nomeJogador,
   visual,
   nivel,
@@ -867,10 +870,10 @@ export function HudAccordLand({
               aria-hidden="true"
             />
             <span className="text-[28px] leading-none drop-shadow-[0_2px_3px_rgba(0,0,0,0.5)]">
-              {classeInfo?.icone || '⚔️'}
+              {recursoPerto ? recursoPerto.icone : (classeInfo?.icone || '⚔️')}
             </span>
             <span className="text-[10px] font-black uppercase tracking-wide drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]">
-              Atacar
+              {recursoPerto ? 'Coletar' : 'Atacar'}
             </span>
           </button>
 

@@ -336,8 +336,12 @@ let cacheVila: { canvas: HTMLCanvasElement; solido: Uint8Array } | null = null;
 const cacheSalas: Record<string, { canvas: HTMLCanvasElement; solido: Uint8Array }> = {};
 
 // ===== VILA =====
+// Árvores do cenário da vila (pés, em px): todas podem ser coletadas como madeira
+export const ARVORES_VILA: { x: number; y: number }[] = [];
+
 export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } {
   if (cacheVila) return cacheVila;
+  ARVORES_VILA.length = 0;
   const cv = document.createElement('canvas');
   cv.width = MW * T; cv.height = MH * T;
   const c = cv.getContext('2d')!;
@@ -546,6 +550,7 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
     return !solido[y * MW + x];
   };
   const arvore = (x: number, y: number, grande = rnd() > .5, escura = false) => {
+    if (x > 0 && y > 0 && x < MW - 1 && y < MH - 1) ARVORES_VILA.push({ x: x * T + 8, y: y * T + 15 });
     const cx = x * T + 8, base = y * T + 15;
     c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(cx - 7, base - 2, 14, 3);
     c.fillStyle = CONT; c.fillRect(cx - 3, base - 10, 6, 10);
