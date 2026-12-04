@@ -552,13 +552,13 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const { poder, nivel } = poderNivelRef.current;
       const mudouEstado =
         poder !== ultimoSyncRef.current.poder || nivel !== ultimoSyncRef.current.nivel;
-      const temPend = temProgressoPendente();
-      if (!temPend && !mudouEstado) return false;
+      if (!poder) return false; // ainda calculando o poder
+      void mudouEstado;
       const enviou = await enviarProgresso({
         poder,
         nivel,
         keepalive,
-        forcar: mudouEstado,
+        forcar: true, // sempre manda os totais (XP, abates, vitórias, poder)
       });
       if (enviou) {
         ultimoSyncRef.current = { poder, nivel };
@@ -566,9 +566,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       return enviou;
     };
 
-    void tentarEnviar(false).then(() => {
-      if (ativoMontadoRef.current) void carregar();
-    });
+    void carregar();
+    const primeiroEnvio = window.setTimeout(() => {
+      void tentarEnviar(false).then(() => { if (ativoMontadoRef.current) void carregar(); });
+    }, 3000);
 
     const timerRanking = window.setInterval(() => {
       void carregar();
@@ -592,6 +593,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     return () => {
       ativoMontadoRef.current = false;
+      window.clearTimeout(primeiroEnvio);
       window.clearInterval(timerRanking);
       window.clearInterval(timerProgresso);
       window.removeEventListener('pagehide', aoSairPagina);

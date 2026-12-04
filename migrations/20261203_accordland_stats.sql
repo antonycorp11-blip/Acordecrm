@@ -14,3 +14,6 @@ create table if not exists accordland_stats (
 );
 -- só o servidor (service key) acessa
 alter table accordland_stats enable row level security;
+
+-- estrelas por boss (registro de vitórias contra cada boss)
+alter table accordland_stats add column if not exists estrelas_boss jsonb not null default '{}'::jsonb;

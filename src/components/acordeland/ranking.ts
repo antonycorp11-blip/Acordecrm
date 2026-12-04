@@ -303,6 +303,13 @@ export function acumularProgresso(delta: Partial<ProgressoPendente>): void {
   const dKills = inteiroNaoNegativo(delta.kills);
   const dPvp = inteiroNaoNegativo(delta.pvpWins);
   if (dXp <= 0 && dKills <= 0 && dPvp <= 0) return;
+  // totais de abates e vitórias guardados no save (o servidor guarda sempre o maior)
+  try {
+    const sv = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
+    if (dKills > 0) sv.abatesTotal = inteiroNaoNegativo(sv.abatesTotal) + dKills;
+    if (dPvp > 0) sv.pvpTotal = inteiroNaoNegativo(sv.pvpTotal) + dPvp;
+    if (dKills > 0 || dPvp > 0) localStorage.setItem('accordland_v1', JSON.stringify(sv));
+  } catch { /* */ }
   const atual = lerProgressoPendente();
   salvarProgressoPendente({
     xp: atual.xp + dXp,
@@ -321,6 +328,16 @@ export async function enviarProgresso(opcoes: {
   const pend = lerProgressoPendente();
   const temIncremento = pend.xp > 0 || pend.kills > 0 || pend.pvpWins > 0;
   if (!temIncremento && !opcoes.forcar) return false;
+  // Totais atuais do jogador (XP de todos os níveis, abates, vitórias PVP)
+  let xpTotal = 0, killsTotal = 0, pvpTotal = 0;
+  try {
+    const sv = JSON.parse(localStorage.getItem('accordland_v1') || '{}');
+    const niv = Math.max(1, Math.floor(Number(sv.nivel) || 1));
+    for (let n = 1; n < niv; n++) xpTotal += 40 + n * 30;
+    xpTotal += inteiroNaoNegativo(sv.xp);
+    killsTotal = inteiroNaoNegativo(sv.abatesTotal);
+    pvpTotal = inteiroNaoNegativo(sv.pvpTotal);
+  } catch { /* */ }
 
   const token = obterToken();
   if (!token) return false;
@@ -352,6 +369,7 @@ export async function enviarProgresso(opcoes: {
         pvpWins: lotePvpWins,
         poder: Math.max(0, Math.round(Number(opcoes.poder) || 0)),
         nivel: Math.max(1, Math.round(Number(opcoes.nivel) || 1)),
+        xpTotal, killsTotal, pvpTotal,
       }),
       keepalive: Boolean(opcoes.keepalive),
     });

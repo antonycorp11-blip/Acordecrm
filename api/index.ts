@@ -5662,11 +5662,22 @@ async function startServer() {
             const dXp = n(req.body?.xp, 3000), dKills = n(req.body?.kills, 300), dPvp = n(req.body?.pvpWins, 30);
             const poder = n(req.body?.poder, 1_000_000), nivel = Math.max(1, n(req.body?.nivel, 999));
             const { data: atual } = await supabase.from('accordland_stats').select('*').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            // estrelas por boss: { bossId: total } — guarda o MAIOR valor informado (nunca diminui)
+            const estrelas: Record<string, number> = { ...(atual?.estrelas_boss || {}) };
+            const recebidas = req.body?.estrelasBoss;
+            if (recebidas && typeof recebidas === 'object') {
+                Object.entries(recebidas).slice(0, 30).forEach(([k, v]) => {
+                    const chave = String(k).slice(0, 40), valor = Math.max(0, Math.min(100000, Math.floor(Number(v) || 0)));
+                    if (valor > (estrelas[chave] || 0)) estrelas[chave] = valor;
+                });
+            }
             const novo = {
+                estrelas_boss: estrelas,
                 tipo: eu.tipo, ref_id: eu.id, nome: eu.nome,
-                xp: Number(atual?.xp || 0) + dXp,
-                kills: Number(atual?.kills || 0) + dKills,
-                pvp_wins: Number(atual?.pvp_wins || 0) + dPvp,
+                // totais do aparelho (xpTotal/killsTotal/pvpTotal): guarda o maior entre (atual + incremento) e o total informado
+                xp: Math.max(Number(atual?.xp || 0) + dXp, n(req.body?.xpTotal, 50_000_000)),
+                kills: Math.max(Number(atual?.kills || 0) + dKills, n(req.body?.killsTotal, 10_000_000)),
+                pvp_wins: Math.max(Number(atual?.pvp_wins || 0) + dPvp, n(req.body?.pvpTotal, 1_000_000)),
                 poder: poder || Number(atual?.poder || 0),
                 nivel: Math.max(nivel, Number(atual?.nivel || 1)),
                 updated_at: new Date().toISOString(),
