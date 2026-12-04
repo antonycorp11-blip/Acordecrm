@@ -111,7 +111,7 @@ export async function aguardarPersonagensLpc(visuais: Visual[]): Promise<void> {
 
 function quadro(c: CanvasRenderingContext2D, img: CanvasImageSource | null, col: number, dir: number, x: number, y: number, s: number) {
   if (!img) return;
-  const escala = s * 0.38;
+  const escala = s * 0.6; // maior que o boneco antigo (pedido do dono)
   const tamanho = 64 * escala;
   c.drawImage(img, col * 64, dir * 64, 64, 64, Math.round(x - tamanho / 2), Math.round(y - 61 * escala), tamanho, tamanho);
 }

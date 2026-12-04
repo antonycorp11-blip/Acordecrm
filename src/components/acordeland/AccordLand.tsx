@@ -2940,7 +2940,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         const doGrupo = ehDoGrupo(id);
         ents.push({ y: o.y, d: () => {
           const passoO = andando ? o.passo : 0;
-          const offCoroa = o.aura === 1 ? 5 : 0;
+          const offCoroa = (o.aura === 1 ? 5 : 0) + 10; // +10: personagem Vaelmor maior
           desenharAuraBaseTop5(c, o.aura, o.x, o.y, agora);
           desenharMontaria(c, o.montaria, o.x, o.y, o.dir, o.passo);
           if (!desenharPersonagemLpc(c, o.visual, o.classe, o.x, o.y, o.dir, passoO)) desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
@@ -5746,7 +5746,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       ents.push({ y: p.y, d: () => {
         if (p.inv > 0 && p.dashT <= 0 && Math.floor(agora / 80) % 2) return;
         const minhaAura = minhaAuraRef.current;
-        const offCoroa = minhaAura === 1 ? 5 : 0;
+        const offCoroa = (minhaAura === 1 ? 5 : 0) + 10; // +10: personagem Vaelmor maior
         desenharAuraBaseTop5(c, minhaAura, p.x, p.y, agora);
         if (p.buffVel > 0) {
           c.strokeStyle = 'rgba(94,234,212,0.7)';
