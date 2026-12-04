@@ -265,7 +265,7 @@ function calcularStatusPorNivel(
   // XP reduzido para progressão mais longa (horas/dias); moedas continuam generosas
   // XP proporcional ao que o nível do monstro exige (~35 monstros comuns por nível nas lands)
   let xp = ehLandMapa ? xpParaNivel(n) * 0.028 * multLandXp * def.xpMult : xpParaNivel(n) * 0.01 * def.xpMult;
-  let coins = ehLandMapa ? (8 + n * 3.2) * multLandCoins : 5 + n * 1.8;
+  let coins = ehLandMapa ? (14 + n * 5.5) * multLandCoins : 8 + n * 3;
 
   if (!ehLandMapa) {
     // Na cidade segura, monstros são um pouco mais tranquilos (treino)

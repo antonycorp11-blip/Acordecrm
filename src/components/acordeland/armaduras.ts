@@ -9,11 +9,11 @@ export type ResultadoForjaArmadura =
   | { ok: true; armadura: Armadura; jaTinha: boolean; reembolsoMoedas: number; reembolsoFragmentos: number; estado: EstadoFragmentosArmadura }
   | { ok: false; motivo: string; estado: EstadoFragmentosArmadura };
 
-export const CUSTO_FORJAR_FRAGMENTOS = 28;
-export const CUSTO_FORJAR_ESPECIAIS = 7;
-export const CUSTO_FORJAR_MOEDAS = 22_000;
-export const CUSTO_FORJAR_ESPECIAL_MOEDAS = 75_000;
-export const CUSTOS_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: 16_000, rara: 45_000, epica: 130_000 };
+export const CUSTO_FORJAR_FRAGMENTOS = 18;
+export const CUSTO_FORJAR_ESPECIAIS = 4;
+export const CUSTO_FORJAR_MOEDAS = 8_000;
+export const CUSTO_FORJAR_ESPECIAL_MOEDAS = 25_000;
+export const CUSTOS_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: 6_000, rara: 18_000, epica: 50_000 };
 export const CHANCES_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: .6, rara: .4, epica: .22 };
 export const COR_RARIDADE: Record<RaridadeArmadura, string> = { comum: '#b9c7d6', rara: '#60a5fa', epica: '#c084fc', lendaria: '#facc15' };
 const PECAS: PecaArmadura[] = ['capacete', 'peito', 'botas'];
@@ -181,7 +181,7 @@ export function custoAprimoramento(id: string): { moedas: number; fragmentos: nu
   if (!a || nivel >= 10) return null;
   const fator = { comum: 1, rara: 1.8, epica: 3, lendaria: 5 }[a.raridade];
   const item: ItemRaidId | undefined = nivel >= 8 ? 'cristal_ressonancia' : nivel >= 6 ? 'fragmento_clave' : undefined;
-  return { moedas: Math.round((3000 + 2200 * nivel + 800 * nivel * nivel) * fator), fragmentos: 3 + nivel * 2, especiais: nivel >= 7 ? Math.ceil((nivel - 5) / 2) : 0, item, quantidade: item ? nivel >= 8 ? 2 : 1 : 0, chance: nivel < 4 ? 1 : Math.max(.35, 1 - (nivel - 3) * .1) };
+  return { moedas: Math.round((1200 + 900 * nivel + 350 * nivel * nivel) * fator), fragmentos: 3 + nivel * 2, especiais: nivel >= 7 ? Math.ceil((nivel - 5) / 2) : 0, item, quantidade: item ? nivel >= 8 ? 2 : 1 : 0, chance: nivel < 4 ? 1 : Math.max(.35, 1 - (nivel - 3) * .1) };
 }
 export function aprimorarArmadura(id: string): { ok: boolean; sucesso: boolean; motivo: string } {
   const s = ler(), custo = custoAprimoramento(id);
