@@ -87,6 +87,7 @@ const G: Record<string, string[]> = {
   clave: ['...kkk..', '..kyryk.', '..ky.yk.', '...kyk..', '..kyyk..', '.kyykyk.', '..kkkk..', '...kk...'],
   pandeiro: ['..kkkk..', '.knnnnk.', 'knllllnk', 'knllllnk', 'knllllnk', 'knllllnk', '.knnnnk.', '..kkkk..'],
   sanfona: ['........', 'kkkkkkkk', 'krrkdkrk', 'krwkdkrk', 'krrkdkrk', 'krwkdkrk', 'kkkkkkkk', '........'],
+  montaria: ['...kk...', '..knnk..', 'kknnnnkk', 'knnyynyk', 'knnnnnnk', '.knnnnk.', '.k..k.k.', 'kk..k.kk'],
 };
 
 // emoji antigo (ou nome) -> nome do ícone. Mantém compatibilidade com dados que ainda tragam emoji.

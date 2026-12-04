@@ -136,6 +136,7 @@ export const PREDIOS: Predio[] = [
   { id: 'acordes', nome: 'Torre dos Acordes', icone: 'guitarra', x: 12, y: 16, w: 8, h: 10, parede: '#dfe4ff', telhado: '#3f51b5' },
   { id: 'observatorio', nome: 'Observatório', icone: 'alvo', x: 58, y: 18, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
   { id: 'palco', nome: 'Palco', icone: 'microfone', x: 68, y: 19, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
+  { id: 'arena', nome: 'Arena do Contratempo', icone: 'trofeu', x: 81, y: 11, w: 8, h: 7, parede: '#e5d7f5', telhado: '#6b21a8' },
   { id: 'escola', nome: 'Escola', icone: 'livro', x: 10, y: 43, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
   { id: 'armaria', nome: 'Armaria', icone: 'martelo', x: 22, y: 44, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
   { id: 'loja', nome: 'Loja', icone: 'sacola', x: 30, y: 44, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
@@ -197,6 +198,9 @@ export const SALAS: Record<string, Sala> = {
   ] },
   casa: { id: 'casa', nome: 'Móveis & Decoração', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [
     { nome: 'Dona Mobília', fala: 'Todo grande músico precisa de um cantinho de estudo com boa acústica! Veja os móveis!', acao: 'moveis', rotulo: 'Ver móveis', visual: npcV('#e8b48a', 2, '#6b3e1e', '#d97706'), x: 7, y: 4 },
+  ] },
+  arena: { id: 'arena', nome: 'Arena do Contratempo', w: 18, h: 12, piso: '#58416f', parede: '#e5d7f5', npcs: [
+    { nome: 'Mestre Contratempo', fala: 'Contratempo acentua a parte fraca do pulso. Desafie a sombra de outro músico e escolha seu ataque!', acao: 'arena', rotulo: 'Desafiar sombras', visual: npcV('#c68642', 1, '#2b2118', '#7c3aed'), x: 9, y: 5 },
   ] },
 };
 
@@ -657,7 +661,7 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   marca(114, 39, 4, 36, 1);  // estrada leste subindo do Lago Harmônico até a Arena nas Ruínas
 
   // Calçadões na frente das fileiras de prédios (bairro da Música ao norte, bairro dos Serviços ao sul)
-  marca(10, 26, 24, 2, 1); marca(57, 26, 23, 2, 1);
+  marca(10, 26, 24, 2, 1); marca(57, 26, 33, 2, 1);
   marca(9, 50, 30, 2, 1); marca(48, 50, 19, 2, 1);
   // Ruazinhas da porta de cada prédio até a rua (sem passar por baixo dos prédios)
   PREDIOS.forEach(p => {
@@ -1000,6 +1004,7 @@ function simboloPredio(c: CanvasRenderingContext2D, id: string, cx: number, cy: 
     case 'acordes': R(-1, -7, 2, 7, '#7c4a24'); R(-4, 0, 8, 6, '#d97706'); R(-1, 2, 2, 2, '#1f2937'); R(-2, -8, 4, 2, '#4b5563'); break; // violão
     case 'observatorio': R(-1, -6, 2, 2, '#fde047'); R(-4, -3, 8, 2, '#fde047'); R(-1, -1, 2, 2, '#fde047'); R(-3, 2, 2, 2, '#fde047'); R(1, 2, 2, 2, '#fde047'); break; // estrela
     case 'palco': R(-2, -7, 5, 6, '#9ca3af'); R(-1, -6, 3, 4, '#e5e7eb'); R(0, -1, 1, 6, '#374151'); R(-3, 5, 7, 1, '#374151'); break; // microfone
+    case 'arena': desenharIcone(c, 'trofeu', cx - 7, cy - 7, 14); break;
     case 'escola': R(-6, -5, 6, 9, '#2563eb'); R(0, -5, 6, 9, '#1d4ed8'); R(-5, -4, 4, 7, '#f8fafc'); R(1, -4, 4, 7, '#f8fafc'); R(-0.5, -5, 1, 9, '#1e3a8a'); break; // livro
     case 'loja': R(-5, -3, 10, 8, '#16a34a'); R(-3, -6, 1, 4, '#14532d'); R(2, -6, 1, 4, '#14532d'); R(-3, -6, 6, 1, '#14532d'); R(-1, 0, 2, 2, '#fde047'); break; // sacola
     case 'magias': R(-2, -7, 4, 3, '#c084fc'); R(-4, -4, 8, 6, '#a855f7'); R(-2, 2, 4, 3, '#7e22ce'); R(-1, -3, 2, 2, '#fdf4ff'); break; // cristal
@@ -1014,7 +1019,7 @@ function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Arr
   const X = p.x * T, Y = p.y * T, W = p.w * T, H = p.h * T;
   const tel = T * 2 + (p.h > 8 ? T : 0); // altura do telhado (vista de cima/frente)
   const material: Record<string, 'tijolo' | 'madeira' | 'pedra' | 'reboco'> = {
-    escola: 'tijolo', ritmo: 'madeira', acordes: 'pedra', observatorio: 'pedra', palco: 'reboco',
+    escola: 'tijolo', ritmo: 'madeira', acordes: 'pedra', observatorio: 'pedra', palco: 'reboco', arena: 'pedra',
     loja: 'madeira', magias: 'pedra', armaria: 'pedra', moveis: 'madeira', casa: 'madeira',
   };
   const mat = material[p.id] || 'reboco';

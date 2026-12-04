@@ -103,6 +103,7 @@ import {
 } from './ModalGrupo';
 import { obterCicloDiaNoite } from './ciclo';
 import { criarCanalOnline } from './online';
+import { MONTARIAS, concederMontaria, desenharMontaria, ehMontariaId, type MontariaId } from './montarias';
 import { obterAgendaMusical } from './eventos';
 import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
@@ -200,6 +201,7 @@ import {
   type TelaoDef,
 } from './telao';
 import { ModalRanking } from './ModalRanking';
+import { ModalArena } from './ModalArena';
 import { HudAccordLand, type BannerRegiao, type LotePertoHud, type PortalPertoHud } from './HudAccordLand';
 import {
   RECURSOS_MAPA,
@@ -309,6 +311,8 @@ type Salvo = {
   fragmentosArmaduraEspeciais?: number;
   melhorRunBoss?: number;
   cosmeticos?: string[];
+  montarias?: MontariaId[];
+  montariaAtiva?: MontariaId | null;
 };
 
 type Tiro = {
@@ -576,7 +580,23 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const meuTituloRef = useRef<string>('');
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
-  const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
+  const [abrirArena, setAbrirArena] = useState(false);
+  const [montarias, setMontarias] = useState<MontariaId[]>(() => (lerJSON<Salvo>(CHAVE)?.montarias || []).filter(ehMontariaId));
+  const [montariaAtiva, setMontariaAtiva] = useState<MontariaId | null>(() => {
+    const s = lerJSON<Salvo>(CHAVE);
+    return ehMontariaId(s?.montariaAtiva) && s?.montarias?.includes(s.montariaAtiva) ? s.montariaAtiva : null;
+  });
+  const montariaAtivaRef = useRef<MontariaId | null>(montariaAtiva);
+  montariaAtivaRef.current = montariaAtiva;
+  useEffect(() => {
+    const atualizar = () => {
+      const s = lerJSON<Salvo>(CHAVE);
+      setMontarias((s?.montarias || []).filter(ehMontariaId));
+    };
+    window.addEventListener('accordland_montaria', atualizar);
+    return () => window.removeEventListener('accordland_montaria', atualizar);
+  }, []);
+  const [abaRanking, setAbaRanking] = useState<AbaRanking | 'arena'>('xp');
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
   const [abrirArmaria, setAbrirArmaria] = useState(false);
   const [abrirMoveis, setAbrirMoveis] = useState<null | 'loja' | 'decorar'>(null);
@@ -663,7 +683,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   historiaRef.current = historia;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -1343,6 +1363,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         fragmentosArmaduraEspeciais: fragLs.especiais,
         melhorRunBoss: fragLs.melhorRun,
         cosmeticos: [...est.cosmeticos],
+        montarias: (atualLs?.montarias || []).filter(ehMontariaId),
+        montariaAtiva: ehMontariaId(atualLs?.montariaAtiva) ? atualLs?.montariaAtiva : null,
       }));
     };
     const salvarPos = () => localStorage.setItem(CHAVE_POS, JSON.stringify({ cena: cena.id, x: p.x, y: p.y }));
@@ -1550,6 +1572,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       hpMax: number;
       classe?: ClasseId;
       arma?: string;
+      montaria?: MontariaId | null;
       aura: number;
       poder: number;
       estrelasTop?: { t: number; i: string } | null;
@@ -1672,7 +1695,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         ? `${visualRuntime.armadura.capacete || ''},${visualRuntime.armadura.peito || ''},${visualRuntime.armadura.botas || ''}`
         : '';
       const visChave = `${visualRuntime.pele},${visualRuntime.cabelo},${visualRuntime.corCabelo},${visualRuntime.camisa},${visualRuntime.calca},${visualRuntime.olhos},${visualRuntime.barba || 0},${visualRuntime.costas || ''}`;
-      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${auraAtual}|${poderEnvio}|${estChave}|${armChave}|${visChave}`;
+      const chave = `${cena.id}|${rx}|${ry}|${p.dir}|${hpInt}|${hpMaxInt}|${est.classe || ''}|${est.armaEquipada || ''}|${montariaAtivaRef.current || ''}|${auraAtual}|${poderEnvio}|${estChave}|${armChave}|${visChave}`;
       const mudou = chave !== ultimaPos;
       if (!forcar) {
         // servidor próprio (Cloudflare) não tem limite: ~11 envios/s andando; no Supabase (reserva) fica mais econômico
@@ -1698,6 +1721,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           hpMax: hpMaxInt,
           classe: est.classe,
           arma: est.armaEquipada,
+          montaria: montariaAtivaRef.current,
           aura: auraAtual,
           poder: poderEnvio,
           estrelasTop,
@@ -1991,6 +2015,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         localStorage.setItem(CHAVE, JSON.stringify({ ...salvoArm, armadurasDesbloqueadas: est.armadurasDesbloqueadas }));
         window.dispatchEvent(new Event('accordland_equip'));
       }
+      if (Math.random() < 0.001) {
+        const raras: MontariaId[] = ['corcel_baiao', 'lobo_sincopa', 'cervo_bossa'];
+        const achada = raras[Math.floor(Math.random() * raras.length)];
+        if (concederMontaria(achada)) mostrarAvisoRef.current(`Montaria rara de raid: ${MONTARIAS[achada].nome}! ${MONTARIAS[achada].descricao}`);
+      }
       acumularProgresso({ kills: 1 });
       ganhar(260, 1200, p.x, p.y);
       salvar();
@@ -2094,6 +2123,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const hpMaxVal = typeof payload.hpMax === 'number' && Number.isFinite(payload.hpMax) && payload.hpMax > 0 ? payload.hpMax : 100;
         const clVal = ehClasseValida(payload.classe) ? payload.classe : undefined;
         const armaVal = typeof payload.arma === 'string' ? payload.arma : undefined;
+        const montariaVal = ehMontariaId(payload.montaria) ? payload.montaria : null;
         const auraVal = typeof payload.aura === 'number' && payload.aura >= 1 && payload.aura <= 5 ? Math.floor(payload.aura) : 0;
         const poderVal = typeof payload.poder === 'number' && Number.isFinite(payload.poder) && payload.poder > 0 ? Math.round(payload.poder) : 250;
         const estrelasVal =
@@ -2128,6 +2158,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             hpMax: hpMaxVal,
             classe: clVal,
             arma: armaVal,
+            montaria: montariaVal,
             aura: auraVal,
             poder: poderVal,
             estrelasTop: estrelasVal,
@@ -2150,6 +2181,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             hpMax: hpMaxVal,
             classe: clVal,
             arma: armaVal,
+            montaria: montariaVal,
             aura: auraVal,
             poder: poderVal,
             estrelasTop: estrelasVal,
@@ -2796,6 +2828,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const passoO = andando ? o.passo : 0;
           const offCoroa = o.aura === 1 ? 5 : 0;
           desenharAuraBaseTop5(c, o.aura, o.x, o.y, agora);
+          desenharMontaria(c, o.montaria, o.x, o.y, o.dir, o.passo);
           desenharBoneco(c, o.visual, o.x, o.y, o.dir, passoO);
           desenharArmaNaMao(c, o.classe, o.arma, o.x, o.y, o.dir, passoO, false, 1, agora);
           desenharAuraTopoTop5(c, o.aura, o.x, o.y, agora);
@@ -3660,6 +3693,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             extras.push(concederArmaDropada(armaPremio, p.x, p.y));
           }
         }
+        if (missao.capitulo === 7 && !obterMissaoHistoriaAtiva(historiaRef.current)) {
+          if (concederMontaria('cervo_bossa')) extras.push(`Montaria: ${MONTARIAS.cervo_bossa.nome}`);
+        }
         estourar(p.x, p.y - 12, '#fde047', 22);
         salvar();
         enviar(performance.now(), true);
@@ -4110,7 +4146,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           rastros.push({ x: p.x, y: p.y, vida: 0.18, vidaMax: 0.18 });
         }
       } else if (len > .15) {
-        const velBase = st.velocidade * (p.buffVel > 0 ? 1.38 : 1) * (p.lento > 0 ? 0.52 : 1);
+        const montadoForaCombate = Boolean(montariaAtivaRef.current && p.ataque <= 0 && p.inv <= 0 && p.lento <= 0);
+        const velBase = st.velocidade * (montadoForaCombate ? 1.35 : 1) * (p.buffVel > 0 ? 1.38 : 1) * (p.lento > 0 ? 0.52 : 1);
         const vel = velBase * Math.min(1, len) / Math.max(1, len);
         const nx = p.x + mx * vel * dt, ny = p.y + my * vel * dt;
         if (livre(nx - 5, p.y) && livre(nx + 5, p.y)) p.x = nx;
@@ -5532,6 +5569,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           c.fillRect(p.x - 8, p.y - 2, 16, 4);
         }
         const passoP = len > .15 ? p.passo : 0;
+        desenharMontaria(c, montariaAtivaRef.current, p.x, p.y, p.dir, passoP);
         desenharBoneco(c, visualRuntime, p.x, p.y, p.dir, passoP);
         desenharArmaNaMao(c, est.classe, est.armaEquipada, p.x, p.y, p.dir, passoP, p.ataque > 0.12, 1, agora);
         desenharAuraTopoTop5(c, minhaAura, p.x, p.y, agora);
@@ -6069,6 +6107,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       return;
     }
     if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
+    if (n.acao === 'arena') { setAbrirArena(true); return; }
     if (n.acao === 'moveis') { setAbrirMoveis('loja'); return; }
     if (n.acao === 'loja_visual') {
       setAbrirLojaVisual(true);
@@ -6196,6 +6235,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
                 fragmentosArmaduraEspeciais: atual?.fragmentosArmaduraEspeciais || 0,
                 melhorRunBoss: atual?.melhorRunBoss || 1,
                 cosmeticos: normalizarCosmeticos(atual?.cosmeticos || hud.cosmeticos),
+                montarias: (atual?.montarias || []).filter(ehMontariaId),
+                montariaAtiva: ehMontariaId(atual?.montariaAtiva) ? atual?.montariaAtiva : null,
               };
               localStorage.setItem(CHAVE, JSON.stringify(novo));
               setVisualEquip(visualComArm);
@@ -6267,7 +6308,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  const meuIdArena = meuDonoRankingRef.current || String(rankings.poder.find(r => r.nome === (nomeJogador || salvo?.nome))?.id || `local_${nomeJogador || salvo?.nome || 'musico'}`);
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -6307,6 +6349,18 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       ))}
 
       {!criando && !retrato && <FeedRecompensas />}
+      {!criando && !retrato && montarias.length > 0 && (
+        <div className="absolute top-16 right-2 z-20 flex gap-1 rounded-xl bg-[#21152c]/90 border border-[#c4b5fd]/50 p-1">
+          {montarias.map(id => <button key={id} type="button" title={MONTARIAS[id].descricao} onClick={() => {
+            const proxima = montariaAtiva === id ? null : id;
+            const s = lerJSON<Salvo>(CHAVE);
+            localStorage.setItem(CHAVE, JSON.stringify({ ...s, montariaAtiva: proxima }));
+            setMontariaAtiva(proxima);
+          }} className={`h-8 px-2 rounded-lg text-[10px] font-black ${montariaAtiva === id ? 'bg-[#c4b5fd] text-[#21152c]' : 'bg-white/10 text-white'}`}>
+            <Icone n="montaria" /> {montariaAtiva === id ? 'Desmontar' : MONTARIAS[id].nome}
+          </button>)}
+        </div>
+      )}
       {!criando && !retrato && (
         <MiniMapa
           obterEstado={obterMiniEstado}
@@ -6474,10 +6528,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           carregando={carregandoRanking}
           nomeJogador={nomeJogador}
           nomeAlternativo={salvo?.nome}
+          meuId={meuIdArena}
           onAtualizar={() => { void atualizarRanking(); }}
           onFechar={() => setAbrirRanking(false)}
         />
       )}
+      {abrirArena && <ModalArena
+        ranking={rankings.poder}
+        meuId={meuIdArena}
+        perfil={{ classe: hud.classe || 'espada', arma: hud.armaEquipada || '', armaduras: armadurasEquipadasHud as Record<string, string> }}
+        onMoedas={q => comandos.current?.ganhar(0, q)}
+        onMontaria={id => { if (concederMontaria(id)) mostrarAviso(`Montaria rara: ${MONTARIAS[id].nome}. ${MONTARIAS[id].descricao}`); }}
+        onRanking={() => { setAbrirArena(false); setAbaRanking('arena'); setAbrirRanking(true); }}
+        onFechar={() => setAbrirArena(false)}
+      />}
       {abaSalaMagias && hud.classe && (
         <ModalSalaMagias
           abaInicial={abaSalaMagias}

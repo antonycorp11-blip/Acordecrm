@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icone } from './Icone';
+import { buscarArena } from './arena';
 import {
   encontrarIndiceJogador,
   type AbaRanking,
@@ -9,17 +10,21 @@ import {
 
 const MEDALHAS_TOP = ['medalha', 'medalha_prata', 'medalha_bronze'];
 
-const ABAS: { id: AbaRanking; icone: string; rotulo: string; titulo: string }[] = [
+type AbaModal = AbaRanking | 'arena';
+type ItemArenaRanking = ItemRanking & { pontosArena?: number };
+const ABAS: { id: AbaModal; icone: string; rotulo: string; titulo: string }[] = [
   { id: 'xp', icone: 'estrela', rotulo: 'XP', titulo: 'XP da Accord Land' },
   { id: 'kills', icone: 'espada', rotulo: 'Monstros', titulo: 'Monstros abatidos' },
   { id: 'pvp', icone: 'trofeu', rotulo: 'PVP', titulo: 'Vitórias PVP' },
   { id: 'poder', icone: 'forca', rotulo: 'Poder', titulo: 'Nível de poder' },
+  { id: 'arena', icone: 'trofeu', rotulo: 'Arena', titulo: 'Pontos da Arena nesta semana' },
 ];
 
-function formatarMetrica(aba: AbaRanking, item: ItemRanking): string {
+function formatarMetrica(aba: AbaModal, item: ItemArenaRanking): string {
   if (aba === 'xp') return `${item.xp.toLocaleString('pt-BR')} XP`;
   if (aba === 'kills') return `${item.kills.toLocaleString('pt-BR')}`;
   if (aba === 'pvp') return `${item.pvp.toLocaleString('pt-BR')}`;
+  if (aba === 'arena') return `${(item.pontosArena || 0).toLocaleString('pt-BR')} pts`;
   return `${item.poder.toLocaleString('pt-BR')}`;
 }
 
@@ -29,24 +34,35 @@ export function ModalRanking({
   carregando,
   nomeJogador,
   nomeAlternativo,
+  meuId,
   onAtualizar,
   onFechar,
 }: {
   rankings: RankingsAccordLand;
-  abaInicial?: AbaRanking;
+  abaInicial?: AbaModal;
   carregando: boolean;
   nomeJogador?: string;
   nomeAlternativo?: string;
+  meuId?: string;
   onAtualizar: () => void;
   onFechar: () => void;
 }) {
-  const [aba, setAba] = useState<AbaRanking>(abaInicial);
+  const [aba, setAba] = useState<AbaModal>(abaInicial);
+  const [arenaLista, setArenaLista] = useState<ItemArenaRanking[]>([]);
 
   useEffect(() => {
     setAba(abaInicial);
   }, [abaInicial]);
+  useEffect(() => {
+    if (aba !== 'arena') return;
+    let ativo = true;
+    void buscarArena(rankings.poder, meuId || '').then(d => {
+      if (ativo) setArenaLista(d.jogadores.filter(j => j.pontos > 0).map(j => ({ id: j.id, nome: j.nome, tipo: j.id.startsWith('p') ? 'professor' : 'aluno', nivel: j.nivel, poder: j.poder, xp: 0, kills: 0, pvp: 0, pontosArena: j.pontos })));
+    });
+    return () => { ativo = false; };
+  }, [aba, rankings.poder, meuId]);
 
-  const lista = rankings[aba] || [];
+  const lista = aba === 'arena' ? arenaLista : rankings[aba] || [];
   const meuIndice = encontrarIndiceJogador(lista, nomeJogador, nomeAlternativo);
   const meuItem = meuIndice >= 0 ? lista[meuIndice] : null;
   const infoAba = ABAS.find(a => a.id === aba) || ABAS[0];
@@ -91,8 +107,7 @@ export function ModalRanking({
           </div>
         </div>
 
-        {/* 4 Abas: XP / Monstros / PVP / Poder */}
-        <div className="grid grid-cols-4 gap-1 px-3 py-2 bg-[#23160f] border-b border-white/10 shrink-0">
+        <div className="grid grid-cols-5 gap-1 px-3 py-2 bg-[#23160f] border-b border-white/10 shrink-0">
           {ABAS.map(a => {
             const ativa = aba === a.id;
             return (
