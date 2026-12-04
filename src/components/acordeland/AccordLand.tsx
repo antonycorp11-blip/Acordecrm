@@ -6163,6 +6163,21 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     );
   }
 
+  // Foto do personagem para a Arena: confere a cada 3 s e só envia quando muda (hooks precisam ficar antes de qualquer return)
+  const perfilArenaRef = useRef<{ json: string; id: string } | null>(null);
+  const perfilArenaEnviadoRef = useRef('');
+  useEffect(() => {
+    const i = window.setInterval(() => {
+      const p = perfilArenaRef.current;
+      if (!p) return;
+      const chave = `${p.id}|${p.json}`;
+      if (chave === perfilArenaEnviadoRef.current) return;
+      perfilArenaEnviadoRef.current = chave;
+      try { void registrarPerfilArena(JSON.parse(p.json), p.id); } catch { /* */ }
+    }, 3000);
+    return () => window.clearInterval(i);
+  }, []);
+
   if (criando) {
     const salvoEditor = lerJSON<Salvo>(CHAVE);
     const cosmSet = new Set(normalizarCosmeticos(salvoEditor?.cosmeticos || hud.cosmeticos));
@@ -6333,11 +6348,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     skills: [skillsEquipadasDef[0].id, skillsEquipadasDef[1].id],
   };
   const perfilArenaJson = JSON.stringify(perfilArena);
-  useEffect(() => {
-    if (!salvo || !meuIdArena) return;
-    const timer = window.setTimeout(() => { void registrarPerfilArena(JSON.parse(perfilArenaJson), meuIdArena); }, 700);
-    return () => window.clearTimeout(timer);
-  }, [meuIdArena, perfilArenaJson]);
+  // (sem hook aqui: este trecho vem depois de um return antecipado; o envio é feito pelo intervalo lá em cima)
+  perfilArenaRef.current = salvo && meuIdArena ? { json: perfilArenaJson, id: meuIdArena } : null;
   const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
