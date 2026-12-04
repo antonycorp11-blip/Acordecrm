@@ -5695,6 +5695,29 @@ async function startServer() {
             res.status(500).json({ error: 'Erro ao salvar progresso' });
         }
     });
+    // ===== SAVE NA NUVEM (puxar a conta do jogo em outro aparelho) =====
+    app.get('/api/accordland/save', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const { data, error } = await supabase.from('accordland_saves').select('save, salvo_em').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            if (error) throw error;
+            res.json({ save: data?.save || null, salvo_em: data?.salvo_em || null });
+        } catch { res.status(500).json({ error: 'Erro ao ler save' }); }
+    });
+    app.post('/api/accordland/save', async (req: any, res) => {
+        try {
+            const eu = await quemSouAccord(req);
+            if (!eu) return res.status(404).json({ error: 'Jogador não encontrado' });
+            const save = req.body?.save;
+            if (!save || typeof save !== 'object' || Array.isArray(save)) return res.status(400).json({ error: 'Save inválido' });
+            if (JSON.stringify(save).length > 400_000) return res.status(413).json({ error: 'Save grande demais' });
+            const salvo_em = new Date().toISOString();
+            const { error } = await supabase.from('accordland_saves').upsert({ tipo: eu.tipo, ref_id: eu.id, save, salvo_em }, { onConflict: 'tipo,ref_id' });
+            if (error) throw error;
+            res.json({ success: true, salvo_em });
+        } catch { res.status(500).json({ error: 'Erro ao guardar save' }); }
+    });
     // ===== APELIDO NO JOGO (Pergaminho do Novo Nome: só pode trocar 1 vez) =====
     app.get('/api/accordland/apelido', async (req: any, res) => {
         try {

@@ -108,6 +108,7 @@ import { MONTARIAS, concederMontaria, desenharMontaria, ehMontariaId, type Monta
 import { obterAgendaMusical } from './eventos';
 import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
 import { ModalEventos, registrarFimGold, type ResumoGold } from './GoldLand';
+import { enviarSaveNuvem, geracaoNuvem, puxarSaveNuvem } from './nuvem';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
@@ -531,6 +532,25 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
 
   const [salvo, setSalvo] = useState<Salvo | null>(() => { migrarCurvaXp(); migrarArmadurasSalvas(); return normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit); });
   const [criando, setCriando] = useState<boolean>(() => !lerJSON<Salvo>(CHAVE));
+  // Save na nuvem: puxa a conta ao abrir (outro aparelho) e envia as mudanças a cada 20 s / ao sair
+  const [nuvemOk, setNuvemOk] = useState<boolean>(() => { try { return !localStorage.getItem('acorde_token'); } catch { return true; } });
+  useEffect(() => {
+    let vivo = true;
+    const limite = window.setTimeout(() => { if (vivo) setNuvemOk(true); }, 7000);
+    void puxarSaveNuvem().then(mudou => {
+      if (!vivo) return;
+      if (mudou) {
+        const sv = normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit);
+        if (sv) { setSalvo(sv); setCriando(false); }
+      }
+      setNuvemOk(true);
+    });
+    const intervalo = window.setInterval(() => { void enviarSaveNuvem(); }, 20000);
+    const aoEsconder = () => { if (document.visibilityState === 'hidden') void enviarSaveNuvem(); };
+    document.addEventListener('visibilitychange', aoEsconder);
+    return () => { vivo = false; window.clearTimeout(limite); window.clearInterval(intervalo); document.removeEventListener('visibilitychange', aoEsconder); void enviarSaveNuvem(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [visual, setVisual] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [visualEquip, setVisualEquip] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [armadurasEquipadasHud, setArmadurasEquipadasHud] = useState<EquipArmaduras>(() => {
@@ -1384,7 +1404,9 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     const MAX_PARTS = bonito ? 140 : 50;
     const MAX_EFEITOS = bonito ? 32 : 20;
 
+    const minhaGeracaoNuvem = geracaoNuvem();
     const salvar = () => {
+      if (minhaGeracaoNuvem !== geracaoNuvem()) return; // a nuvem trouxe um save mais novo: este jogo não grava por cima
       const atualLs = lerJSON<Salvo>(CHAVE);
       const armDesb = [...(atualLs?.armadurasDesbloqueadas ?? est.armadurasDesbloqueadas)];
       const armEq = atualLs?.armadurasEquipadas ?? est.armadurasEquipadas;
@@ -6287,6 +6309,17 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     );
   }
 
+  if (criando && !nuvemOk) {
+    return (
+      <div className={raiz} style={estiloRaiz}>
+        <div className="h-full flex flex-col items-center justify-center gap-3 text-center p-6">
+          <Icone n="nota" tam={40} />
+          <p className="font-black text-lg">Buscando sua conta...</p>
+          <p className="text-xs text-white/70">Procurando seu personagem salvo na nuvem.</p>
+        </div>
+      </div>
+    );
+  }
   if (criando) {
     const salvoEditor = lerJSON<Salvo>(CHAVE);
     const cosmSet = new Set(normalizarCosmeticos(salvoEditor?.cosmeticos || hud.cosmeticos));
