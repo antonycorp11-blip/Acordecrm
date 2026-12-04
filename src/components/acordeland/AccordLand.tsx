@@ -121,6 +121,7 @@ import {
   normalizarAtributos,
   xpParaNivel,
   type Atributos,
+  migrarCurvaXp,
 } from './atributos';
 import { PainelAtributosPoder } from './PainelAtributosPoder';
 import {
@@ -461,7 +462,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const kitRef = useRef<KitInstrumento>(kit);
   kitRef.current = kit;
 
-  const [salvo, setSalvo] = useState<Salvo | null>(() => normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit));
+  const [salvo, setSalvo] = useState<Salvo | null>(() => { migrarCurvaXp(); return normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit); });
   const [criando, setCriando] = useState<boolean>(() => !lerJSON<Salvo>(CHAVE));
   const [visual, setVisual] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [visualEquip, setVisualEquip] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());

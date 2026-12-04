@@ -48,33 +48,30 @@ export function xpParaNivel(nivel: number): number {
 // ===== Conversão única para a curva nova (03/12/2026) =====
 // Quem subiu na curva antiga (40 + 30·n por nível) tem o XP TOTAL ganho convertido em nível + XP
 // na curva nova; os pontos de atributo voltam para distribuir de acordo com o novo nível.
-(function migrarCurvaXp() {
+export function migrarCurvaXp() {
   try {
     const CHAVE = 'accordland_v1';
     const sv = JSON.parse(localStorage.getItem(CHAVE) || 'null');
-    if (!sv || sv.curvaXp === 2) return;
-    // só o dono (Aquilles) é convertido; os demais jogadores ficam como estão
+    if (!sv) return;
+    // só o dono (Aquilles): os demais jogadores ficam exatamente como estão
     const usuario = JSON.parse(localStorage.getItem('acorde_user') || '{}');
-    if (!String(usuario?.nome || '').toLowerCase().includes('aquilles')) {
-      sv.curvaXp = 2;
-      localStorage.setItem(CHAVE, JSON.stringify(sv));
-      return;
-    }
+    if (!String(usuario?.nome || '').toLowerCase().includes('aquilles')) return;
     const nivelAntigo = Math.max(1, Math.floor(Number(sv.nivel) || 1));
+    // nível alto da curva antiga (chegar a 60 na curva nova levaria muito tempo): converte
+    if (nivelAntigo < 60) return;
     let total = Math.max(0, Math.floor(Number(sv.xp) || 0));
     for (let n = 1; n < nivelAntigo; n++) total += 40 + n * 30;
     let nivel = 1;
     while (total >= xpParaNivel(nivel) && nivel < 999) { total -= xpParaNivel(nivel); nivel++; }
     sv.nivel = nivel;
     sv.xp = total;
-    if (nivel !== nivelAntigo) {
-      sv.atributos = { forca: 1, agilidade: 1, vida: 1, ritmo: 1 };
-      sv.pontosLivres = (nivel - 1) * 3;
-    }
-    sv.curvaXp = 2;
+    sv.atributos = { forca: 1, agilidade: 1, vida: 1, ritmo: 1 };
+    sv.pontosLivres = (nivel - 1) * 3;
     localStorage.setItem(CHAVE, JSON.stringify(sv));
+    localStorage.setItem('accordland_curva2', new Date().toISOString());
   } catch { /* sem localStorage */ }
-})();
+}
+migrarCurvaXp();
 
 export const INFO_ATRIBUTOS: InfoAtributo[] = [
   {
