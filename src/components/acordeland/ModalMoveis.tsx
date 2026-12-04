@@ -69,7 +69,7 @@ export function ModalMoveis({ modo, onFechar, colocados = [], onColocar, onRemov
                   {Object.entries(tenho).map(([id, qtd]) => {
                     const livres = qtd - (usados[id] || 0);
                     return (
-                      <button key={id} type="button" disabled={livres <= 0} onClick={() => onColocar?.(id)}
+                      <button key={id} type="button" data-tutorial="colocar_movel" disabled={livres <= 0} onClick={() => onColocar?.(id)}
                         className="rounded-xl bg-black/40 border border-amber-400/30 p-1 flex flex-col items-center disabled:opacity-40">
                         <Mini id={id} tam={48} /><span className="text-[10px] font-black">{MOVEIS_MAPA[id]?.nome}</span><span className="text-[9px] text-amber-200">Colocar · {livres}</span>
                       </button>

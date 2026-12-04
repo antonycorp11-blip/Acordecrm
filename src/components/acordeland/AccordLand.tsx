@@ -176,6 +176,9 @@ import { ModalHistoriaNpc } from './ModalHistoriaNpc';
 import { ModalEscolhaClasse } from './ModalEscolhaClasse';
 import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
 import { ModalArmaria } from './ModalArmaria';
+import { TutorialGuiado, MenuTutoriais } from './TutorialGuiado';
+import { emitirAcaoTutorial } from './tutoriais';
+import { useTutoriais } from './useTutoriais';
 import { ModalMoveis } from './ModalMoveis';
 import { MOVEIS_MAPA, type MovelColocado } from './moveis';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
@@ -679,6 +682,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const [abrirMissoes, setAbrirMissoes] = useState(false);
   const [abrirAtributos, setAbrirAtributos] = useState(false);
   const [abrirMenu, setAbrirMenu] = useState(false);
+  const guias = useTutoriais();
   const [bannerRegiao, setBannerRegiao] = useState<BannerRegiao | null>(null);
   const [perguntaQuiz, setPerguntaQuiz] = useState<PerguntaQuiz | null>(null);
   const [retrato, setRetrato] = useState(() => window.innerHeight > window.innerWidth);
@@ -733,8 +737,28 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const historiaRef = useRef<EstadoHistoria>(historia);
   historiaRef.current = historia;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
+  useEffect(() => {
+    if (criando || retrato || !nuvemOk || guias.ativo || guias.menuAberto) return;
+    if (precisaEscolherClasse) { guias.iniciar('classe'); return; }
+    if (abrirMenu || abrirMissoes || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias || abrirArmaria || abrirMoveis || abrirLojaVisual || abrirChat || abrirGrupo || npcHistoriaAberto || perguntaQuiz) return;
+    if (hud.classe && !guias.vistos.combate && missoes.tutorial.tut_monstro.prog < 1) { guias.iniciar('combate'); return; }
+    if (hud.pontosLivres > 0 && !guias.vistos.atributos) { guias.iniciar('atributos'); return; }
+    if (npc?.acao === 'magias' && (guias.vistos.classe_sala_pendente || !guias.vistos.classe)) { guias.iniciar('classe', 1, Boolean(guias.vistos.classe_sala_pendente)); return; }
+    if (npc?.acao === 'armaria' && !guias.vistos.armaria) { guias.iniciar('armaria'); return; }
+    if (lotePerto && (!lotePerto.temDono || lotePerto.ehMeu) && !guias.vistos.casa) { guias.iniciar('casa', lotePerto.ehMeu ? (lotePerto.portaPronta ? 4 : 1) : 0); return; }
+    if (portalPerto && !portalPerto.ehVolta && !guias.vistos.bosses) { guias.iniciar('bosses'); return; }
+    if (hud.classe && !guias.vistos.magias && hud.cena.startsWith('land_') && !hud.zonaSegura) { guias.iniciar('magias'); return; }
+    if (telaoPerto && !guias.vistos.mundo) guias.iniciar('mundo');
+  }, [criando, retrato, nuvemOk, precisaEscolherClasse, abrirMenu, abrirMissoes, abrirAtributos, abrirRanking, abrirArena, abrirEventos, abaSalaMagias, abrirArmaria, abrirMoveis, abrirLojaVisual, abrirChat, abrirGrupo, npcHistoriaAberto, perguntaQuiz, hud.classe, hud.pontosLivres, hud.cena, hud.zonaSegura, npc?.acao, lotePerto, portalPerto, telaoPerto, missoes, guias]);
+  useEffect(() => {
+    // O primeiro abate já é objetivo do capítulo inicial: o guia lê o mesmo progresso.
+    if (guias.ativo?.id === 'combate' && guias.ativo.passo === 2 && missoes.tutorial.tut_monstro.prog >= 1) {
+      emitirAcaoTutorial('matar_monstro');
+    }
+  }, [guias.ativo, missoes.tutorial.tut_monstro.prog]);
   const modalAbertoRef = useRef(false);
   modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  if (guias.menuAberto) modalAbertoRef.current = true;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -2610,6 +2634,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         canal.send({ type: 'broadcast', event: 'lote', payload: { lote_idx: idx } });
         estourar(p.x, p.y - 10, '#4ade80', 18);
         mostrarAvisoRef.current(`Parabéns! Você comprou o Lote #${idx + 1}!`);
+        emitirAcaoTutorial('comprar_lote');
       } finally {
         ocupadoLoteLocal = false;
         setOcupadoLote(false);
@@ -2657,6 +2682,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         canal.send({ type: 'broadcast', event: 'lote', payload: { lote_idx: meu.lote_idx } });
         estourar(p.x, p.y - 10, '#facc15', 16);
         mostrarAvisoRef.current(`Lote #${meu.lote_idx + 1} expandido para tamanho ${res.tamanho}/4!`);
+        emitirAcaoTutorial('expandir_lote');
       } finally {
         ocupadoLoteLocal = false;
         setOcupadoLote(false);
@@ -2680,6 +2706,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         totalPecas: normalizarConstrucoes(meu.construcoes).length,
       });
       setModoConstruir(true);
+      emitirAcaoTutorial('abrir_construcao');
     };
 
     const sairModoConstruir = () => {
@@ -2733,7 +2760,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       }
       const inicio = new Date();
       const novo: CasaEstado = { ...casa, etapaEmAndamento: casa.etapa + 1, inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + def.minutos * 60_000).toISOString() };
-      void persistirCasa(lote, novo, () => { est.recursos = descontarRecursos(est.recursos, def.custo); });
+      void persistirCasa(lote, novo, () => { est.recursos = descontarRecursos(est.recursos, def.custo); emitirAcaoTutorial('iniciar_etapa'); });
     };
 
     const acelerarCasa = () => {
@@ -3671,6 +3698,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         mostrarAvisoRef.current(
           `PVP LIGADO em ${land.nome}! (${land.nivelTexto}${land.bossNome ? ` · Boss ${land.bossNome}` : ''})`,
         );
+        emitirAcaoTutorial('entrar_land');
+        emitirAcaoTutorial('entrar_pvp');
       }
       enviar(agora, true);
       atualizarHudAgora();
@@ -3804,6 +3833,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       aplicarAtributos: (novos: Atributos, novosLivres: number) => {
         const antes = statusComArma();
         est.atributos = { ...novos };
+        emitirAcaoTutorial('distribuir_atributo');
         est.pontosLivres = Math.max(0, novosLivres);
         const depois = statusComArma();
         if (depois.hpMax > antes.hpMax) p.hp += depois.hpMax - antes.hpMax;
@@ -3837,6 +3867,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         atualizarHudAgora();
         const info = CLASSES_INFO[cl];
         mostrarAvisoRef.current(`Classe escolhida: ${info.nome} (${info.armaNome})!`);
+        emitirAcaoTutorial('escolher_classe');
       },
       desbloquearSkill: (sk: SkillCatalogo) => {
         if (est.skillsDesbloqueadas.includes(sk.id)) return;
@@ -3851,6 +3882,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         salvar();
         atualizarHudAgora();
         mostrarAvisoRef.current(`Magia aprendida: ${sk.nome}!`);
+        emitirAcaoTutorial('desbloquear_magia');
       },
       equiparSkill: (skillId: string, slot: 0 | 1) => {
         if (!est.skillsDesbloqueadas.includes(skillId)) return;
@@ -3867,6 +3899,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         salvar();
         atualizarHudAgora();
         mostrarAvisoRef.current(`Equipada no Botão ${slot + 1}!`);
+        emitirAcaoTutorial('equipar_magia');
       },
       desbloquearArma: (arma: ArmaDef) => {
         if (est.armasDesbloqueadas.includes(arma.id)) return;
@@ -3887,6 +3920,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         enviar(performance.now(), true);
         atualizarHudAgora();
         mostrarAvisoRef.current(`Forjada e equipada: ${arma.nome}!`);
+        emitirAcaoTutorial('forjar_arma');
       },
       equiparArma: (armaId: string) => {
         if (!est.armasDesbloqueadas.includes(armaId)) return;
@@ -3900,6 +3934,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         atualizarHudAgora();
         const arma = obterArma(armaId, est.classe);
         if (arma) mostrarAvisoRef.current(`Arma equipada: ${arma.nome}!`);
+        emitirAcaoTutorial('equipar_arma');
       },
       colocarMovel: (id: string) => {
         const lote = obterMeuLoteAtual();
@@ -3907,7 +3942,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         const casa = lerCasa(lote);
         const mx = Math.floor(p.x / T), my = Math.floor((p.y - 4) / T);
         const novos = [...(casa.moveis || []).filter(m => !(m.x === mx && m.y === my)), { id, x: mx, y: my }];
-        void persistirCasa(lote, { ...casa, moveis: novos }, () => setMeusMoveisCasa(novos));
+        void persistirCasa(lote, { ...casa, moveis: novos }, () => { setMeusMoveisCasa(novos); emitirAcaoTutorial('colocar_movel'); });
       },
       removerMovel: (indice: number) => {
         const lote = obterMeuLoteAtual();
@@ -4164,7 +4199,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     const mqX = MAESTRO_QUIZ.x * T + 8, mqY = MAESTRO_QUIZ.y * T + 14;
     const evX = NPC_EVENTOS.x * T + 8, evY = NPC_EVENTOS.y * T + 14;
     mostrarTransicaoRef.current('Accord Land · Vila Musical', '#ffcc22');
-    let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0;
+    let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0, ultimoTutorialAndar = 0, tutorialSkill2Usada = false;
     const loop = (agora: number) => {
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
       atualizarRaid(agora);
@@ -4225,6 +4260,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         rastros.push({ x: p.x, y: p.y, vida: 0.18, vidaMax: 0.18 });
         estourar(p.x, p.y - 6, '#7dd3fc', 5);
         enviarFx('dash', p.x, p.y, p.dir, '#38bdf8', ddx, ddy);
+        emitirAcaoTutorial('dash');
       }
 
       // Movimento (dash ou caminhada normal)
@@ -4270,6 +4306,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         p.kbVx = 0; p.kbVy = 0;
       }
       distAndada += Math.hypot(p.x - antX, p.y - antY);
+      if (Math.hypot(p.x - antX, p.y - antY) > 0.1 && agora - ultimoTutorialAndar > 1000) { ultimoTutorialAndar = agora; emitirAcaoTutorial('andar'); }
 
       // passo 1 do tutorial: chegar na praça andando
       if (cena.id === 'vila' && missoesRef.current.tutorial.tut_praca.prog < 1 && distAndada >= 20 && Math.hypot(p.x - PRACA.x, p.y - PRACA.y) < 58) {
@@ -4317,6 +4354,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
 
       if (emMapaAberto && !pausado) {
         if ((botoes.current.atacar || k[' ']) && p.ataque <= 0) {
+          emitirAcaoTutorial('atacar');
           const armaAtual = st.arma;
           const velArma = armaAtual?.velocidade || 1;
           const empExtra = st.bonusEmpurrao;
@@ -4390,6 +4428,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           } else {
             p.cd1 = Math.max(0.45, skillsEq[0].recarga * st.fatorRecarga);
             usarSkill(skillsEq[0], mirar(ALCANCE_MIRA_SKILL[skillsEq[0].id] ?? 58, mx, my));
+            emitirAcaoTutorial('skill1');
           }
         }
         if ((botoes.current.skill2 || k.e) && p.cd2 <= 0) {
@@ -4401,6 +4440,9 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           } else {
             p.cd2 = Math.max(0.8, skillsEq[1].recarga * st.fatorRecarga);
             usarSkill(skillsEq[1], mirar(ALCANCE_MIRA_SKILL[skillsEq[1].id] ?? 58, mx, my));
+            if (tutorialSkill2Usada) emitirAcaoTutorial('recarga');
+            tutorialSkill2Usada = true;
+            emitirAcaoTutorial('skill2');
           }
         }
       }
@@ -4611,6 +4653,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           );
           bausBoss.splice(i, 1);
           atualizarHudAgora();
+          emitirAcaoTutorial('abrir_bau');
         }
       }
 
@@ -6250,9 +6293,10 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     }
     if (n.acao === 'magias' || n.acao === 'forja') {
       setAbaSalaMagias(n.acao);
+      if (n.acao === 'magias') emitirAcaoTutorial('abrir_magias');
       return;
     }
-    if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
+    if (n.acao === 'armaria') { setAbrirArmaria(true); emitirAcaoTutorial('abrir_armaria'); return; }
     // Coliseu bloqueado: em reforma (vai virar cena com o mesmo controle do mapa)
     if (n.acao === 'arena') { mostrarAviso('O Coliseu está em reforma. Volta em breve, bem melhor!'); return; }
     if (n.acao === 'eventos') { setAbrirEventos(true); return; }
@@ -6493,7 +6537,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const perfilArenaJson = JSON.stringify(perfilArena);
   // (sem hook aqui: este trecho vem depois de um return antecipado; o envio é feito pelo intervalo lá em cima)
   perfilArenaRef.current = salvo && meuIdArena ? { json: perfilArenaJson, id: meuIdArena } : null;
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse || guias.menuAberto;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -6525,6 +6569,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         </div>
       ) : (
         <div
+          data-tutorial="joystick"
           className="absolute pointer-events-none w-[108px] h-[108px] rounded-full bg-[#140e0b]/25 border-2 border-white/25 flex items-center justify-center"
           style={{ left: 'max(24px, env(safe-area-inset-left))', bottom: 'max(18px, env(safe-area-inset-bottom))' }}
         >
@@ -6605,9 +6650,11 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         segurar={segurar}
         onToggleMenu={() => setAbrirMenu(v => !v)}
         onFecharMenu={() => setAbrirMenu(false)}
-        onAbrirMissoes={() => setAbrirMissoes(true)}
-        onAbrirGrupo={() => setAbrirGrupo(true)}
-        onAbrirAtributos={() => setAbrirAtributos(true)}
+        onAbrirMissoes={() => { setAbrirMissoes(true); emitirAcaoTutorial('abrir_missoes'); }}
+        onAbrirTutoriais={() => { guias.pular(); guias.setMenuAberto(true); }}
+        onAbrirGrupo={() => { setAbrirGrupo(true); emitirAcaoTutorial('abrir_grupo'); }}
+        onAbrirAtributos={() => { setAbrirAtributos(true); emitirAcaoTutorial('abrir_atributos'); }}
+        onAbrirForjaArmaduras={() => { setAbrirArmaria(true); emitirAcaoTutorial('abrir_armaria'); }}
         onAbrirVisual={() => setCriando(true)}
         onAlternarQualidade={alternarQualidade}
         onTrocarNome={!apelido && apelidoConferido ? () => setAbrirNovoNome(true) : undefined}
@@ -6615,6 +6662,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         onAbrirRanking={(aba) => {
           setAbaRanking(aba || 'xp');
           setAbrirRanking(true);
+          emitirAcaoTutorial('abrir_ranking');
+          if (telaoPerto && aba === telaoPerto.id) emitirAcaoTutorial('ver_telao');
         }}
         onSair={onSair}
         onEntrarPorta={pr => comandos.current?.entrar(pr)}
@@ -6771,7 +6820,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       )}
       {abrirArmaria && <ModalArmaria onFechar={() => setAbrirArmaria(false)} />}
       {naMinhaCasa && !abrirMoveis && (
-        <button type="button" onClick={() => setAbrirMoveis('decorar')}
+        <button type="button" data-tutorial="decorar" onClick={() => { setAbrirMoveis('decorar'); emitirAcaoTutorial('decorar'); }}
           className="absolute z-20 left-1/2 -translate-x-1/2 px-5 h-11 rounded-2xl font-black text-[#2a120a]"
           style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 4px 0 #92400e' }}>
           Decorar
@@ -6824,6 +6873,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           onEscolher={cl => comandos.current?.definirClasse(cl)}
         />
       )}
+      <TutorialGuiado tutorial={retrato ? null : guias.tutorial} passo={guias.ativo?.passo || 0} onPular={guias.pular} />
+      {guias.menuAberto && <MenuTutoriais vistos={guias.vistos} onAbrir={id => guias.iniciar(id, id === 'classe' && hud.classe ? 1 : id === 'casa' && lotePerto?.ehMeu ? (lotePerto.portaPronta ? 4 : 1) : 0, true)} onFechar={() => guias.setMenuAberto(false)} />}
     </div>
   );
 }

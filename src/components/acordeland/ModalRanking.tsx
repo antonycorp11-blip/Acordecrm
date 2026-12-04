@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Icone } from './Icone';
+import { emitirAcaoTutorial } from './tutoriais';
 import { buscarArena } from './arena';
 import { compartilharOuBaixar, gerarImagemRanking } from './imagemRanking';
 import {
@@ -134,7 +135,8 @@ export function ModalRanking({
               <button
                 key={a.id}
                 type="button"
-                onClick={() => setAba(a.id)}
+                onClick={() => { setAba(a.id); if (a.id === 'arena') emitirAcaoTutorial('ver_arena'); }}
+                data-tutorial={a.id === 'arena' ? 'arena' : undefined}
                 className={`h-8 rounded-xl px-1.5 text-[11px] font-black flex items-center justify-center gap-1 transition active:scale-95 ${
                   ativa
                     ? 'bg-gradient-to-b from-[#ffe066] to-[#f59e0b] text-[#2b1a00] shadow'

@@ -297,6 +297,7 @@ export function ModalSalaMagias({
                                 type="button"
                                 disabled={noSlot1}
                                 onClick={() => onEquiparSkill(sk.id, 0)}
+                                data-tutorial="equipar_magia"
                                 className={`px-2.5 h-7 rounded-lg text-[11px] font-black ${
                                   noSlot1
                                     ? 'bg-[#ffcc22] text-[#2b1a00]'
@@ -309,6 +310,7 @@ export function ModalSalaMagias({
                                 type="button"
                                 disabled={noSlot2}
                                 onClick={() => onEquiparSkill(sk.id, 1)}
+                                data-tutorial="equipar_magia"
                                 className={`px-2.5 h-7 rounded-lg text-[11px] font-black ${
                                   noSlot2
                                     ? 'bg-[#ffcc22] text-[#2b1a00]'
@@ -333,6 +335,7 @@ export function ModalSalaMagias({
                               type="button"
                               disabled={!req.ok}
                               onClick={() => onDesbloquearSkill(sk)}
+                              data-tutorial="desbloquear_magia"
                               className={`px-3 h-7 rounded-lg text-[11px] font-black shrink-0 ${
                                 req.ok
                                   ? 'bg-gradient-to-b from-[#ffe066] to-[#f9a825] text-[#2b1a00] shadow'
@@ -430,6 +433,7 @@ export function ModalSalaMagias({
                             type="button"
                             disabled={equipada}
                             onClick={() => onEquiparArma(arma.id)}
+                            data-tutorial="equipar_arma"
                             className={`px-3.5 h-7 rounded-lg text-[11px] font-black ${
                               equipada
                                 ? 'bg-[#ffcc22] text-[#2b1a00]'
@@ -453,6 +457,7 @@ export function ModalSalaMagias({
                             type="button"
                             disabled={!req.ok}
                             onClick={() => onDesbloquearArma(arma)}
+                            data-tutorial="forjar_arma"
                             className={`px-3 h-7 rounded-lg text-[11px] font-black shrink-0 ${
                               req.ok
                                 ? 'bg-gradient-to-b from-[#ffe066] to-[#f9a825] text-[#2b1a00] shadow'

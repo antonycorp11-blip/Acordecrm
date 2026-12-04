@@ -164,6 +164,7 @@ export function PainelAtributosPoder({
                         type="button"
                         disabled={!podeAumentar}
                         onClick={() => alterar(info.chave, 1)}
+                        data-tutorial="atributo"
                         className={`w-8 h-8 rounded-xl font-black text-base flex items-center justify-center ${
                           podeAumentar
                             ? 'bg-[#ff6b00] text-white active:scale-95'

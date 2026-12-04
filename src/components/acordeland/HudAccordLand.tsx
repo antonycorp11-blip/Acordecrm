@@ -21,6 +21,7 @@ import type { TelaoDef } from './telao';
 import type { AgendaMusical } from './eventos';
 
 import { Icone } from './Icone';
+import { emitirAcaoTutorial } from './tutoriais';
 export type QualidadeGrafica = 'leve' | 'bonito';
 
 export type BannerRegiao = {
@@ -116,6 +117,7 @@ export type HudAccordLandProps = {
   onToggleMenu: () => void;
   onFecharMenu: () => void;
   onAbrirMissoes: () => void;
+  onAbrirTutoriais: () => void;
   onAbrirGrupo: () => void;
   onAbrirAtributos: () => void;
   onAbrirForjaArmaduras?: () => void;
@@ -175,6 +177,7 @@ function BotaoSkillCircular({
   bloqueadoTexto,
   posicaoStyle,
   handlers,
+  tutorialAlvo,
 }: {
   tamanho: number;
   icone: string;
@@ -189,6 +192,7 @@ function BotaoSkillCircular({
   bloqueadoTexto?: string;
   posicaoStyle: CSSProperties;
   handlers: ReturnType<SegurarAcaoFn>;
+  tutorialAlvo?: string;
 }) {
   const emRecarga = cd > 0.04;
   const pct = emRecarga ? Math.max(0, Math.min(1, cd / Math.max(0.1, cdMax))) : 0;
@@ -197,6 +201,7 @@ function BotaoSkillCircular({
 
   return (
     <div
+      data-tutorial={tutorialAlvo}
       className="absolute pointer-events-auto select-none"
       style={{ ...posicaoStyle, width: tamanho, height: tamanho }}
     >
@@ -305,6 +310,7 @@ export function HudAccordLand({
   onToggleMenu,
   onFecharMenu,
   onAbrirMissoes,
+  onAbrirTutoriais,
   onAbrirGrupo,
   onAbrirAtributos,
   onAbrirForjaArmaduras,
@@ -596,6 +602,7 @@ export function HudAccordLand({
           <button
             type="button"
             onClick={onAbrirMissoes}
+            data-tutorial="missoes"
             aria-label="Missões"
             className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-[#ffcc22]/40 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg active:scale-95 transition-transform"
           >
@@ -610,6 +617,7 @@ export function HudAccordLand({
           <button
             type="button"
             onClick={onToggleMenu}
+            data-tutorial="menu"
             aria-label="Abrir menu"
             className="pointer-events-auto relative w-11 h-11 rounded-full bg-[#140e0b]/78 backdrop-blur-md border border-white/20 shadow-[0_6px_16px_rgba(0,0,0,0.45)] flex items-center justify-center text-lg font-bold text-white active:scale-95 transition-transform"
           >
@@ -798,6 +806,7 @@ export function HudAccordLand({
               <button
                 type="button"
                 onClick={() => onFalarNpc(npc)}
+                data-tutorial={npc.acao === 'magias' ? 'npc_magias' : npc.acao === 'armaria' ? 'npc_armaria' : undefined}
                 className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ff8a3d] to-[#ea580c] border-2 border-[#ffe066]/80 text-white font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
               >
                 <span>
@@ -820,6 +829,7 @@ export function HudAccordLand({
             <button
               type="button"
               onClick={onUsarPortal}
+              data-tutorial="portal"
               style={{
                 borderColor: portalPerto.cor,
                 background: portalPerto.ehVolta
@@ -847,6 +857,7 @@ export function HudAccordLand({
             <button
               type="button"
               onClick={() => onAbrirRanking(telaoPerto.id)}
+              data-tutorial="telao"
               className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#f59e0b] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.5)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
             >
               <Icone n={telaoPerto.icone} />
@@ -870,6 +881,7 @@ export function HudAccordLand({
                     type="button"
                     disabled={lotePerto.ocupadoAcao}
                     onClick={() => onComprarLote(lotePerto.idx)}
+                    data-tutorial="comprar_lote"
                     className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#f59e0b] border-2 border-white/75 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap disabled:opacity-60"
                   >
                     <span><Icone n="casa" /></span>
@@ -886,6 +898,7 @@ export function HudAccordLand({
                   <button
                     type="button"
                     onClick={onAbrirConstruir}
+                    data-tutorial="construir"
                     className="pointer-events-auto px-4 h-10 rounded-full bg-gradient-to-b from-[#34d399] to-[#059669] border-2 border-[#d1fae5]/80 text-[#052e16] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1.5 whitespace-nowrap"
                   >
                     <span><Icone n="martelo" /></span>
@@ -897,6 +910,7 @@ export function HudAccordLand({
                     type="button"
                     disabled={lotePerto.ocupadoAcao}
                     onClick={onExpandirLote}
+                    data-tutorial="expandir_lote"
                     className="pointer-events-auto px-3.5 h-10 rounded-full bg-gradient-to-b from-[#ffe066] to-[#d97706] border-2 border-[#fef08a]/80 text-[#2b1a00] font-black text-xs shadow-[0_4px_14px_rgba(0,0,0,0.55)] active:scale-95 transition-transform flex items-center gap-1 whitespace-nowrap disabled:opacity-60"
                   >
                     <span><Icone n="regua" /></span>
@@ -938,6 +952,7 @@ export function HudAccordLand({
           <button
             type="button"
             {...segurar('atacar')}
+            data-tutorial="atacar"
             aria-label="Atacar"
             style={{
               right: 4,
@@ -975,6 +990,7 @@ export function HudAccordLand({
             bloqueadoTexto={silenciado > 0 ? `${silenciado.toFixed(1)}s` : undefined}
             posicaoStyle={{ right: 104, bottom: 14 }}
             handlers={segurar('skill1')}
+            tutorialAlvo="skill1"
           />
 
           {/* Skill 2 (~60px) — diagonal superior esquerda */}
@@ -992,6 +1008,7 @@ export function HudAccordLand({
             bloqueadoTexto={silenciado > 0 ? `${silenciado.toFixed(1)}s` : undefined}
             posicaoStyle={{ right: 84, bottom: 90 }}
             handlers={segurar('skill2')}
+            tutorialAlvo="skill2"
           />
 
           {/* Dash (~52px) — acima do botão Atacar */}
@@ -1006,6 +1023,7 @@ export function HudAccordLand({
             cdMax={cdDashMax}
             posicaoStyle={{ right: 12, bottom: 108 }}
             handlers={segurar('dash')}
+            tutorialAlvo="dash"
           />
         </div>
       )}
@@ -1246,7 +1264,7 @@ export function HudAccordLand({
 
                 <button
                   type="button"
-                  onClick={() => setMostrarBosses(true)}
+                  onClick={() => { setMostrarBosses(true); emitirAcaoTutorial('abrir_registro'); }}
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5 min-w-0">
@@ -1261,6 +1279,10 @@ export function HudAccordLand({
                   </span>
                 </button>
 
+                <button type="button" onClick={() => { onFecharMenu(); onAbrirTutoriais(); }} className="w-full flex items-center gap-2.5 px-3 py-2.5 rounded-xl bg-[#ffe066]/10 border border-[#ffe066]/35 text-left text-xs font-bold text-[#ffe066]">
+                  <Icone n="livro" /> Tutoriais
+                </button>
+
                 {classeInfo && onAbrirForjaArmaduras && (
                   <button
                     type="button"
@@ -1268,6 +1290,7 @@ export function HudAccordLand({
                       onFecharMenu();
                       onAbrirForjaArmaduras();
                     }}
+                    data-tutorial="armaria_menu"
                     className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                   >
                     <span className="flex items-center gap-2.5 min-w-0">
@@ -1322,6 +1345,7 @@ export function HudAccordLand({
                     onFecharMenu();
                     onAbrirRanking('xp');
                   }}
+                  data-tutorial="ranking"
                   className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-white/[0.06] hover:bg-white/10 border border-white/10 text-left active:scale-[0.99] transition"
                 >
                   <span className="flex items-center gap-2.5">

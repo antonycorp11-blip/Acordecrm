@@ -11,6 +11,7 @@ import { BOSSES_LISTA } from './boss';
 import { ITENS_RAID_MAPA, type InventarioRaid } from './classes';
 
 import { Icone } from './Icone';
+import { emitirAcaoTutorial } from './tutoriais';
 // ARMARIA — tela em estilo de jogo: personagem no pedestal da forja à esquerda e abas à direita
 // (Mochila · Forja · Síntese · Catálogo). Toda a lógica vem de armaduras.ts.
 
@@ -129,6 +130,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
     const r = forjarArmaduraAleatoria(esp) as any;
     if (!r.ok) { avisar(r.motivo || 'Não foi possível forjar.', '#fca5a5'); return; }
     setRevelada(r.armadura);
+    emitirAcaoTutorial('forjar_armadura');
     avisar(r.jaTinha ? `Repetida: ${r.armadura.nome} virou fragmentos` : `Nova peça: ${r.armadura.nome}!`, RAR[r.armadura.raridade as RaridadeArmadura].borda);
   };
 
@@ -197,7 +199,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
           <div className="flex-1 min-w-0 flex flex-col rounded-2xl border border-orange-400/25 bg-black/35 overflow-hidden">
             <div className="flex gap-1 p-1.5 bg-black/30">
               {ABAS.map(a => (
-                <button key={a.id} type="button" onClick={() => setAba(a.id)}
+                <button key={a.id} type="button" data-tutorial={a.id === 'bosses' ? 'armaria_bosses' : undefined} onClick={() => { setAba(a.id); if (a.id === 'bosses') emitirAcaoTutorial('ver_fragmentos'); }}
                   className={`flex-1 h-10 rounded-xl flex items-center justify-center gap-1.5 text-xs font-black transition ${aba === a.id ? 'text-[#2a120a]' : 'text-orange-100/70 bg-white/5'}`}
                   style={aba === a.id ? { background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 3px 0 #92400e' } : undefined}>
                   <Icone n={a.icone} tam={16} /><span className="hidden sm:inline">{a.nome}</span>
@@ -219,7 +221,7 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                     : <div className="text-6xl drop-shadow-[0_0_18px_rgba(251,146,60,.9)]"><Icone n="martelo" /></div>}
                   <p className="text-xs text-orange-100/80 text-center max-w-xs">A bigorna sorteia uma peça. Pode não ser a que você quer! Peça repetida vira fragmentos.</p>
                   <div className="flex gap-2 flex-wrap justify-center">
-                    <button type="button" disabled={!podeForjar} onClick={() => forjar(false)} className="rounded-2xl px-4 py-2.5 font-black text-[#2a120a] disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 4px 0 #92400e' }}>
+                    <button type="button" data-tutorial="forjar_armadura" disabled={!podeForjar} onClick={() => forjar(false)} className="rounded-2xl px-4 py-2.5 font-black text-[#2a120a] disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 4px 0 #92400e' }}>
                       <Icone n="martelo" /> FORJAR<span className="block text-[10px] font-bold"><Icone n="peca" /> {CUSTO_FORJAR_FRAGMENTOS} · <Icone n="moeda" /> {fmt(CUSTO_FORJAR_MOEDAS)}</span>
                     </button>
                     <button type="button" disabled={!podeForjarEsp} onClick={() => forjar(true)} className="rounded-2xl px-4 py-2.5 font-black disabled:opacity-35" style={{ background: 'linear-gradient(180deg,#e879f9,#7e22ce)', boxShadow: '0 4px 0 #4a044e' }}>
@@ -325,12 +327,12 @@ export function ModalArmaria({ onFechar }: { onFechar: () => void }) {
                 </div>
                 {possuida && (
                   <div className="flex gap-1.5 shrink-0">
-                    <button type="button" onClick={() => { if (equipadaFoco) removerArmadura(focada.peca); else equiparArmadura(focada.id); avisar(equipadaFoco ? 'Peça removida' : 'Peça equipada!', '#86efac'); }}
+                    <button type="button" data-tutorial="equipar_armadura" onClick={() => { if (equipadaFoco) removerArmadura(focada.peca); else { equiparArmadura(focada.id); emitirAcaoTutorial('equipar_armadura'); } avisar(equipadaFoco ? 'Peça removida' : 'Peça equipada!', '#86efac'); }}
                       className="rounded-xl px-3 py-2 text-xs font-black text-[#052e16]" style={{ background: equipadaFoco ? 'linear-gradient(180deg,#e5e7eb,#9ca3af)' : 'linear-gradient(180deg,#86efac,#16a34a)', boxShadow: '0 3px 0 #14532d' }}>
                       {equipadaFoco ? 'REMOVER' : 'EQUIPAR'}
                     </button>
                     {custoUp ? (
-                      <button type="button" disabled={!podeUpar} onClick={() => { const r = aprimorarArmadura(focada.id); avisar(r.motivo, r.sucesso ? '#fde68a' : '#fca5a5'); }}
+                      <button type="button" data-tutorial="aprimorar_armadura" disabled={!podeUpar} onClick={() => { const r = aprimorarArmadura(focada.id); avisar(r.motivo, r.sucesso ? '#fde68a' : '#fca5a5'); if (r.sucesso) emitirAcaoTutorial('aprimorar_armadura'); }}
                         className="rounded-xl px-3 py-1 text-xs font-black text-[#2a120a] disabled:opacity-40 leading-tight" style={{ background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 3px 0 #92400e' }}>
                         ↑ +{nivelArmadura(focada.id) + 1} · {Math.round(custoUp.chance * 100)}%
                         <span className="block text-[9px] font-bold"><Icone n="moeda" /> {fmt(custoUp.moedas)} · <Icone n="peca" /> {custoUp.fragmentos}{custoUp.especiais ? ` · ${custoUp.especiais}` : ''}{custoUp.item ? ` · ${custoUp.quantidade} ${ITENS_RAID_MAPA[custoUp.item].nome}` : ''}</span>

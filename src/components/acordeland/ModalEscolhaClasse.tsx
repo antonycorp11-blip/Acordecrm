@@ -83,6 +83,7 @@ export function ModalEscolhaClasse({
           <button
             type="button"
             onClick={() => onEscolher(selecionada)}
+            data-tutorial="classe"
             className="px-5 h-10 rounded-2xl bg-gradient-to-b from-[#ffe066] to-[#f9a825] text-[#2b1a00] font-black text-xs sm:text-sm shadow shrink-0"
           >
             Confirmar Classe <Icone n="play" />
