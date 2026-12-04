@@ -5712,6 +5712,12 @@ async function startServer() {
             const save = req.body?.save;
             if (!save || typeof save !== 'object' || Array.isArray(save)) return res.status(400).json({ error: 'Save inválido' });
             if (JSON.stringify(save).length > 400_000) return res.status(413).json({ error: 'Save grande demais' });
+            // Nível nunca desce: um aparelho com save velho/estragado não pode apagar o progresso da nuvem.
+            const prog = (s: any) => Math.floor(Number(s?.nivel) || 1) * 1e9 + Math.floor(Number(s?.xp) || 0);
+            const { data: atual } = await supabase.from('accordland_saves').select('save, salvo_em').eq('tipo', eu.tipo).eq('ref_id', eu.id).maybeSingle();
+            if (atual?.save && Math.floor(Number(save.nivel) || 1) < Math.floor(Number((atual.save as any).nivel) || 1)) {
+                return res.status(409).json({ error: 'Save com nível menor que o da nuvem', save: atual.save, salvo_em: atual.salvo_em, progresso: prog(atual.save) });
+            }
             const salvo_em = new Date().toISOString();
             const { error } = await supabase.from('accordland_saves').upsert({ tipo: eu.tipo, ref_id: eu.id, save, salvo_em }, { onConflict: 'tipo,ref_id' });
             if (error) throw error;

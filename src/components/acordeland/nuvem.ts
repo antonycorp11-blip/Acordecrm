@@ -63,6 +63,18 @@ export async function enviarSaveNuvem(): Promise<void> {
       method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tk}` },
       body: JSON.stringify({ save: JSON.parse(localStr) }), keepalive: localStr.length < 60_000,
     });
+    if (r.status === 409) {
+      // A nuvem tem nível maior: este aparelho está com save velho. Troca pelo da nuvem e recarrega.
+      const n = await r.json().catch(() => null);
+      if (n?.save && typeof n.save === 'object') {
+        const s = JSON.stringify(n.save);
+        geracao++;
+        localStorage.setItem(CHAVE_SAVE, s);
+        gravarSync({ em: n.salvo_em || new Date().toISOString(), hash: hash(s) });
+        window.location.reload();
+      }
+      return;
+    }
     if (!r.ok) return;
     const d = await r.json().catch(() => ({}));
     gravarSync({ em: d.salvo_em || new Date().toISOString(), hash: h });
