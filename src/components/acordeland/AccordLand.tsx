@@ -152,6 +152,8 @@ import {
 import { ModalEscolhaClasse } from './ModalEscolhaClasse';
 import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
 import { ModalArmaria } from './ModalArmaria';
+import { ModalMoveis } from './ModalMoveis';
+import { MOVEIS_MAPA, type MovelColocado } from './moveis';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
 import {
   RANKINGS_VAZIO,
@@ -549,6 +551,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
   const [abrirArmaria, setAbrirArmaria] = useState(false);
+  const [abrirMoveis, setAbrirMoveis] = useState<null | 'loja' | 'decorar'>(null);
+  const [naMinhaCasa, setNaMinhaCasa] = useState(false);
+  const [meusMoveisCasa, setMeusMoveisCasa] = useState<MovelColocado[]>([]);
   const [abrirLojaVisual, setAbrirLojaVisual] = useState(false);
   const [abrirChat, setAbrirChat] = useState(false);
   const [mensagensChat, setMensagensChat] = useState<MensagemChat[]>([]);
@@ -586,6 +591,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     desbloquearArma: (arma: ArmaDef) => void;
     equiparArma: (armaId: string) => void;
     convidarGrupo: (alvoId: string) => void;
+    colocarMovel?: (id: string) => void;
+    removerMovel?: (indice: number) => void;
     aceitarConvite: () => void;
     recusarConvite: () => void;
     sairGrupo: () => void;
@@ -615,7 +622,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   missoesRef.current = missoes;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirMoveis !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -3600,6 +3607,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const arma = obterArma(armaId, est.classe);
         if (arma) mostrarAvisoRef.current(`⚔️ Arma equipada: ${arma.nome}!`);
       },
+      colocarMovel: (id: string) => {
+        const lote = obterMeuLoteAtual();
+        if (!lote || cena.id !== `casa_${lote.lote_idx}`) return;
+        const casa = lerCasa(lote);
+        const mx = Math.floor(p.x / T), my = Math.floor((p.y - 4) / T);
+        const novos = [...(casa.moveis || []).filter(m => !(m.x === mx && m.y === my)), { id, x: mx, y: my }];
+        void persistirCasa(lote, { ...casa, moveis: novos }, () => setMeusMoveisCasa(novos));
+      },
+      removerMovel: (indice: number) => {
+        const lote = obterMeuLoteAtual();
+        if (!lote) return;
+        const casa = lerCasa(lote);
+        const novos = (casa.moveis || []).filter((_, i) => i !== indice);
+        void persistirCasa(lote, { ...casa, moveis: novos }, () => setMeusMoveisCasa(novos));
+      },
       convidarGrupo: (alvoId: string) => {
         if (!alvoId || alvoId === meuId) return;
         if (grupoMembros.length >= MAX_MEMBROS_GRUPO) {
@@ -4850,7 +4872,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         }
       } else if (!landAtual) {
         SALAS[cena.id]?.npcs.forEach(n => {
-          if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 24) npcAtual = n;
+          if (Math.hypot(p.x - (n.x * T + 8), p.y - (n.y * T + 14)) < 34) npcAtual = n;
         });
       }
 
@@ -4889,6 +4911,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       c.fillStyle = '#14100d'; c.fillRect(0, 0, VW, VH);
       desenharRecorteMapaVisivel(c, cena.mapa, camX, camY, VW, VH);
       c.save(); c.translate(-Math.round(camX), -Math.round(camY));
+      if (cena.id.startsWith('casa_')) {
+        const loteM = lotesBosque.get(Number(cena.id.slice(5)));
+        const moveisCasa = loteM ? lerCasa(loteM).moveis || [] : [];
+        for (const m of moveisCasa) MOVEIS_MAPA[m.id]?.desenhar(c, m.x * T, m.y * T, 1);
+      }
       if (naVila) {
         c.fillStyle = 'rgba(255,255,255,.7)';
         for (let i = 0; i < 4; i++) { const a = agora / 400 + i * 1.6; c.fillRect(43 * T + 32 + Math.cos(a) * 18, 28 * T + 32 + Math.sin(a) * 18, 2, 2); }
@@ -5529,6 +5556,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const def = maisPerto ? RECURSOS_MAPA[maisPerto.tipo] : null;
           setRecursoPerto(prev => (def ? (prev && prev.nome === def.nome ? prev : { icone: def.icone, nome: def.nome }) : null));
         }
+        {
+          const meuL = obterMeuLoteAtual();
+          const dentro = Boolean(meuL && cena.id === `casa_${meuL.lote_idx}`);
+          setNaMinhaCasa(dentro);
+          if (dentro && meuL) { const mv = lerCasa(meuL).moveis || []; setMeusMoveisCasa(prev => (JSON.stringify(prev) === JSON.stringify(mv) ? prev : mv)); }
+        }
         setPorta(portaAtual); setPortalPerto(portalPertoAtual); setLotePerto(lotePertoAtual); setNpc(npcAtual); setTelaoPerto(telaoPertoAtual); setOnline(Math.max(1 + outros.size, 1 + presenca.filter(o => o.id !== meuId).length));
         const listaOnline: JogadorOnlineItem[] = [];
         outros.forEach((o, id) => {
@@ -5728,6 +5761,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       return;
     }
     if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
+    if (n.acao === 'moveis') { setAbrirMoveis('loja'); return; }
     if (n.acao === 'loja_visual') {
       setAbrirLojaVisual(true);
       return;
@@ -6096,6 +6130,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         />
       )}
       {abrirArmaria && <ModalArmaria onFechar={() => setAbrirArmaria(false)} />}
+      {naMinhaCasa && !abrirMoveis && (
+        <button type="button" onClick={() => setAbrirMoveis('decorar')}
+          className="absolute z-20 left-1/2 -translate-x-1/2 px-5 h-11 rounded-2xl font-black text-[#2a120a]"
+          style={{ bottom: 'max(14px, env(safe-area-inset-bottom))', background: 'linear-gradient(180deg,#fde68a,#f59e0b)', boxShadow: '0 4px 0 #92400e' }}>
+          Decorar
+        </button>
+      )}
+      {abrirMoveis && (
+        <ModalMoveis modo={abrirMoveis} onFechar={() => setAbrirMoveis(null)} colocados={meusMoveisCasa}
+          onColocar={id => comandos.current?.colocarMovel?.(id)} onRemover={i => comandos.current?.removerMovel?.(i)} />
+      )}
       {abrirGrupo && (
         <ModalGrupo
           meuId={meuIdHud}

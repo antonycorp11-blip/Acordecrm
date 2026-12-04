@@ -139,7 +139,7 @@ export const PREDIOS: Predio[] = [
   { id: 'armaria', nome: 'Armaria', icone: '⚒️', x: 21, y: 39, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
   { id: 'loja', nome: 'Loja', icone: '🛍️', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
   { id: 'magias', nome: 'Sala das Magias', icone: '🔮', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
-  { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
+  { id: 'casa', nome: 'Móveis & Decoração', icone: '🛋️', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
 ];
 export const portaDe = (p: Predio) => ({ x: (p.x + p.w / 2) * T, y: (p.y + p.h) * T + 6 });
 export const POSTES: [number, number][] = [
@@ -194,7 +194,9 @@ export const SALAS: Record<string, Sala> = {
     { nome: 'Arquimaga Clave', fala: 'Quer aprender novas magias e equipar seu grimório?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
     { nome: 'Ferreiro Bemol', fala: 'Trago armas lendárias forjadas no som! Quer ver?', acao: 'forja', rotulo: 'Abrir Forja', visual: npcV('#c68642', 1, '#2b2118', '#c2410c', '#292524'), x: 11, y: 5 },
   ] },
-  casa: { id: 'casa', nome: 'Sua Casa', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [] },
+  casa: { id: 'casa', nome: 'Móveis & Decoração', w: 14, h: 10, piso: '#b98a62', parede: '#f1dfd3', npcs: [
+    { nome: 'Dona Mobília', fala: 'Móveis lindos para a sua casa! Tudo à venda.', acao: 'moveis', rotulo: 'Ver móveis', visual: npcV('#e8b48a', 2, '#6b3e1e', '#d97706'), x: 7, y: 4 },
+  ] },
 };
 
 // Acessório de costas: fica atrás quando de frente (dir=0) e bem visível de costas (dir=2) ou de lado (dir=1/3).
@@ -982,7 +984,7 @@ function simboloPredio(c: CanvasRenderingContext2D, id: string, cx: number, cy: 
     case 'magias': R(-2, -7, 4, 3, '#c084fc'); R(-4, -4, 8, 6, '#a855f7'); R(-2, 2, 4, 3, '#7e22ce'); R(-1, -3, 2, 2, '#fdf4ff'); break; // cristal
     case 'armaria': R(-6, -1, 12, 3, '#6b7280'); R(-3, 2, 6, 3, '#4b5563'); R(-6, -2, 3, 1, '#9ca3af'); R(1, -7, 2, 6, '#7c4a24'); R(-1, -8, 6, 3, '#d1d5db'); break; // bigorna + martelo
     case 'moveis': R(-6, 0, 12, 4, '#b45309'); R(-6, -4, 3, 8, '#92400e'); R(3, -4, 3, 8, '#92400e'); R(-3, -2, 6, 2, '#f59e0b'); break; // sofá
-    case 'casa': R(-5, -1, 10, 6, '#f1dfd3'); R(-6, -2, 12, 1, '#7a3e1d'); R(-4, -4, 8, 2, '#7a3e1d'); R(-2, -6, 4, 2, '#7a3e1d'); R(-1, 1, 2, 4, '#7a4a26'); break; // casinha
+    case 'casa': R(-6, 0, 12, 4, '#b45309'); R(-6, -4, 3, 8, '#92400e'); R(3, -4, 3, 8, '#92400e'); R(-3, -2, 6, 2, '#f59e0b'); break; // sofá (Móveis & Decoração)
     default: R(-1, -6, 2, 8, '#111827'); R(-4, 1, 4, 3, '#111827'); R(1, -6, 4, 2, '#111827'); // nota
   }
 }

@@ -9,6 +9,7 @@ export type CasaEstado = {
   inicio?: string;
   fim?: string;
   cor: string;
+  moveis?: { id: string; x: number; y: number }[];
 };
 
 export const CORES_CASA = [
@@ -81,12 +82,13 @@ export function lerCasa(lote?: LoteServidor | null): CasaEstado {
     ...(andamento === etapa + 1 && andamento <= MAX_ETAPA_CASA && inicio && fim && Date.parse(fim) > Date.parse(inicio)
       ? { etapaEmAndamento: andamento, inicio, fim } : {}),
     cor: CORES_CASA.some(c => c.parede === r.cor) ? r.cor! : CORES_CASA[0].parede,
+    moveis: Array.isArray(r.moveis) ? r.moveis.filter(m => m && typeof m.id === 'string' && Number.isFinite(m.x) && Number.isFinite(m.y)).slice(0, 80) : [],
   };
 }
 
 export function casaAtual(casa: CasaEstado, agora = Date.now()): CasaEstado {
   if (!casa.fim || !casa.etapaEmAndamento || agora < Date.parse(casa.fim)) return casa;
-  return { tipo: 'casa', etapa: casa.etapaEmAndamento, cor: casa.cor };
+  return { tipo: 'casa', etapa: casa.etapaEmAndamento, cor: casa.cor, moveis: casa.moveis };
 }
 
 export function progressoCasa(casa: CasaEstado, agora = Date.now()): number {
