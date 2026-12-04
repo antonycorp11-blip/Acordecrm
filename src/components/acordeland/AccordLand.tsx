@@ -101,6 +101,7 @@ import {
 } from './ModalGrupo';
 import { obterCicloDiaNoite } from './ciclo';
 import { criarCanalOnline } from './online';
+import FeedRecompensas, { publicarFeed } from './FeedRecompensas';
 import MiniMapa, { type EstadoMiniMapa, type JogadorOnline } from './MiniMapa';
 import { sortearPergunta, type PerguntaQuiz } from './quiz';
 import {
@@ -125,12 +126,10 @@ import {
 } from './atributos';
 import { PainelAtributosPoder } from './PainelAtributosPoder';
 import {
-  ARMADURAS,
-  adicionarArmadura,
   adicionarFragmentosArmadura,
   defesaTotal,
   lerFragmentosArmadura,
-  sortearArmadura,
+  migrarArmadurasSalvas,
 } from './armaduras';
 import { obterKitInstrumento, type KitInstrumento } from './instrumentos';
 import {
@@ -152,6 +151,7 @@ import {
 } from './classes';
 import { ModalEscolhaClasse } from './ModalEscolhaClasse';
 import { ModalSalaMagias, type AbaSalaMagias } from './ModalSalaMagias';
+import { ModalArmaria } from './ModalArmaria';
 import { DIR_VETOR, criarEfeitoVisual, desenharEfeitoVisual, type EfeitoVisual } from './efeitos';
 import {
   RANKINGS_VAZIO,
@@ -476,7 +476,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const kitRef = useRef<KitInstrumento>(kit);
   kitRef.current = kit;
 
-  const [salvo, setSalvo] = useState<Salvo | null>(() => { migrarCurvaXp(); return normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit); });
+  const [salvo, setSalvo] = useState<Salvo | null>(() => { migrarCurvaXp(); migrarArmadurasSalvas(); return normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit); });
   const [criando, setCriando] = useState<boolean>(() => !lerJSON<Salvo>(CHAVE));
   const [visual, setVisual] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
   const [visualEquip, setVisualEquip] = useState<VisualComArmadura>(() => lerJSON<Salvo>(CHAVE)?.visual || visualPadrao());
@@ -546,6 +546,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
   const [abaSalaMagias, setAbaSalaMagias] = useState<AbaSalaMagias | null>(null);
+  const [abrirArmaria, setAbrirArmaria] = useState(false);
   const [abrirLojaVisual, setAbrirLojaVisual] = useState(false);
   const [abrirChat, setAbrirChat] = useState(false);
   const [mensagensChat, setMensagensChat] = useState<MensagemChat[]>([]);
@@ -612,7 +613,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   missoesRef.current = missoes;
   const precisaEscolherClasse = !criando && salvo !== null && !hud.classe;
   const modalAbertoRef = useRef(false);
-  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  modalAbertoRef.current = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const telaoCanvasesRef = useRef<Partial<Record<AbaRanking, HTMLCanvasElement>>>({});
   const ativoMontadoRef = useRef(true);
   const armaEquipadaAtual = obterArma(hud.armaEquipada, hud.classe);
@@ -634,6 +635,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const bannerRegiaoTimer = useRef<number | null>(null);
 
   const mostrarAviso = (t: string) => {
+    // recompensas e avisos de boss vão para o feed do canto, não para o meio da tela
+    if (/encontrou|despertou|derrot|⭐|\+\d|n[ií]vel \d|parab[eé]ns|obtid|fragment|ba[uú]/i.test(t)) { publicarFeed(t, '#fde047'); return; }
     setAviso(t);
     if (avisoTimer.current) window.clearTimeout(avisoTimer.current);
     avisoTimer.current = window.setTimeout(() => setAviso(''), 2600);
@@ -1175,6 +1178,21 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const efeitos: EfeitoVisual[] = [];
     const rastros: RastroDash[] = [];
     const textos: Texto[] = [];
+    // Só números de dano/cura flutuam sobre os personagens; o resto (XP, moedas, itens, estrelas...) vai para o feed do canto
+    {
+      const pushOriginal = textos.push.bind(textos);
+      const ehNumero = (t: Texto) => {
+        const x = String(t.txt || '').trim();
+        return Boolean(t.dano || t.crit || /^[-+]?\d[\d.,]*!?$/.test(x) || x.startsWith('-') || x.startsWith('💥') || x === 'ai!' || /^\+\d+ ?(❤|HP|💚)/.test(x));
+      };
+      textos.push = (...itens: Texto[]) => {
+        for (const t of itens) {
+          if (ehNumero(t)) pushOriginal(t);
+          else publicarFeed(t.txt, t.cor);
+        }
+        return textos.length;
+      };
+    }
     const parts: Particula[] = [];
     const ambiente: Particula[] = [];
     const nuvens = bonito ? Array.from({ length: 6 }, () => ({ x: Math.random() * MW * T, y: Math.random() * MH * T, r: 40 + Math.random() * 40 })) : [];
@@ -1761,25 +1779,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const infoItem = ITENS_RAID_MAPA[itemExtra];
       textos.push({ x, y: y - 48, txt: `+${bonusCoins} 🪙 +1 ${infoItem.icone}`, cor: '#fde047', vida: 2.0 });
       return `💎 ${arma.nome} repetida → +${bonusCoins} 🪙 e +1 ${infoItem.nomeCurto}`;
-    };
-
-    const tentarDroparArmadura = (
-      nivelInimigo: number,
-      x: number,
-      y: number,
-      mostrarAvisoDireto: boolean,
-    ): string | null => {
-      const idArmadura = sortearArmadura(nivelInimigo);
-      if (!idArmadura) return null;
-      adicionarArmadura(idArmadura);
-      const armObj = ARMADURAS.find(a => a.id === idArmadura);
-      const nomeArmadura = armObj?.nome || idArmadura;
-      textos.push({ x, y: y - 44, txt: `🛡️ ${nomeArmadura}!`, cor: '#7dd3fc', vida: 2.1 });
-      estourar(x, y - 12, '#7dd3fc', 14);
-      if (mostrarAvisoDireto) {
-        mostrarAvisoRef.current(`Você encontrou: ${nomeArmadura}`);
-      }
-      return nomeArmadura;
     };
 
     const criarBauBossNoChao = (
@@ -2795,7 +2794,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             atualizarHudAgora();
           }
         }
-        tentarDroparArmadura(m.nivel, m.x, m.y, true);
         dispararMissaoRef.current({ tipo: 'matou_monstro' });
       }
     };
@@ -4212,6 +4210,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (Math.random() < chanceItem) {
             ganharItemRaid(b.x, b.y, true);
           }
+          if (landAtual && Math.random() < 0.02) {
+            const f = adicionarFragmentosArmadura(1 + Math.floor(Math.random() * 2));
+            est.fragmentosArmadura = f.fragmentos;
+            textos.push({ x: b.x, y: b.y - 26, txt: "+fragmentos de armadura", cor: "#7dd3fc", vida: 1.4 });
+          }
         }
       });
 
@@ -4244,7 +4247,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             ganharItemRaid(bb.x, bb.y, false);
           }
           mostrarAvisoRef.current(
-            `🎁 Baú do Boss (Run ${bb.run}): +${cont.fragmentos} 🧩 Fragmentos${cont.especiais > 0 ? ` e +${cont.especiais} ✨ Especiais` : ''}! Forje peças em Armaduras!`,
+            `🎁 Baú do Boss (Run ${bb.run}): +${cont.fragmentos} 🧩 Fragmentos${cont.especiais > 0 ? ` e +${cont.especiais} ✨ Especiais` : ''}! Forje peças na Armaria!`,
           );
           bausBoss.splice(i, 1);
           atualizarHudAgora();
@@ -5593,6 +5596,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (Array.isArray(fresh.armadurasDesbloqueadas)) {
         est.armadurasDesbloqueadas = [...fresh.armadurasDesbloqueadas];
       }
+      if (fresh.itensRaid) est.itensRaid = { ...est.itensRaid, ...fresh.itensRaid };
       if (typeof fresh.coins === 'number' && Number.isFinite(fresh.coins)) {
         est.coins = Math.max(0, Math.floor(fresh.coins));
       }
@@ -5705,6 +5709,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       setAbaSalaMagias(n.acao);
       return;
     }
+    if (n.acao === 'armaria') { setAbrirArmaria(true); return; }
     if (n.acao === 'loja_visual') {
       setAbrirLojaVisual(true);
       return;
@@ -5876,7 +5881,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const classeInfo = hud.classe ? CLASSES_INFO[hud.classe] : null;
   const armaEquipadaDef = obterArma(hud.armaEquipada, hud.classe);
   const skillsEquipadasDef = obterSkillsEquipadasDef(hud.classe, hud.skillsEquipadas, kit);
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || abrirAtributos || abrirRanking || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -5915,6 +5920,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         </div>
       ))}
 
+      {!criando && !retrato && <FeedRecompensas />}
       {!criando && !retrato && (
         <MiniMapa
           obterEstado={obterMiniEstado}
@@ -5958,7 +5964,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         conviteGrupo={conviteGrupo}
         bossHud={bossHud}
         estrelasBoss={hud.estrelasBoss}
-        fragmentosArmadura={hud.fragmentosArmadura}
         porta={porta}
         portalPerto={portalPerto}
         lotePerto={lotePerto}
@@ -5977,7 +5982,6 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         onAbrirMissoes={() => setAbrirMissoes(true)}
         onAbrirGrupo={() => setAbrirGrupo(true)}
         onAbrirAtributos={() => setAbrirAtributos(true)}
-        onAbrirForjaArmaduras={() => setAbaSalaMagias('armaduras')}
         onAbrirVisual={() => setCriando(true)}
         onAlternarQualidade={alternarQualidade}
         onAbrirRanking={(aba) => {
@@ -6073,6 +6077,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           onFechar={() => setAbaSalaMagias(null)}
         />
       )}
+      {abrirArmaria && <ModalArmaria onFechar={() => setAbrirArmaria(false)} />}
       {abrirGrupo && (
         <ModalGrupo
           meuId={meuIdHud}

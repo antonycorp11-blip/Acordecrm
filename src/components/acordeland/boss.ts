@@ -290,8 +290,8 @@ export function calcularConteudoBauBoss(run: number): {
   chanceItemRaid: number;
 } {
   const r = Math.max(1, Math.floor(run || 1));
-  const fragmentos = 6 + (r - 1) * 3 + Math.floor(Math.random() * 4);
-  const especiais = r >= 3 ? Math.max(1, Math.floor((r - 1) / 2)) + (Math.random() < 0.35 ? 1 : 0) : 0;
+  const fragmentos = 3 + Math.floor((r - 1) * 1.4) + Math.floor(Math.random() * 2);
+  const especiais = r >= 3 ? Math.floor((r - 1) / 3) + (Math.random() < 0.25 ? 1 : 0) : 0;
   const moedas = 90 + (r - 1) * 65;
   const chanceItemRaid = Math.min(0.95, 0.4 + (r - 1) * 0.1);
   return { fragmentos, especiais, moedas, chanceItemRaid };

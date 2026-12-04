@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
 import { desenharIconeArma } from './armasDesenho';
-import { EquipamentoArmaduras } from './EquipamentoArmaduras';
 import {
   CLASSES_INFO,
   ITENS_RAID_LISTA,
@@ -17,58 +16,7 @@ import {
   type SkillCatalogo,
 } from './classes';
 import type { KitInstrumento } from './instrumentos';
-import {
-  ARMADURAS,
-  CUSTO_FORJAR_ESPECIAIS,
-  CUSTO_FORJAR_ESPECIAL_MOEDAS,
-  CUSTO_FORJAR_FRAGMENTOS,
-  CUSTO_FORJAR_MOEDAS,
-  defesaTotal,
-  equiparArmadura,
-  forjarArmaduraAleatoria,
-  lerFragmentosArmadura,
-  type ArmadurasEquipadas,
-  type EstadoFragmentosArmadura,
-  type RaridadeArmadura,
-  type ResultadoForjaArmadura,
-} from './armaduras';
-
-export type AbaSalaMagias = 'magias' | 'forja' | 'armaduras';
-
-const ARMADURA_RARIDADE: Record<RaridadeArmadura, { nome: string; cor: string; fundo: string }> = {
-  comum: { nome: 'Comum', cor: '#cbd5e1', fundo: '#334155' },
-  rara: { nome: 'Rara', cor: '#93c5fd', fundo: '#1e3a8a' },
-  epica: { nome: 'Épica', cor: '#e9d5ff', fundo: '#6b21a8' },
-  lendaria: { nome: 'Lendária', cor: '#fef08a', fundo: '#a16207' },
-};
-
-function lerArmaduras(): {
-  ids: string[];
-  equipadas: ArmadurasEquipadas;
-  coins?: number;
-  frag: EstadoFragmentosArmadura;
-} {
-  try {
-    const salvo = JSON.parse(localStorage.getItem('accordland_v1') || '{}') as {
-      armadurasDesbloqueadas?: string[];
-      armadurasEquipadas?: ArmadurasEquipadas;
-      coins?: number;
-    };
-    return {
-      ids: salvo.armadurasDesbloqueadas || [],
-      equipadas: salvo.armadurasEquipadas || {},
-      coins: salvo.coins,
-      frag: lerFragmentosArmadura(),
-    };
-  } catch {
-    return {
-      ids: [],
-      equipadas: {},
-      coins: undefined,
-      frag: { fragmentos: 0, especiais: 0, melhorRun: 1 },
-    };
-  }
-}
+export type AbaSalaMagias = 'magias' | 'forja';
 
 function IconeArmaForja({ arma }: { arma: ArmaDef }) {
   const ref = useRef<HTMLCanvasElement>(null);
@@ -180,18 +128,6 @@ export function ModalSalaMagias({
   onFechar: () => void;
 }) {
   const [aba, setAba] = useState<AbaSalaMagias>(abaInicial);
-  const [inventarioArmaduras, setInventarioArmaduras] = useState(lerArmaduras);
-  const [ultimaForja, setUltimaForja] = useState<ResultadoForjaArmadura | null>(null);
-  useEffect(() => {
-    const atualizar = () => setInventarioArmaduras(lerArmaduras());
-    window.addEventListener('accordland_equip', atualizar);
-    return () => window.removeEventListener('accordland_equip', atualizar);
-  }, []);
-  const handleForjarArmadura = (usarEspeciais: boolean) => {
-    const res = forjarArmaduraAleatoria(usarEspeciais);
-    setUltimaForja(res);
-    setInventarioArmaduras(lerArmaduras());
-  };
   const classeInfo = CLASSES_INFO[classe];
   const skills = obterSkillsDaClasse(classe, kit);
   const armas = armasDaClasse(classe);
@@ -210,10 +146,10 @@ export function ModalSalaMagias({
         {/* Cabeçalho */}
         <div className="px-3.5 py-2 bg-[#281838] border-b border-white/10 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-2 min-w-0">
-            <span className="text-lg">{aba === 'magias' ? '🔮' : aba === 'forja' ? '⚒️' : '🛡️'}</span>
+            <span className="text-lg">{aba === 'magias' ? '🔮' : '⚒️'}</span>
             <div className="min-w-0">
               <h2 className="font-black text-sm sm:text-base leading-tight truncate">
-                {aba === 'magias' ? 'Arquimaga Clave · Magias' : aba === 'forja' ? 'Ferreiro Bemol · Forja' : 'Ferreiro Bemol · Armaduras'}
+                {aba === 'magias' ? 'Arquimaga Clave · Magias' : 'Ferreiro Bemol · Forja'}
               </h2>
               <p className="text-[10px] text-white/75 truncate">
                 {classeInfo.icone} {classeInfo.nome} ({classeInfo.armaNome}) · Nível {nivel}
@@ -241,13 +177,6 @@ export function ModalSalaMagias({
               >
                 ⚒️ Forja
               </button>
-              <button
-                type="button"
-                onClick={() => setAba('armaduras')}
-                className={`px-2.5 h-7 rounded-lg text-xs font-black ${aba === 'armaduras' ? 'bg-[#2563eb] text-white' : 'text-white/70'}`}
-              >
-                🛡️ Armaduras
-              </button>
             </div>
             <button
               type="button"
@@ -264,7 +193,7 @@ export function ModalSalaMagias({
         <div className="px-3.5 py-1.5 bg-black/30 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 text-[11px] shrink-0">
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="px-2 py-0.5 rounded-lg bg-amber-950/80 border border-amber-400/40 text-[#ffe066] font-black">
-              🪙 {(aba === 'armaduras' ? (inventarioArmaduras.coins ?? moedas) : moedas).toLocaleString('pt-BR')}
+              🪙 {moedas.toLocaleString('pt-BR')}
             </span>
             {ITENS_RAID_LISTA.map(it => (
               <span
@@ -533,117 +462,7 @@ export function ModalSalaMagias({
                 );
               })}
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {/* Painel de Forja Aleatória por Fragmentos de Boss */}
-              <div className="rounded-2xl bg-gradient-to-br from-[#231942] via-[#1d1533] to-[#172554]/80 border border-amber-400/45 p-3 space-y-2.5 shadow-lg">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="font-black text-xs sm:text-sm text-amber-200 flex items-center gap-1.5">
-                      <span>⚒️</span>
-                      <span>Forjar Peça Aleatória (Baús de Boss)</span>
-                    </p>
-                    <p className="text-[10.5px] text-white/75 mt-0.5">
-                      O resultado é aleatório (capacete, peito ou botas) e pode vir repetido. Runs altas aumentam a chance de raridade melhor!
-                    </p>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-black">
-                    <span className="px-2 py-0.5 rounded-lg bg-black/45 border border-sky-400/40 text-sky-200 tabular-nums">
-                      🧩 {inventarioArmaduras.frag.fragmentos} / {CUSTO_FORJAR_FRAGMENTOS}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-black/45 border border-fuchsia-400/40 text-fuchsia-200 tabular-nums">
-                      ✨ {inventarioArmaduras.frag.especiais} / {CUSTO_FORJAR_ESPECIAIS}
-                    </span>
-                    <span className="px-2 py-0.5 rounded-lg bg-black/45 border border-amber-400/35 text-amber-200 tabular-nums">
-                      🔥 Run máx. {inventarioArmaduras.frag.melhorRun}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    disabled={
-                      inventarioArmaduras.frag.fragmentos < CUSTO_FORJAR_FRAGMENTOS ||
-                      (inventarioArmaduras.coins ?? moedas) < CUSTO_FORJAR_MOEDAS
-                    }
-                    onClick={() => handleForjarArmadura(false)}
-                    className={`px-3.5 h-9 rounded-xl text-xs font-black transition active:scale-95 ${
-                      inventarioArmaduras.frag.fragmentos >= CUSTO_FORJAR_FRAGMENTOS &&
-                      (inventarioArmaduras.coins ?? moedas) >= CUSTO_FORJAR_MOEDAS
-                        ? 'bg-gradient-to-b from-[#ffe066] to-[#f59e0b] text-[#2b1a00] shadow'
-                        : 'bg-white/10 text-white/40'
-                    }`}
-                  >
-                    ⚒️ Forjar peça ({CUSTO_FORJAR_FRAGMENTOS} 🧩 + {CUSTO_FORJAR_MOEDAS.toLocaleString('pt-BR')} 🪙)
-                  </button>
-                  <button
-                    type="button"
-                    disabled={
-                      inventarioArmaduras.frag.fragmentos < CUSTO_FORJAR_FRAGMENTOS ||
-                      inventarioArmaduras.frag.especiais < CUSTO_FORJAR_ESPECIAIS ||
-                      (inventarioArmaduras.coins ?? moedas) < CUSTO_FORJAR_ESPECIAL_MOEDAS
-                    }
-                    onClick={() => handleForjarArmadura(true)}
-                    className={`px-3.5 h-9 rounded-xl text-xs font-black transition active:scale-95 ${
-                      inventarioArmaduras.frag.fragmentos >= CUSTO_FORJAR_FRAGMENTOS &&
-                      inventarioArmaduras.frag.especiais >= CUSTO_FORJAR_ESPECIAIS &&
-                      (inventarioArmaduras.coins ?? moedas) >= CUSTO_FORJAR_ESPECIAL_MOEDAS
-                        ? 'bg-gradient-to-b from-[#e879f9] to-[#9333ea] text-white shadow'
-                        : 'bg-white/10 text-white/40'
-                    }`}
-                    title="Usa fragmentos especiais de Run 3+ e garante Rara, Épica ou Lendária"
-                  >
-                    ✨ Forjar especial ({CUSTO_FORJAR_FRAGMENTOS} 🧩 + {CUSTO_FORJAR_ESPECIAIS} ✨ + {CUSTO_FORJAR_ESPECIAL_MOEDAS.toLocaleString('pt-BR')} 🪙)
-                  </button>
-                </div>
-
-                {ultimaForja && (
-                  ultimaForja.ok ? (
-                    <div
-                      className="rounded-xl p-2.5 border flex flex-wrap items-center justify-between gap-2"
-                      style={{
-                        borderColor: ARMADURA_RARIDADE[ultimaForja.armadura.raridade].cor,
-                        background: `${ARMADURA_RARIDADE[ultimaForja.armadura.raridade].fundo}88`,
-                      }}
-                    >
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xl">
-                          {ultimaForja.armadura.peca === 'capacete' ? '🪖' : ultimaForja.armadura.peca === 'peito' ? '🦺' : '🥾'}
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-black text-white truncate">
-                            {ultimaForja.jaTinha ? '♻️ Outra cópia forjada: ' : '🎉 Nova peça forjada: '}
-                            {ultimaForja.armadura.nome}
-                          </p>
-                          <p className="text-[10.5px] font-bold" style={{ color: ARMADURA_RARIDADE[ultimaForja.armadura.raridade].cor }}>
-                            {ARMADURA_RARIDADE[ultimaForja.armadura.raridade].nome} · 🛡️ +{ultimaForja.armadura.defesa} defesa
-                            {ultimaForja.jaTinha ? ' · Guardada para síntese' : ''}
-                          </p>
-                        </div>
-                      </div>
-                      {(
-                        <button
-                          type="button"
-                          onClick={() => {
-                            equiparArmadura(ultimaForja.armadura.id);
-                            setInventarioArmaduras(lerArmaduras());
-                          }}
-                          className="px-3 h-7 rounded-lg bg-[#facc15] text-[#2b1a00] text-[11px] font-black shrink-0 active:scale-95"
-                        >
-                          Equipar agora
-                        </button>
-                      )}
-                    </div>
-                  ) : (
-                    <p className="text-[11px] font-bold text-rose-300">{(ultimaForja as { motivo?: string }).motivo}</p>
-                  )
-                )}
-              </div>
-
-              <EquipamentoArmaduras />
-            </div>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

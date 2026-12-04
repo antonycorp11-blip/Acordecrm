@@ -528,9 +528,10 @@ export function HudAccordLand({
           )}
         </div>
 
-        {/* Título discreto da Land ou da sala quando fora da cidade */}
+        {/* Título discreto da Land ou da sala: chip pequeno à esquerda, abaixo do perfil (o topo central fica para a vida do boss) */}
         {!naVila && !modalAberto && (
-          landAtual ? (
+          <div className="absolute pointer-events-none scale-90 origin-left" style={{ left: 'max(12px, env(safe-area-inset-left))', top: 'calc(max(10px, env(safe-area-inset-top)) + 122px)' }}>
+          {landAtual ? (
             <div
               className="bg-[#140e0b]/82 backdrop-blur-md border rounded-full px-3 h-8 flex items-center gap-1.5 text-[11px] font-extrabold text-white/95 shadow max-w-[240px]"
               style={{ borderColor: `${landAtual.cor}80` }}
@@ -551,7 +552,8 @@ export function HudAccordLand({
             <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
               <span className="truncate">{SALAS[cena]?.nome || 'Sala'}</span>
             </div>
-          )
+          )}
+          </div>
         )}
 
         {/* Canto superior direito: só 2 botões redondos (Missões e Menu) */}
@@ -599,7 +601,7 @@ export function HudAccordLand({
       {mostrarBossBar && bossHud && (
         <div
           className="absolute left-1/2 -translate-x-1/2 z-20 w-[min(300px,46vw)] pointer-events-none opacity-90"
-          style={{ top: 'max(54px, calc(env(safe-area-inset-top) + 50px))' }}
+          style={{ top: 'max(10px, env(safe-area-inset-top))' }}
         >
           {bossHud.vivo ? (
             <div className="bg-[#180d22]/60 border border-purple-400/40 rounded-xl px-2 py-1 shadow">

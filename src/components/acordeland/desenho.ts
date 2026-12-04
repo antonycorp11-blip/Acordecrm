@@ -3,8 +3,7 @@
 
 import { obterArma, type ClasseId } from './classes';
 import { desenharArmaInstrumento } from './armasDesenho';
-import { ARMADURAS } from './armaduras';
-const ARMADURAS_POR_ID = new Map(ARMADURAS.map(a => [a.id, a]));
+import { desenharPecaArmadura } from './armadurasDesenho';
 
 export type Visual = {
   pele: string;
@@ -137,6 +136,7 @@ export const PREDIOS: Predio[] = [
   { id: 'observatorio', nome: 'Observatório', icone: '🔭', x: 56, y: 10, w: 8, h: 8, parede: '#e4dcff', telhado: '#5e35b1' },
   { id: 'palco', nome: 'Palco', icone: '🎤', x: 71, y: 11, w: 11, h: 7, parede: '#ffe1ee', telhado: '#d81b60' },
   { id: 'escola', nome: 'Escola', icone: '📚', x: 10, y: 38, w: 10, h: 7, parede: '#fff2c4', telhado: '#b7860b' },
+  { id: 'armaria', nome: 'Armaria', icone: '⚒️', x: 21, y: 39, w: 6, h: 6, parede: '#d7c4a8', telhado: '#713f2b' },
   { id: 'loja', nome: 'Loja', icone: '🛍️', x: 28, y: 39, w: 8, h: 6, parede: '#d6f5e2', telhado: '#1b8a4a' },
   { id: 'magias', nome: 'Sala das Magias', icone: '🔮', x: 48, y: 39, w: 7, h: 6, parede: '#ede7ff', telhado: '#6d28d9' },
   { id: 'casa', nome: 'Sua Casa', icone: '🏠', x: 57, y: 39, w: 8, h: 6, parede: '#f1dfd3', telhado: '#7a3e1d' },
@@ -186,6 +186,9 @@ export const SALAS: Record<string, Sala> = {
   ] },
   loja: { id: 'loja', nome: 'Loja', w: 14, h: 10, piso: '#a5d6a7', parede: '#d6f5e2', npcs: [
     { nome: 'Seu Zé', fala: 'Bem-vindo à Loja de Visual! Peles, cabelos, barbas e asas!', acao: 'loja_visual', rotulo: 'Abrir Loja', visual: { ...npcV('#f9d7b5', 12, '#f5f5f5', '#1b8a4a'), olhos: 2, barba: 5 }, x: 7, y: 4 },
+  ] },
+  armaria: { id: 'armaria', nome: 'Armaria', w: 16, h: 11, piso: '#7d6557', parede: '#d7c4a8', npcs: [
+    { nome: 'Mestre Bigorna', fala: 'Aqui você forja, equipa, sintetiza e aprimora suas armaduras.', acao: 'armaria', rotulo: 'Abrir Armaria', visual: { ...npcV('#a46e4c', 10, '#3b2a22', '#713f2b', '#22202c'), barba: 4 }, x: 8, y: 5 },
   ] },
   magias: { id: 'magias', nome: 'Sala das Magias', w: 16, h: 11, piso: '#4b326d', parede: '#ede7ff', npcs: [
     { nome: 'Arquimaga Clave', fala: 'Quer aprender novas magias e equipar seu grimório?', acao: 'magias', rotulo: 'Abrir Magias', visual: npcV('#f9d7b5', 2, '#d8b4fe', '#6d28d9', '#312e81'), x: 5, y: 5 },
@@ -542,55 +545,11 @@ export function desenharBoneco(c: CanvasRenderingContext2D, v: Visual, x: number
     else { R(0, 0, 12, 8, cc); R(0, 6, 12, 2, ce); }
     if (v.cabelo === 6) { R(3.5, 4, 5, 9, CONT); R(4, 4.5, 4, 8, cc); R(4, 4, 4, 1.4, '#f43f5e'); }
   }
-  // Peças de armadura: silhuetas próprias que continuam legíveis na escala 1.
-  const equip = v.armadura;
-  if (equip) {
-    const paletas = {
-      comum: ['#64748b', '#cbd5e1', '#334155'],
-      rara: ['#2563eb', '#93c5fd', '#172554'],
-      epica: ['#9333ea', '#e9d5ff', '#4c1d95'],
-      lendaria: ['#eab308', '#fef08a', '#78350f'],
-    } as const;
-    const desenhoPeca = (id: string | undefined, peca: 'capacete' | 'peito' | 'botas') => {
-      const a = ARMADURAS_POR_ID.get(id || '');
-      if (!a || a.peca !== peca) return;
-      const [cor, luz, sombra] = paletas[a.raridade];
-      const tema = a.id.split('_')[1];
-      if (peca === 'capacete') {
-        R(-1, -3, 14, 5, CONT); R(0, -2.5, 12, 3.5, cor);
-        if (tema === 'fone') { R(-2, 0, 3, 7, sombra); R(11, 0, 3, 7, sombra); R(-1.5, 1, 2, 4, luz); R(11.5, 1, 2, 4, luz); }
-        else if (tema === 'maestro') { R(1, -5, 10, 3, sombra); R(2, -4.5, 8, 2, cor); R(5, -4, 2, 2, luz); }
-        else if (tema === 'clave') { R(1, -5, 2, 3, luz); R(5, -6, 2, 4, luz); R(9, -5, 2, 3, luz); }
-        else if (tema === 'rock') { R(0, -4, 12, 2, sombra); R(3, -4, 2, 2, luz); R(8, -4, 2, 2, luz); }
-        else { R(2, -5, 8, 3, cor); R(5, -6, 2, 4, luz); }
-        R(3, -2, 6, 1, luz);
-      } else if (peca === 'peito') {
-        R(0, 10, 12, 9, CONT); R(1, 10.5, 10, 8, cor);
-        R(1, 10.5, 2, 7, sombra); R(9, 10.5, 2, 7, sombra);
-        R(2, 11, 8, 1, luz);
-        if (tema === 'fone') { R(3, 12.5, 6, 5, sombra); R(4, 13.5, 4, 3, luz); R(5, 14, 2, 2, CONT); }
-        else if (tema === 'maestro') { R(5, 12, 2, 6, sombra); R(3, 13, 1, 1, luz); R(8, 15, 1, 1, luz); }
-        else if (tema === 'clave') { R(4.5, 12, 1, 5, luz); R(5, 16, 3, 2, luz); R(7, 13, 1, 3, luz); }
-        else if (tema === 'rock') { R(3, 12, 2, 5, sombra); R(7, 12, 2, 5, sombra); R(4, 13, 4, 1, luz); }
-        else { R(-1, 11, 2, 8, sombra); R(11, 11, 2, 8, sombra); R(4, 12, 4, 5, luz); }
-      } else {
-        R(1, 19, 4, 4, CONT); R(7, 19, 4, 4, CONT);
-        R(1.5, 19, 3, 3, cor); R(7.5, 19, 3, 3, cor);
-        R(1, 22, 4.5, 1.5, sombra); R(6.5, 22, 4.5, 1.5, sombra);
-        if (tema === 'fone' || tema === 'clave') { R(2, 20, 2, 1, luz); R(8, 20, 2, 1, luz); }
-        else if (tema === 'rock') { R(1, 21, 4, 1, luz); R(7, 21, 4, 1, luz); }
-        else { R(2, 19, 1, 3, luz); R(8, 19, 1, 3, luz); }
-      }
-      if (a.raridade === 'lendaria') {
-        c.save();
-        c.globalAlpha = 0.55 + Math.sin(performance.now() / 220) * 0.25;
-        R(5, peca === 'capacete' ? -5 : peca === 'peito' ? 12 : 20, 2, 2, '#ffffff');
-        c.restore();
-      }
-    };
-    desenhoPeca(equip.peito, 'peito');
-    desenhoPeca(equip.botas, 'botas');
-    desenhoPeca(equip.capacete, 'capacete');
+  // Armadura do personagem e miniaturas usam a mesma rotina de pixel art.
+  if (v.armadura) {
+    desenharPecaArmadura(R, v.armadura.peito, 'peito', performance.now());
+    desenharPecaArmadura(R, v.armadura.botas, 'botas', performance.now());
+    desenharPecaArmadura(R, v.armadura.capacete, 'capacete', performance.now());
   }
   // Acessório de costas VISÍVEL quando de costas (dir=2), de lado (dir=1/3) ou aura de notas
   if (v.costas && (dir !== 0 || v.costas === 'aura_notas')) {
@@ -1102,7 +1061,7 @@ export function montarSala(s: Sala): { canvas: HTMLCanvasElement; solido: Uint8A
     c.fillStyle = cor; c.fillRect(x + 2, 10, 16, 12);
     c.font = '9px sans-serif'; c.textAlign = 'center'; c.fillText(simbolo, x + 10, 20);
   };
-  const simbolos: Record<string, string[]> = { ritmo: ['🥁', '🎶'], acordes: ['🎸', '🎹'], observatorio: ['⭐', '🌙'], palco: ['🎤', '✨'], escola: ['📚', '🎼'], loja: ['🛍️', '👕'], magias: ['🔮', '⚒️'], casa: ['🖼️', '🪴'] };
+  const simbolos: Record<string, string[]> = { ritmo: ['🥁', '🎶'], acordes: ['🎸', '🎹'], observatorio: ['⭐', '🌙'], palco: ['🎤', '✨'], escola: ['📚', '🎼'], loja: ['🛍️', '👕'], magias: ['🔮', '⚒️'], armaria: ['🛡️', '⚒️'], casa: ['🖼️', '🪴'] };
   const sb = simbolos[s.id] || ['🎵', '🎵'];
   quadro(T * 2, '#fff3e0', sb[0]); quadro(s.w * T - T * 2 - 20, '#e3f2fd', sb[1]);
   // móveis nos cantos
