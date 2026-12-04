@@ -45,56 +45,10 @@ export function xpParaNivel(nivel: number): number {
   return Math.round(120 * Math.pow(n, 1.55));
 }
 
-// ===== Conversão única para a curva nova (03/12/2026) =====
-// Quem subiu na curva antiga (40 + 30·n por nível) tem o XP TOTAL ganho convertido em nível + XP
-// na curva nova; os pontos de atributo voltam para distribuir de acordo com o novo nível.
-export function migrarCurvaXp() {
-  try {
-    const CHAVE = 'accordland_v1';
-    // já converteu uma vez: NUNCA repete (sem esta checagem, chegar ao nível 60 de novo convertia outra vez)
-    if (localStorage.getItem('accordland_curva2')) return;
-    const sv = JSON.parse(localStorage.getItem(CHAVE) || 'null');
-    if (!sv) return;
-    // só o dono (Aquilles) e o Gustavo (subiu muito na curva antiga); os demais ficam como estão
-    const usuario = JSON.parse(localStorage.getItem('acorde_user') || '{}');
-    const nomeUsuario = String(usuario?.nome || '').toLowerCase();
-    if (!nomeUsuario.includes('aquilles') && !nomeUsuario.includes('gustavo arruda')) return;
-    const nivelAntigo = Math.max(1, Math.floor(Number(sv.nivel) || 1));
-    // nível alto da curva antiga (chegar a 60 na curva nova levaria muito tempo): converte
-    if (nivelAntigo < 60) return;
-    let total = Math.max(0, Math.floor(Number(sv.xp) || 0));
-    for (let n = 1; n < nivelAntigo; n++) total += 40 + n * 30;
-    let nivel = 1;
-    while (total >= xpParaNivel(nivel) && nivel < 999) { total -= xpParaNivel(nivel); nivel++; }
-    sv.nivel = nivel;
-    sv.xp = total;
-    sv.atributos = { forca: 1, agilidade: 1, vida: 1, ritmo: 1 };
-    sv.pontosLivres = (nivel - 1) * 3;
-    localStorage.setItem(CHAVE, JSON.stringify(sv));
-    localStorage.setItem('accordland_curva2', new Date().toISOString());
-  } catch { /* sem localStorage */ }
-}
-migrarCurvaXp();
-
-// Conserto 04/12/2026: a conversão acima rodou de novo e baixou o dono do nível 60 para 18.
-// Devolve o nível 60 uma única vez (os pontos de atributo do nível 60 voltam para distribuir).
-function restaurarNivelDono() {
-  try {
-    if (localStorage.getItem('accordland_restaura_0412')) return;
-    const usuario = JSON.parse(localStorage.getItem('acorde_user') || '{}');
-    if (!String(usuario?.nome || '').toLowerCase().includes('aquilles')) return;
-    const CHAVE = 'accordland_v1';
-    const sv = JSON.parse(localStorage.getItem(CHAVE) || 'null');
-    if (!sv) return;
-    if (Math.floor(Number(sv.nivel) || 1) < 60) {
-      sv.nivel = 60;
-      sv.xp = 0;
-      localStorage.setItem(CHAVE, JSON.stringify(sv));
-    }
-    localStorage.setItem('accordland_restaura_0412', new Date().toISOString());
-  } catch { /* sem localStorage */ }
-}
-restaurarNivelDono();
+// ===== Conversão da curva de XP (03/12/2026): DESLIGADA =====
+// Ela já foi aplicada em 03/12. Rodar de novo baixava o nível (aconteceu 2x em 04/12, inclusive
+// quando um aparelho novo puxava a conta da nuvem). Nunca mais converte nem mexe no nível.
+export function migrarCurvaXp() { /* desligada de propósito */ }
 
 export const INFO_ATRIBUTOS: InfoAtributo[] = [
   {
