@@ -235,7 +235,8 @@ import {
   type FerramentaConstrucao,
   type StatusSalvoLote,
 } from './PainelConstrucao';
-import { ETAPAS_CASA, casaAtual, indiceCasa, lerCasa, montarInteriorCasa, portaCasa, progressoCasa, type CasaEstado } from './casa';
+import { casaAtual, etapasCasa, indiceCasa, lerCasa, montarInteriorCasa, portaCasa, progressoCasa, tamanhoCasa, type CasaEstado } from './casa';
+const tamCasaDe = (lote: { tamanho: number; construcoes?: unknown } | null | undefined) => (lote ? tamanhoCasa(casaAtual(lerCasa(lote as never)).etapa, lote.tamanho) : 1);
 import {
   ITENS_LOJA_VISUAL,
   NOMES_CABELO_BASICOS,
@@ -542,6 +543,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [telaoPerto, setTelaoPerto] = useState<TelaoDef | null>(null);
   const [rankings, setRankings] = useState<RankingsAccordLand>(RANKINGS_VAZIO);
   const minhaAuraRef = useRef<number>(0);
+  const meuTituloRef = useRef<string>('');
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abaRanking, setAbaRanking] = useState<AbaRanking>('xp');
@@ -691,6 +693,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
   useEffect(() => {
     minhaAuraRef.current = calcularPosicaoTop5(rankings.xp, nomeJogador, salvo?.nome);
+    {
+      // títulos: 1º lugar em cada ranking do jogo; 1º nos quatro = Maestro Supremo
+      const primeiro = (lista: unknown) => calcularPosicaoTop5(lista as typeof rankings.xp, nomeJogador, salvo?.nome) === 1;
+      const t: string[] = [];
+      if (primeiro(rankings.xp)) t.push('Lenda do XP');
+      if (primeiro(rankings.poder)) t.push('Titã do Poder');
+      if (primeiro(rankings.kills)) t.push('Caçador Supremo');
+      if (primeiro(rankings.pvp)) t.push('Rei do PVP');
+      meuTituloRef.current = t.length === 4 ? 'Maestro Supremo' : (t[0] || '');
+    }
     const idxXp = encontrarIndiceJogador(rankings.xp, nomeJogador, salvo?.nome);
     const idRank =
       idxXp >= 0
@@ -873,7 +885,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: l.w, h: l.h });
       } else if (indiceCasa(id) !== null) {
         const casa = lerCasa(loteCasa);
-        const m = montarInteriorCasa(loteCasa?.tamanho || 1, casa.cor);
+        const m = montarInteriorCasa(tamCasaDe(loteCasa), casa.cor);
         Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: m.w, h: m.h });
       } else {
         const s = SALAS[id];
@@ -1398,7 +1410,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             p.y = Math.max(T + 6, Math.min((cena.h - 2) * T, p.y));
           } else {
             irPara('land_bosque');
-            const pt = portaCasa(casaIdxAtual, loteInterior?.tamanho || 1);
+            const pt = portaCasa(casaIdxAtual, tamCasaDe(loteInterior));
             p.x = pt.x; p.y = pt.y + 22;
             trocaCenaCd = 0.65;
           }
@@ -1441,6 +1453,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       aura: number;
       poder: number;
       estrelasTop?: { t: number; i: string } | null;
+      titulo?: string;
       balao?: { texto: string; ate: number; soGrupo?: boolean } | null;
       vx?: number; vy?: number; ultimaPosEm?: number; // velocidade estimada (previsão para PVP fluido)
     };
@@ -1552,8 +1565,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const auraAtual = minhaAuraRef.current;
       const poderEnvio = Math.max(100, Math.round(poderNivelRef.current.poder || 250));
       const destEst = obterDestaqueEstrelasBoss(est.estrelasBoss);
-      const estrelasTop = destEst ? { t: destEst.total, i: destEst.icone } : null;
-      const estChave = estrelasTop ? `${estrelasTop.i}${estrelasTop.t}` : '';
+      const estrelasTop = null; void destEst;
+      const tituloEnvio = meuTituloRef.current;
+      const estChave = tituloEnvio;
       const armChave = visualRuntime.armadura
         ? `${visualRuntime.armadura.capacete || ''},${visualRuntime.armadura.peito || ''},${visualRuntime.armadura.botas || ''}`
         : '';
@@ -1587,6 +1601,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           aura: auraAtual,
           poder: poderEnvio,
           estrelasTop,
+          titulo: tituloEnvio || undefined,
         },
       });
     };
@@ -1986,6 +2001,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             aura: auraVal,
             poder: poderVal,
             estrelasTop: estrelasVal,
+            titulo: typeof payload.titulo === 'string' ? payload.titulo.slice(0, 24) : undefined,
             visto: performance.now(),
           });
         } else {
@@ -2007,6 +2023,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             aura: auraVal,
             poder: poderVal,
             estrelasTop: estrelasVal,
+            titulo: typeof payload.titulo === 'string' ? payload.titulo.slice(0, 24) : undefined,
             visto: performance.now(),
           });
         }
@@ -2462,8 +2479,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const lote = obterMeuLoteAtual();
       if (!lote || ocupadoLoteLocal) return;
       const casa = casaAtual(lerCasa(lote));
-      if (casa.etapaEmAndamento || casa.etapa >= 4) return;
-      const def = ETAPAS_CASA[casa.etapa];
+      const listaEtapas = etapasCasa(lote.tamanho);
+      if (casa.etapaEmAndamento || casa.etapa >= listaEtapas.length) return;
+      const def = listaEtapas[casa.etapa];
       if (!temRecursos(est.recursos, def.custo)) {
         mostrarAvisoRef.current('Recursos insuficientes. Use Coletar para juntar materiais.');
         return;
@@ -2500,7 +2518,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (cena.id !== 'land_bosque' || trocaCenaCd > 0) return;
       const lote = lotesBosque.get(idx);
       if (!lote || casaAtual(lerCasa(lote)).etapa < 4) return;
-      const pt = portaCasa(idx, lote.tamanho);
+      const pt = portaCasa(idx, tamCasaDe(lote));
       if (Math.hypot(p.x - pt.x, p.y - pt.y) > 36) return;
       irPara(`casa_${idx}`, lote);
       p.x = (Math.floor(cena.w / 2) + 0.5) * T;
@@ -2663,8 +2681,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             c.fillRect(o.x - 2, o.y - 46 - offCoroa, 4, 2);
           }
           // Estrelas de boss acima da cabeça (discreto)
-          if (o.estrelasTop && o.estrelasTop.t > 0) {
-            const stTxt = `${o.estrelasTop.i} ⭐ x${o.estrelasTop.t}`;
+          if (o.titulo) {
+            const stTxt = o.titulo;
             c.font = 'bold 5.5px sans-serif';
             c.textAlign = 'center';
             const stW = c.measureText(stTxt).width + 6;
@@ -3417,7 +3435,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       const idxCasa = indiceCasa(cena.id);
       if (idxCasa !== null) {
         const lote = lotesBosque.get(idxCasa);
-        const ptCasa = portaCasa(idxCasa, lote?.tamanho || 1);
+        const ptCasa = portaCasa(idxCasa, tamCasaDe(lote));
         irPara('land_bosque');
         p.x = ptCasa.x;
         p.y = ptCasa.y + 24;
@@ -4827,7 +4845,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             precoExpandir: ehMeu ? precoProximaExpansao(tamAtual) : null,
             jaTenhoOutroLote: Boolean(meuL && meuL.lote_idx !== gPerto.idx),
             ocupadoAcao: ocupadoLoteLocal,
-            portaPronta: Boolean(regLote && casaAtual(lerCasa(regLote)).etapa >= 4 && Math.hypot(p.x - portaCasa(gPerto.idx, tamAtual).x, p.y - portaCasa(gPerto.idx, tamAtual).y) < 36),
+            portaPronta: Boolean(regLote && casaAtual(lerCasa(regLote)).etapa >= 4 && Math.hypot(p.x - portaCasa(gPerto.idx, tamCasaDe(regLote)).x, p.y - portaCasa(gPerto.idx, tamCasaDe(regLote)).y) < 36),
           };
         }
       } else if (!landAtual) {
@@ -4951,7 +4969,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
               c.fillStyle = '#52525b'; c.fillRect(bx, by + 4, 56, 3);
               c.fillStyle = '#facc15'; c.fillRect(bx, by + 4, 56 * progresso, 3);
               c.fillStyle = '#ffffff'; c.font = 'bold 5px sans-serif'; c.textAlign = 'center';
-              c.fillText(`🔨 ${casa.etapaEmAndamento}/4 · ${Math.round(progresso * 100)}%`, g.centroX, by + 3);
+              c.fillText(`Obra ${casa.etapaEmAndamento} · ${Math.round(progresso * 100)}%`, g.centroX, by + 3);
             }
           } else {
             desenharLoteAVendaChao(c, g.idx);
@@ -5204,9 +5222,9 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const tw = c.measureText(meuNome).width + 6;
         c.fillStyle = 'rgba(29,18,13,.75)'; c.fillRect(p.x - tw / 2, p.y - 36 - offCoroa, tw, 8);
         c.fillStyle = minhaAura === 1 ? '#fef08a' : '#fff'; c.fillText(meuNome, p.x, p.y - 30 - offCoroa);
-        const meuDestEst = obterDestaqueEstrelasBoss(est.estrelasBoss);
+        const meuDestEst = meuTituloRef.current ? { titulo: meuTituloRef.current } : null;
         if (meuDestEst) {
-          const stTxt = `${meuDestEst.icone} ⭐ x${meuDestEst.total}`;
+          const stTxt = meuDestEst.titulo;
           c.font = 'bold 5.5px sans-serif';
           const stW = c.measureText(stTxt).width + 6;
           const stY = p.y - 45 - offCoroa;

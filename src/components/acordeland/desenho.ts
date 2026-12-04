@@ -969,58 +969,119 @@ export function montarVila(): { canvas: HTMLCanvasElement; solido: Uint8Array } 
   return cacheVila;
 }
 
+// Símbolo do letreiro de cada prédio, desenhado em pixels (sem emoji)
+function simboloPredio(c: CanvasRenderingContext2D, id: string, cx: number, cy: number) {
+  const R = (x: number, y: number, w: number, h: number, cor: string) => { c.fillStyle = cor; c.fillRect(cx + x, cy + y, w, h); };
+  switch (id) {
+    case 'ritmo': R(-5, -2, 10, 6, '#b91c1c'); R(-5, -3, 10, 2, '#fde68a'); R(-5, 3, 10, 1, '#7f1d1d'); R(-7, -6, 6, 1, '#f5d0a9'); R(1, -6, 6, 1, '#f5d0a9'); break; // tambor
+    case 'acordes': R(-1, -7, 2, 7, '#7c4a24'); R(-4, 0, 8, 6, '#d97706'); R(-1, 2, 2, 2, '#1f2937'); R(-2, -8, 4, 2, '#4b5563'); break; // violão
+    case 'observatorio': R(-1, -6, 2, 2, '#fde047'); R(-4, -3, 8, 2, '#fde047'); R(-1, -1, 2, 2, '#fde047'); R(-3, 2, 2, 2, '#fde047'); R(1, 2, 2, 2, '#fde047'); break; // estrela
+    case 'palco': R(-2, -7, 5, 6, '#9ca3af'); R(-1, -6, 3, 4, '#e5e7eb'); R(0, -1, 1, 6, '#374151'); R(-3, 5, 7, 1, '#374151'); break; // microfone
+    case 'escola': R(-6, -5, 6, 9, '#2563eb'); R(0, -5, 6, 9, '#1d4ed8'); R(-5, -4, 4, 7, '#f8fafc'); R(1, -4, 4, 7, '#f8fafc'); R(-0.5, -5, 1, 9, '#1e3a8a'); break; // livro
+    case 'loja': R(-5, -3, 10, 8, '#16a34a'); R(-3, -6, 1, 4, '#14532d'); R(2, -6, 1, 4, '#14532d'); R(-3, -6, 6, 1, '#14532d'); R(-1, 0, 2, 2, '#fde047'); break; // sacola
+    case 'magias': R(-2, -7, 4, 3, '#c084fc'); R(-4, -4, 8, 6, '#a855f7'); R(-2, 2, 4, 3, '#7e22ce'); R(-1, -3, 2, 2, '#fdf4ff'); break; // cristal
+    case 'armaria': R(-6, -1, 12, 3, '#6b7280'); R(-3, 2, 6, 3, '#4b5563'); R(-6, -2, 3, 1, '#9ca3af'); R(1, -7, 2, 6, '#7c4a24'); R(-1, -8, 6, 3, '#d1d5db'); break; // bigorna + martelo
+    case 'moveis': R(-6, 0, 12, 4, '#b45309'); R(-6, -4, 3, 8, '#92400e'); R(3, -4, 3, 8, '#92400e'); R(-3, -2, 6, 2, '#f59e0b'); break; // sofá
+    case 'casa': R(-5, -1, 10, 6, '#f1dfd3'); R(-6, -2, 12, 1, '#7a3e1d'); R(-4, -4, 8, 2, '#7a3e1d'); R(-2, -6, 4, 2, '#7a3e1d'); R(-1, 1, 2, 4, '#7a4a26'); break; // casinha
+    default: R(-1, -6, 2, 8, '#111827'); R(-4, 1, 4, 3, '#111827'); R(1, -6, 4, 2, '#111827'); // nota
+  }
+}
+
 function desenharPredio(c: CanvasRenderingContext2D, p: Predio, solido: Uint8Array) {
-  const X = p.x * T, Y = p.y * T, W = p.w * T, H = p.h * T, tel = T * 2 + (p.h > 8 ? T : 0);
-  c.fillStyle = 'rgba(0,0,0,.22)'; c.fillRect(X + 4, Y + 6, W + 2, H);
+  const X = p.x * T, Y = p.y * T, W = p.w * T, H = p.h * T;
+  const tel = T * 2 + (p.h > 8 ? T : 0); // altura do telhado (vista de cima/frente)
+  const material: Record<string, 'tijolo' | 'madeira' | 'pedra' | 'reboco'> = {
+    escola: 'tijolo', ritmo: 'madeira', acordes: 'pedra', observatorio: 'pedra', palco: 'reboco',
+    loja: 'madeira', magias: 'pedra', armaria: 'pedra', moveis: 'madeira', casa: 'madeira',
+  };
+  const mat = material[p.id] || 'reboco';
+  // sombra projetada
+  c.fillStyle = 'rgba(0,0,0,.25)'; c.fillRect(X + 5, Y + 8, W + 3, H);
+  // parede
   c.fillStyle = CONT; c.fillRect(X - 1, Y + tel - 1, W + 2, H - tel + 2);
   c.fillStyle = p.parede; c.fillRect(X, Y + tel, W, H - tel);
-  c.fillStyle = escurecer(p.parede, .9);
-  for (let yy = Y + tel + 5; yy < Y + H; yy += 6) c.fillRect(X, yy, W, 1);
-  c.fillStyle = escurecer(p.parede, .8); c.fillRect(X, Y + H - 3, W, 3);
-  c.fillStyle = CONT; c.fillRect(X - 5, Y - 1, W + 10, tel + 3);
-  c.fillStyle = p.telhado; c.fillRect(X - 4, Y, W + 8, tel + 1);
-  c.fillStyle = escurecer(p.telhado, .82);
-  for (let yy = Y + 5; yy < Y + tel; yy += 5) c.fillRect(X - 4, yy, W + 8, 1);
-  for (let yy = Y; yy < Y + tel; yy += 5) for (let xx = X - 4 + ((yy / 5) % 2) * 4; xx < X + W + 4; xx += 8) c.fillRect(xx, yy, 1, 5);
-  c.fillStyle = 'rgba(255,255,255,.28)'; c.fillRect(X - 4, Y, W + 8, 2);
-  c.fillStyle = escurecer(p.telhado, .6); c.fillRect(X - 4, Y + tel, W + 8, 2);
-  if (p.id === 'observatorio') { bolha(c, X + W / 2, Y + 4, 14, CONT); bolha(c, X + W / 2, Y + 4, 13, '#b0bec5'); c.fillStyle = '#37474f'; c.fillRect(X + W / 2 - 2, Y - 9, 4, 13); bolha(c, X + W / 2 - 4, Y, 4, '#eceff1'); }
-  else if (p.id === 'magias') {
-    // Cristal arcano no topo do telhado da Sala das Magias
-    const cx = X + W / 2;
-    c.fillStyle = CONT;
-    c.fillRect(cx - 5, Y - 10, 10, 11);
-    c.fillRect(cx - 3, Y - 14, 6, 5);
-    c.fillStyle = '#a855f7';
-    c.fillRect(cx - 4, Y - 9, 8, 9);
-    c.fillRect(cx - 2, Y - 13, 4, 4);
-    c.fillStyle = '#fde047';
-    c.fillRect(cx - 2, Y - 8, 4, 4);
-    c.fillStyle = '#ffffff';
-    c.fillRect(cx - 1, Y - 11, 2, 3);
+  const esc = escurecer(p.parede, .86), cla = escurecer(p.parede, 1.08);
+  if (mat === 'tijolo') {
+    for (let yy = Y + tel, l = 0; yy < Y + H - 6; yy += 4, l++) {
+      c.fillStyle = esc; c.fillRect(X, yy, W, 1);
+      for (let xx = X + (l % 2) * 4; xx < X + W; xx += 8) c.fillRect(xx, yy, 1, 4);
+    }
+  } else if (mat === 'madeira') {
+    for (let xx = X + 3; xx < X + W; xx += 6) { c.fillStyle = esc; c.fillRect(xx, Y + tel, 1, H - tel - 6); }
+    c.fillStyle = escurecer(p.parede, .7); c.fillRect(X, Y + tel + 2, W, 2); c.fillRect(X + 1, Y + tel, 3, H - tel); c.fillRect(X + W - 4, Y + tel, 3, H - tel);
+  } else if (mat === 'pedra') {
+    for (let yy = Y + tel, l = 0; yy < Y + H - 6; yy += 6, l++) for (let xx = X + (l % 2) * 5; xx < X + W; xx += 10) {
+      c.fillStyle = esc; c.fillRect(xx, yy, 9, 1); c.fillRect(xx, yy, 1, 6); c.fillStyle = cla; c.fillRect(xx + 1, yy + 1, 4, 1);
+    }
+  } else {
+    c.fillStyle = cla; c.fillRect(X, Y + tel, W, 2); c.fillStyle = esc; for (let xx = X + 6; xx < X + W; xx += 14) c.fillRect(xx, Y + tel + 3, 1, H - tel - 9);
   }
-  else { c.fillStyle = CONT; c.fillRect(X + W - 15, Y - 7, 8, 9); c.fillStyle = '#9e6b4a'; c.fillRect(X + W - 14, Y - 6, 6, 7); }
+  // base de pedra
+  c.fillStyle = '#6b6258'; c.fillRect(X - 1, Y + H - 6, W + 2, 6);
+  c.fillStyle = '#857b70'; for (let xx = X; xx < X + W; xx += 7) c.fillRect(xx, Y + H - 5, 5, 2);
+  // colunas (Escola, Palco, Observatório)
+  if (['escola', 'palco', 'observatorio'].includes(p.id)) {
+    for (const cxx of [X + 3, X + W - 7]) { c.fillStyle = CONT; c.fillRect(cxx - 1, Y + tel, 6, H - tel - 5); c.fillStyle = '#f5f0e6'; c.fillRect(cxx, Y + tel, 4, H - tel - 6); c.fillStyle = '#d6cfc2'; c.fillRect(cxx + 3, Y + tel, 1, H - tel - 6); }
+  }
+  // telhado com beiral, telhas sombreadas e cumeeira
+  c.fillStyle = CONT; c.fillRect(X - 6, Y - 1, W + 12, tel + 4);
+  const g = c.createLinearGradient(0, Y, 0, Y + tel);
+  g.addColorStop(0, escurecer(p.telhado, 1.15)); g.addColorStop(1, escurecer(p.telhado, .78));
+  c.fillStyle = g; c.fillRect(X - 5, Y, W + 10, tel + 2);
+  c.fillStyle = escurecer(p.telhado, .7);
+  for (let yy = Y + 4, l = 0; yy < Y + tel; yy += 4, l++) {
+    c.fillRect(X - 5, yy, W + 10, 1);
+    for (let xx = X - 5 + (l % 2) * 3; xx < X + W + 5; xx += 6) c.fillRect(xx, yy - 3, 1, 3);
+  }
+  c.fillStyle = escurecer(p.telhado, 1.3); c.fillRect(X - 5, Y, W + 10, 2); // cumeeira
+  c.fillStyle = escurecer(p.telhado, .5); c.fillRect(X - 6, Y + tel + 1, W + 12, 3); // beiral
+  // detalhe no telhado por prédio
+  const cx = X + W / 2;
+  if (p.id === 'observatorio') { bolha(c, cx, Y + 2, 15, CONT); bolha(c, cx, Y + 2, 14, '#94a3b8'); bolha(c, cx - 4, Y - 3, 5, '#e2e8f0'); c.fillStyle = '#334155'; c.fillRect(cx + 2, Y - 10, 4, 12); c.fillStyle = '#0f172a'; c.fillRect(cx + 1, Y - 12, 6, 3); }
+  else if (p.id === 'magias') { c.fillStyle = CONT; c.fillRect(cx - 5, Y - 12, 10, 13); c.fillStyle = '#a855f7'; c.fillRect(cx - 4, Y - 11, 8, 11); c.fillStyle = '#e9d5ff'; c.fillRect(cx - 2, Y - 10, 3, 5); c.fillStyle = '#fde047'; c.fillRect(cx - 1, Y - 15, 2, 3); }
+  else if (p.id === 'palco') { for (const xx of [X + 2, X + W - 6]) { c.fillStyle = CONT; c.fillRect(xx, Y - 8, 5, 9); c.fillStyle = '#374151'; c.fillRect(xx + 1, Y - 7, 3, 7); c.fillStyle = '#fef08a'; c.fillRect(xx + 1, Y - 7, 3, 2); } }
+  else if (p.id === 'acordes') { c.fillStyle = CONT; c.fillRect(cx - 4, Y - 14, 8, 15); c.fillStyle = escurecer(p.telhado, .9); c.fillRect(cx - 3, Y - 13, 6, 13); c.fillStyle = '#fde68a'; c.fillRect(cx - 1, Y - 10, 2, 3); }
+  else { c.fillStyle = CONT; c.fillRect(X + W - 16, Y - 8, 9, 10); c.fillStyle = '#9e6b4a'; c.fillRect(X + W - 15, Y - 7, 7, 8); c.fillStyle = '#6b4226'; c.fillRect(X + W - 15, Y - 7, 7, 2); }
+  // toldo listrado (Loja, Móveis)
+  if (p.id === 'loja' || p.id === 'moveis') {
+    const ty = Y + tel + 2;
+    for (let xx = X + 2, i = 0; xx < X + W - 2; xx += 6, i++) { c.fillStyle = i % 2 ? '#f8fafc' : (p.id === 'loja' ? '#16a34a' : '#d97706'); c.fillRect(xx, ty, 6, 5); }
+    c.fillStyle = CONT; c.fillRect(X + 2, ty + 5, W - 4, 1);
+  }
+  // janelas com moldura, luz, cruzeta e floreira
   const janela = (jx: number, jy: number) => {
-    c.fillStyle = CONT; c.fillRect(jx - 1, jy - 1, 14, 12);
-    c.fillStyle = '#fff5d6'; c.fillRect(jx, jy, 12, 10);
-    c.fillStyle = '#ffd36b'; c.fillRect(jx + 1, jy + 1, 10, 8);
-    c.fillStyle = CONT; c.fillRect(jx + 5, jy, 2, 10); c.fillRect(jx, jy + 4, 12, 1);
-    c.fillStyle = 'rgba(255,255,255,.6)'; c.fillRect(jx + 1, jy + 1, 3, 2);
-    c.fillStyle = escurecer(p.telhado); c.fillRect(jx - 2, jy + 10, 16, 2);
+    c.fillStyle = CONT; c.fillRect(jx - 2, jy - 2, 16, 14);
+    c.fillStyle = escurecer(p.telhado, .8); c.fillRect(jx - 1, jy - 1, 14, 12);
+    c.fillStyle = '#ffe9a8'; c.fillRect(jx, jy, 12, 10);
+    c.fillStyle = '#ffcf5c'; c.fillRect(jx, jy + 5, 12, 5);
+    c.fillStyle = CONT; c.fillRect(jx + 5.5, jy, 1, 10); c.fillRect(jx, jy + 4.5, 12, 1);
+    c.fillStyle = 'rgba(255,255,255,.7)'; c.fillRect(jx + 1, jy + 1, 3, 2);
+    c.fillStyle = '#7c4a24'; c.fillRect(jx - 2, jy + 11, 16, 3);
+    c.fillStyle = '#e11d48'; c.fillRect(jx, jy + 10, 2, 2); c.fillStyle = '#facc15'; c.fillRect(jx + 5, jy + 10, 2, 2); c.fillStyle = '#e11d48'; c.fillRect(jx + 10, jy + 10, 2, 2);
   };
-  const jy = Y + tel + 8;
-  janela(X + 8, jy); janela(X + W - 20, jy);
-  if (p.w >= 10) { janela(X + 28, jy); janela(X + W - 40, jy); }
-  const dx = X + W / 2 - 8;
-  c.fillStyle = CONT; c.fillRect(dx - 1, Y + H - 22, 18, 22);
-  c.fillStyle = '#7a4a26'; c.fillRect(dx, Y + H - 21, 16, 21);
-  c.fillStyle = '#5d3519'; c.fillRect(dx + 7, Y + H - 21, 2, 21);
-  c.fillStyle = '#ffcc22'; c.fillRect(dx + 11, Y + H - 11, 2, 2);
-  c.fillStyle = '#b9a789'; c.fillRect(dx - 3, Y + H, 22, 3);
-  c.font = '9px sans-serif'; c.textAlign = 'center';
-  c.fillStyle = CONT; c.fillRect(X + W / 2 - 9, Y + tel - 12, 18, 13);
-  c.fillStyle = '#fff8f0'; c.fillRect(X + W / 2 - 8, Y + tel - 11, 16, 11);
-  c.fillText(p.icone, X + W / 2, Y + tel - 2);
+  const jy = Y + tel + 9;
+  janela(X + 9, jy); janela(X + W - 21, jy);
+  if (p.w >= 10) { janela(X + 30, jy); janela(X + W - 42, jy); }
+  // porta em arco com lampião e degraus
+  const dx = cx - 8, dy = Y + H - 24;
+  c.fillStyle = CONT; c.fillRect(dx - 2, dy + 2, 20, 22); c.fillRect(dx, dy, 16, 3);
+  c.fillStyle = '#6b3d1e'; c.fillRect(dx - 1, dy + 3, 18, 20); c.fillRect(dx + 1, dy + 1, 14, 2);
+  c.fillStyle = '#8a5530'; c.fillRect(dx + 1, dy + 4, 6, 18); c.fillRect(dx + 9, dy + 4, 6, 18);
+  c.fillStyle = '#fbbf24'; c.fillRect(dx + 10, dy + 13, 2, 2); c.fillRect(dx + 4, dy + 13, 2, 2);
+  c.fillStyle = CONT; c.fillRect(dx + 19, dy + 4, 4, 6); c.fillStyle = '#fde68a'; c.fillRect(dx + 20, dy + 5, 2, 4); // lampião
+  c.fillStyle = '#a89a86'; c.fillRect(dx - 4, Y + H, 24, 2); c.fillStyle = '#8f8271'; c.fillRect(dx - 2, Y + H + 2, 20, 2);
+  // letreiro com símbolo desenhado
+  const ly = Y + tel - 6;
+  c.fillStyle = CONT; c.fillRect(cx - 11, ly - 9, 22, 18);
+  c.fillStyle = '#7c4a24'; c.fillRect(cx - 10, ly - 8, 20, 16);
+  c.fillStyle = '#fef3c7'; c.fillRect(cx - 9, ly - 7, 18, 14);
+  simboloPredio(c, p.id, cx, ly);
+  // enfeite temático na fachada
+  if (p.id === 'armaria') { c.fillStyle = CONT; c.fillRect(X + W - 18, Y + H - 13, 14, 8); c.fillStyle = '#6b7280'; c.fillRect(X + W - 17, Y + H - 12, 12, 3); c.fillStyle = '#4b5563'; c.fillRect(X + W - 14, Y + H - 9, 6, 4); }
+  if (p.id === 'ritmo' || p.id === 'acordes' || p.id === 'escola') {
+    c.fillStyle = 'rgba(17,24,39,.55)'; const nx = X + 6, ny = Y + H - 14;
+    c.fillRect(nx, ny, 3, 3); c.fillRect(nx + 2, ny - 6, 1, 7); c.fillRect(nx + 2, ny - 6, 3, 1);
+  }
   for (let y = p.y; y < p.y + p.h; y++) for (let x = p.x; x < p.x + p.w; x++) solido[y * MW + x] = 1;
 }
 
