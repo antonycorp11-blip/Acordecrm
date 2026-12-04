@@ -234,6 +234,7 @@ import {
   type FerramentaConstrucao,
   type StatusSalvoLote,
 } from './PainelConstrucao';
+import { ETAPAS_CASA, casaAtual, indiceCasa, lerCasa, montarInteriorCasa, portaCasa, progressoCasa, type CasaEstado } from './casa';
 import {
   ITENS_LOJA_VISUAL,
   NOMES_CABELO_BASICOS,
@@ -265,6 +266,7 @@ type Salvo = {
   nivel: number;
   xp: number;
   coins: number;
+  clavesDouradas?: number;
   atributos?: Atributos;
   pontosLivres?: number;
   classe?: ClasseId;
@@ -335,6 +337,7 @@ type HudEstado = {
   nivel: number;
   xp: number;
   coins: number;
+  clavesDouradas: number;
   hp: number;
   hpMax: number;
   cd1: number;
@@ -406,6 +409,7 @@ function normalizarSalvo(raw: Salvo | null, instrumento?: string, kit?: KitInstr
     nivel,
     xp: Math.max(0, raw.xp || 0),
     coins: Math.max(0, raw.coins || 0),
+    clavesDouradas: Math.max(0, Math.floor(Number(raw.clavesDouradas) || 0)),
     atributos,
     pontosLivres,
     classe: prog.classe,
@@ -480,6 +484,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       nivel,
       xp: s?.xp || 0,
       coins: s?.coins || 0,
+      clavesDouradas: s?.clavesDouradas || 0,
       hp: hpMax,
       hpMax,
       cd1: 0,
@@ -515,7 +520,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
   const [lotePerto, setLotePerto] = useState<LotePertoHud | null>(null);
   const [modoConstruir, setModoConstruir] = useState(false);
   const [ferramentaConstrucao, setFerramentaConstrucao] = useState<FerramentaConstrucao>('parede_madeira');
-  const [infoConstruir, setInfoConstruir] = useState<{ loteIdx: number; tamanho: number; totalPecas: number } | null>(null);
+  const [infoConstruir, setInfoConstruir] = useState<{ loteIdx: number; tamanho: number; casa: CasaEstado; totalPecas: number } | null>(null);
   const [statusSalvoLote, setStatusSalvoLote] = useState<StatusSalvoLote>('salvo');
   const [ocupadoLote, setOcupadoLote] = useState(false);
   const [npc, setNpc] = useState<Npc | null>(null);
@@ -568,6 +573,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     sairGrupo: () => void;
     comprarLote: (idx: number) => void;
     expandirLote: () => void;
+    iniciarEtapaCasa: () => void;
+    acelerarCasa: () => void;
+    corCasa: (cor: string) => void;
+    entrarCasa: (idx: number) => void;
+    comprarClave: () => void;
+    ganharClaves: (qtd: number) => void;
     entrarModoConstruir: () => void;
     sairModoConstruir: () => void;
     toqueCanvas: (clientX: number, clientY: number) => void;
@@ -835,13 +846,17 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     const posSalva = lerJSON<Pos>(CHAVE_POS);
     const cena = { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH };
     let trocaCenaCd = 0;
-    const irPara = (id: string) => {
+    const irPara = (id: string, loteCasa?: LoteServidor) => {
       if (id === 'vila') {
         Object.assign(cena, { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
       } else if (ehLand(id)) {
         const l = LANDS[id];
         const m = montarLandCached(id);
         Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: l.w, h: l.h });
+      } else if (indiceCasa(id) !== null) {
+        const casa = lerCasa(loteCasa);
+        const m = montarInteriorCasa(loteCasa?.tamanho || 1, casa.cor);
+        Object.assign(cena, { id, mapa: m.canvas, solido: m.solido, w: m.w, h: m.h });
       } else {
         const s = SALAS[id];
         if (!s) {
@@ -861,6 +876,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       nivel: salvoAtual.nivel,
       xp: salvoAtual.xp,
       coins: salvoAtual.coins,
+      clavesDouradas: Math.max(0, Math.floor(Number(salvoAtual.clavesDouradas) || 0)),
       atributos: attrInit.atributos,
       pontosLivres: attrInit.pontosLivres,
       classe: progInit.classe,
@@ -936,7 +952,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       lento: 0,
       avisoSilencioCd: 0,
     };
-    if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena] || ehLand(posSalva.cena))) {
+    if (posSalva && (posSalva.cena === 'vila' || SALAS[posSalva.cena] || ehLand(posSalva.cena) || indiceCasa(posSalva.cena) !== null)) {
       irPara(posSalva.cena);
       p.x = posSalva.x;
       p.y = posSalva.y;
@@ -1153,10 +1169,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     const salvar = () => {
       const atualLs = lerJSON<Salvo>(CHAVE);
-      const armDesb = Array.from(new Set([
-        ...(atualLs?.armadurasDesbloqueadas || []),
-        ...est.armadurasDesbloqueadas,
-      ]));
+      const armDesb = [...(atualLs?.armadurasDesbloqueadas ?? est.armadurasDesbloqueadas)];
       const armEq = atualLs?.armadurasEquipadas ?? est.armadurasEquipadas;
       const visSalvar: VisualComArmadura = {
         ...visualRuntime,
@@ -1172,6 +1185,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         nivel: est.nivel,
         xp: est.xp,
         coins: est.coins,
+        clavesDouradas: est.clavesDouradas,
         atributos: est.atributos,
         pontosLivres: est.pontosLivres,
         classe: est.classe,
@@ -1213,6 +1227,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         nivel: est.nivel,
         xp: est.xp,
         coins: est.coins,
+        clavesDouradas: est.clavesDouradas,
         hp: Math.round(p.hp),
         hpMax: st.hpMax,
         cd1: p.cd1,
@@ -1293,6 +1308,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
 
     // ===== LOTES RESIDENCIAIS NO BOSQUE DAS CORDAS =====
     const lotesBosque = new Map<number, LoteServidor>();
+    const etapasConcluidasLocal = new Set<string>();
     let ultimoRefreshLotes = 0;
     let carregandoLotes = false;
     let ocupadoLoteLocal = false;
@@ -1340,12 +1356,27 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           lotesBosque.set(meuEditando.lote_idx, meuEditando);
         }
         reconstruirColisaoLotes();
+        const casaIdxAtual = indiceCasa(cena.id);
+        if (casaIdxAtual !== null) {
+          const loteInterior = lotesBosque.get(casaIdxAtual);
+          if (loteInterior && casaAtual(lerCasa(loteInterior)).etapa >= 4) {
+            irPara(cena.id, loteInterior);
+            p.x = Math.max(T + 6, Math.min((cena.w - 2) * T, p.x));
+            p.y = Math.max(T + 6, Math.min((cena.h - 2) * T, p.y));
+          } else {
+            irPara('land_bosque');
+            const pt = portaCasa(casaIdxAtual, loteInterior?.tamanho || 1);
+            p.x = pt.x; p.y = pt.y + 22;
+            trocaCenaCd = 0.65;
+          }
+        }
         if (modoConstruirRef.current && loteConstruindoIdx !== null) {
           const lAt = lotesBosque.get(loteConstruindoIdx);
           if (lAt) {
             setInfoConstruir({
               loteIdx: lAt.lote_idx,
               tamanho: lAt.tamanho,
+                casa: lerCasa(lAt),
               totalPecas: normalizarConstrucoes(lAt.construcoes).length,
             });
           }
@@ -1378,6 +1409,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       poder: number;
       estrelasTop?: { t: number; i: string } | null;
       balao?: { texto: string; ate: number; soGrupo?: boolean } | null;
+      vx?: number; vy?: number; ultimaPosEm?: number; // velocidade estimada (previsão para PVP fluido)
     };
     const outros = new Map<string, Outro>();
     let meuBalao: { texto: string; ate: number; soGrupo?: boolean } | null = null;
@@ -1749,6 +1781,10 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       estourar(b.x, b.y - 16, '#facc15', 22);
       const recBoss = sortearDropRecursoBoss(landId);
       ganharRecursos(recBoss, p.x, p.y - 20, false);
+      if (runAtual >= 3 && Math.random() < Math.min(0.55, 0.12 + runAtual * 0.025)) {
+        est.clavesDouradas += runAtual >= 10 ? 2 : 1;
+        textos.push({ x: p.x, y: p.y - 65, txt: '🗝️ Clave dourada!', cor: '#facc15', vida: 2 });
+      }
       dispararMissaoRef.current({ tipo: 'matou_monstro' });
       salvar();
       enviar(performance.now(), true);
@@ -1865,6 +1901,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const o = outros.get(payload.id);
         if (o) {
           const trocouCena = o.cena !== payload.cena;
+          const agoraPos = performance.now();
+          if (!trocouCena && o.ultimaPosEm) {
+            const dtp = Math.max(0.03, Math.min(0.5, (agoraPos - o.ultimaPosEm) / 1000));
+            const nvx = (payload.x - o.tx) / dtp, nvy = (payload.y - o.ty) / dtp;
+            const lim = 260; // dash incluso
+            o.vx = Math.max(-lim, Math.min(lim, nvx)); o.vy = Math.max(-lim, Math.min(lim, nvy));
+          } else { o.vx = 0; o.vy = 0; }
+          o.ultimaPosEm = agoraPos;
           Object.assign(o, {
             nome: payload.nome,
             visual: payload.visual,
@@ -2179,7 +2223,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       })
       .subscribe();
 
-    if (cena.id === 'land_bosque') {
+    if (cena.id === 'land_bosque' || indiceCasa(cena.id) !== null) {
       void recarregarLotes();
     }
 
@@ -2284,6 +2328,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           setInfoConstruir({
             loteIdx: meu.lote_idx,
             tamanho: res.tamanho,
+            casa: lerCasa(meu),
             totalPecas: normalizarConstrucoes(meu.construcoes).length,
           });
         }
@@ -2309,6 +2354,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       setInfoConstruir({
         loteIdx: meu.lote_idx,
         tamanho: meu.tamanho,
+        casa: lerCasa(meu),
         totalPecas: normalizarConstrucoes(meu.construcoes).length,
       });
       setModoConstruir(true);
@@ -2323,6 +2369,99 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (pendenteSalvarConstrucoes && idxAtual !== null) {
         void enviarConstrucoesAgora(idxAtual);
       }
+    };
+
+    const persistirCasa = async (lote: LoteServidor, novo: CasaEstado, aposSalvar?: () => void) => {
+      if (ocupadoLoteLocal) return;
+      ocupadoLoteLocal = true;
+      setOcupadoLote(true);
+      setStatusSalvoLote('salvando');
+      try {
+        const res = await salvarConstrucoesServidor([novo]);
+        if (!res.ok) {
+          setStatusSalvoLote('erro');
+          mostrarAvisoRef.current((res as { erro: string }).erro);
+          return;
+        }
+        lote.construcoes = [novo];
+        lotesBosque.set(lote.lote_idx, { ...lote });
+        reconstruirColisaoLotes();
+        aposSalvar?.();
+        setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, casa: novo, totalPecas: 0 });
+        setStatusSalvoLote('salvo');
+        salvar();
+        atualizarHudAgora();
+        canal.send({ type: 'broadcast', event: 'lote', payload: { lote_idx: lote.lote_idx } });
+      } finally {
+        ocupadoLoteLocal = false;
+        setOcupadoLote(false);
+      }
+    };
+
+    const iniciarEtapaCasa = () => {
+      const lote = obterMeuLoteAtual();
+      if (!lote || ocupadoLoteLocal) return;
+      const casa = casaAtual(lerCasa(lote));
+      if (casa.etapaEmAndamento || casa.etapa >= 4) return;
+      const def = ETAPAS_CASA[casa.etapa];
+      if (!temRecursos(est.recursos, def.custo)) {
+        mostrarAvisoRef.current('Recursos insuficientes. Use Coletar para juntar materiais.');
+        return;
+      }
+      const inicio = new Date();
+      const novo: CasaEstado = { ...casa, etapaEmAndamento: casa.etapa + 1, inicio: inicio.toISOString(), fim: new Date(inicio.getTime() + def.minutos * 60_000).toISOString() };
+      void persistirCasa(lote, novo, () => { est.recursos = descontarRecursos(est.recursos, def.custo); });
+    };
+
+    const acelerarCasa = () => {
+      const lote = obterMeuLoteAtual();
+      if (!lote || ocupadoLoteLocal) return;
+      const casa = lerCasa(lote);
+      if (!casa.etapaEmAndamento || !casa.fim) return;
+      const restante = Date.parse(casa.fim) - Date.now();
+      if (restante <= 0) return;
+      const custo = Math.ceil(restante / 300_000);
+      if (est.clavesDouradas < custo) {
+        mostrarAvisoRef.current('Claves douradas insuficientes.');
+        return;
+      }
+      void persistirCasa(lote, { tipo: 'casa', etapa: casa.etapaEmAndamento, cor: casa.cor }, () => { est.clavesDouradas -= custo; });
+    };
+
+    const mudarCorCasa = (cor: string) => {
+      const lote = obterMeuLoteAtual();
+      if (!lote || ocupadoLoteLocal) return;
+      const casa = lerCasa(lote);
+      if (casa.cor === cor) return;
+      void persistirCasa(lote, { ...casa, cor });
+    };
+
+    const entrarCasa = (idx: number) => {
+      if (cena.id !== 'land_bosque' || trocaCenaCd > 0) return;
+      const lote = lotesBosque.get(idx);
+      if (!lote || casaAtual(lerCasa(lote)).etapa < 4) return;
+      const pt = portaCasa(idx, lote.tamanho);
+      if (Math.hypot(p.x - pt.x, p.y - pt.y) > 36) return;
+      irPara(`casa_${idx}`, lote);
+      p.x = (Math.floor(cena.w / 2) + 0.5) * T;
+      p.y = (cena.h - 2) * T - 3;
+      p.dir = 2;
+      trocaCenaCd = 0.65;
+      limparEfeitosCena();
+      enviar(performance.now(), true);
+      atualizarHudAgora();
+    };
+
+    const ganharClaves = (qtd: number) => {
+      est.clavesDouradas += Math.max(0, Math.floor(qtd));
+      salvar(); atualizarHudAgora();
+    };
+
+    const comprarClave = () => {
+      if (est.coins < 50_000) { mostrarAvisoRef.current('Precisa de 50.000 moedas por clave dourada.'); return; }
+      est.coins -= 50_000;
+      ganharClaves(1);
+      mostrarAvisoRef.current('🗝️ Você comprou 1 clave dourada!');
     };
 
     const manipularBlocoConstrucao = (wx: number, wy: number) => {
@@ -2359,7 +2498,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         estourar(centroBlocoX, centroBlocoY, '#fca5a5', 6);
         salvar();
         atualizarHudAgora();
-        setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, totalPecas: pecas.length });
+        setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, casa: lerCasa(lote), totalPecas: pecas.length });
         agendarSalvarConstrucoes(lote.lote_idx);
         return;
       }
@@ -2377,7 +2516,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         estourar(centroBlocoX, centroBlocoY, '#fde68a', 5);
         salvar();
         atualizarHudAgora();
-        setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, totalPecas: pecas.length });
+        setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, casa: lerCasa(lote), totalPecas: pecas.length });
         agendarSalvarConstrucoes(lote.lote_idx);
         return;
       }
@@ -2417,7 +2556,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       estourar(centroBlocoX, centroBlocoY, '#4ade80', 6);
       salvar();
       atualizarHudAgora();
-      setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, totalPecas: pecas.length });
+      setInfoConstruir({ loteIdx: lote.lote_idx, tamanho: lote.tamanho, casa: lerCasa(lote), totalPecas: pecas.length });
       agendarSalvarConstrucoes(lote.lote_idx);
     };
 
@@ -2432,8 +2571,11 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         if (o.cena !== cena.id) return;
         // suaviza o movimento; se ficou muito longe (teleporte/troca de cena), pula direto
         if (Math.hypot(o.tx - o.x, o.ty - o.y) > 120) { o.x = o.tx; o.y = o.ty; }
-        o.x += (o.tx - o.x) * Math.min(1, dt * 13);
-        o.y += (o.ty - o.y) * Math.min(1, dt * 13);
+        // previsão: adianta o alvo pela velocidade (até ~120ms após a última posição) para não ficar para trás
+        const idade = o.ultimaPosEm ? Math.min(0.12, (agora - o.ultimaPosEm) / 1000) : 0;
+        const alvoX = o.tx + (o.vx || 0) * idade, alvoY = o.ty + (o.vy || 0) * idade;
+        o.x += (alvoX - o.x) * Math.min(1, dt * 16);
+        o.y += (alvoY - o.y) * Math.min(1, dt * 16);
         const andando = Math.hypot(o.tx - o.x, o.ty - o.y) > .5;
         if (andando) o.passo += dt * 12;
         if (o.x < camX - 30 || o.x > camX + VW + 30 || o.y < camY - 30 || o.y > camY + VH + 46) return;
@@ -2629,7 +2771,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       if (!estaNaZonaSegura(cena.id)) {
         outros.forEach((o, id) => {
           if (o.cena !== cena.id || ehDoGrupo(id)) return;
-          if (Math.hypot(o.x - cx, o.y - 8 - cy) <= raio + 6) {
+          if (Math.min(Math.hypot(o.x - cx, o.y - 8 - cy), Math.hypot(o.tx - cx, o.ty - 8 - cy)) <= raio + 11) {
             const { dano, crit } = rolarDano(multDano);
             enviarHit(id, o, dano, crit, opcoes?.empurrao ?? 16, opcoes?.origemX ?? cx, opcoes?.origemY ?? cy);
           }
@@ -3213,6 +3355,20 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     };
 
     const sairDeSalaParaCidade = (agora: number) => {
+      const idxCasa = indiceCasa(cena.id);
+      if (idxCasa !== null) {
+        const lote = lotesBosque.get(idxCasa);
+        const ptCasa = portaCasa(idxCasa, lote?.tamanho || 1);
+        irPara('land_bosque');
+        p.x = ptCasa.x;
+        p.y = ptCasa.y + 24;
+        p.dir = 0;
+        trocaCenaCd = 0.65;
+        limparEfeitosCena();
+        enviar(agora, true);
+        atualizarHudAgora();
+        return;
+      }
       const pr = PREDIOS.find(q => q.id === cena.id);
       const pt = pr ? portaDe(pr) : PRACA;
       irPara('vila');
@@ -3446,6 +3602,12 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       expandirLote: () => {
         void expandirLote();
       },
+      iniciarEtapaCasa,
+      acelerarCasa,
+      corCasa: mudarCorCasa,
+      entrarCasa,
+      comprarClave,
+      ganharClaves,
       entrarModoConstruir,
       sairModoConstruir,
       toqueCanvas: (clientX: number, clientY: number) => {
@@ -3456,10 +3618,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         const v = (clientY - rect.top) / rect.height;
         const wx = Math.round(ultimaCamX) + u * VW;
         const wy = Math.round(ultimaCamY) + v * VH;
-        if (modoConstruirRef.current) {
-          manipularBlocoConstrucao(wx, wy);
-          return;
-        }
+        if (modoConstruirRef.current) return;
         if (cena.id === 'vila' || ehLand(cena.id)) {
           let melhor: NoRecurso | null = null;
           let menor = 26;
@@ -3600,8 +3759,18 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
       noiteAtual = ciclo.ehNoite;
       trocaCenaCd = Math.max(0, trocaCenaCd - dt);
       const pausado = modalAbertoRef.current || modoConstruirRef.current;
-      if (cena.id === 'land_bosque' && agora - ultimoRefreshLotes > 30_000) {
+      if ((cena.id === 'land_bosque' || indiceCasa(cena.id) !== null) && agora - ultimoRefreshLotes > 30_000) {
         void recarregarLotes();
+      }
+      if (cena.id === 'land_bosque') {
+        lotesBosque.forEach(lote => {
+          const casa = lerCasa(lote);
+          if (!casa.fim || !casa.etapaEmAndamento || Date.now() < Date.parse(casa.fim)) return;
+          const chaveEtapa = `${lote.lote_idx}:${casa.fim}`;
+          if (etapasConcluidasLocal.has(chaveEtapa)) return;
+          etapasConcluidasLocal.add(chaveEtapa);
+          reconstruirColisaoLotes();
+        });
       }
       const st = statusComArma();
       const kitAtual = kitRef.current;
@@ -3897,7 +4066,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             if (ehDoGrupo(id)) return;
             if (estaNaZonaSegura(o.cena)) return;
             if (t.acertados?.has(id)) return;
-            if (Math.hypot(o.x - t.x, o.y - 8 - t.y) < 14) {
+            if (Math.min(Math.hypot(o.x - t.x, o.y - 8 - t.y), Math.hypot(o.tx - t.x, o.ty - 8 - t.y)) < 19) {
               enviarHit(id, o, t.dano, t.crit, t.empurrao || 14, t.x - t.vx * 0.05, t.y - t.vy * 0.05);
               if (t.explodeRaio) estourar(t.x, t.y, t.cor, 5);
               if (t.atravessa && t.acertados) t.acertados.add(id);
@@ -3963,6 +4132,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           const xpBau = landAtual ? Math.max(2, Math.round(3 * landAtual.multXp)) : 2;
           estourar(b.x, b.y - 6, '#facc15', 14);
           ganhar(xpBau, moedasBau, b.x, b.y);
+          if (Math.random() < 0.003) ganharClaves(1);
           const chanceItem = landAtual ? landAtual.chanceRaidBau : 0.35;
           if (Math.random() < chanceItem) {
             ganharItemRaid(b.x, b.y, true);
@@ -3986,6 +4156,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           estourar(bb.x, bb.y - 8, '#facc15', 22);
           estourar(bb.x, bb.y - 12, '#e879f9', 12);
           ganhar(8 + bb.run * 4, cont.moedas, bb.x, bb.y);
+          if (bb.run >= 3 && Math.random() < Math.min(0.35, 0.08 + bb.run * 0.015)) ganharClaves(1);
           textos.push({
             x: bb.x,
             y: bb.y - 36,
@@ -4578,6 +4749,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             precoExpandir: ehMeu ? precoProximaExpansao(tamAtual) : null,
             jaTenhoOutroLote: Boolean(meuL && meuL.lote_idx !== gPerto.idx),
             ocupadoAcao: ocupadoLoteLocal,
+            portaPronta: Boolean(regLote && casaAtual(lerCasa(regLote)).etapa >= 4 && Math.hypot(p.x - portaCasa(gPerto.idx, tamAtual).x, p.y - portaCasa(gPerto.idx, tamAtual).y) < 36),
           };
         }
       } else if (!landAtual) {
@@ -4693,14 +4865,18 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
           if (regLote?.dono) {
             const cvLote = obterCanvasLoteCached(g.idx, regLote, ehMeuLoteLocal(regLote));
             c.drawImage(cvLote, lxPx, lyPx - LOTE_CANVAS_PAD_TOP);
+            const casa = lerCasa(regLote);
+            if (casa.etapaEmAndamento && casa.fim && Date.now() < Date.parse(casa.fim)) {
+              const progresso = progressoCasa(casa);
+              const bx = g.centroX - 28, by = g.ty * T - 10;
+              c.fillStyle = 'rgba(20,14,12,.9)'; c.fillRect(bx - 2, by - 2, 60, 11);
+              c.fillStyle = '#52525b'; c.fillRect(bx, by + 4, 56, 3);
+              c.fillStyle = '#facc15'; c.fillRect(bx, by + 4, 56 * progresso, 3);
+              c.fillStyle = '#ffffff'; c.font = 'bold 5px sans-serif'; c.textAlign = 'center';
+              c.fillText(`🔨 ${casa.etapaEmAndamento}/4 · ${Math.round(progresso * 100)}%`, g.centroX, by + 3);
+            }
           } else {
             desenharLoteAVendaChao(c, g.idx);
-          }
-        }
-        if (modoConstruirRef.current && loteConstruindoIdx !== null) {
-          const lBuild = lotesBosque.get(loteConstruindoIdx);
-          if (lBuild) {
-            desenharGradeConstrucao(c, loteConstruindoIdx, lBuild.tamanho, celulaFocoConstrucao, agora);
           }
         }
       }
@@ -5268,6 +5444,16 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
             noMeuGrupo: ehDoGrupo(id),
           });
         });
+        // também quem está online em OUTRAS áreas (lista do servidor)
+        presenca.forEach(o => {
+          if (o.id === meuId || listaOnline.some(j => j.id === o.id)) return;
+          const localNome = o.cena === 'vila'
+            ? obterRegiao(o.x, o.y).nome
+            : ehLand(o.cena)
+              ? `${LANDS[o.cena].icone} ${LANDS[o.cena].nome}`
+              : (SALAS[o.cena]?.nome || (o.cena.startsWith('casa_') ? 'Dentro de uma casa' : 'Sala'));
+          listaOnline.push({ id: o.id, nome: o.nome, cena: o.cena, localNome, hp: 0, hpMax: 0, classe: undefined, noMeuGrupo: ehDoGrupo(o.id) } as JogadorOnlineItem);
+        });
         setJogadoresOnline(listaOnline);
         const arenaHud = bossAtual ? obterArenaBoss(bossAtual.landId) : null;
         const distBoss = bossAtual && arenaHud ? Math.hypot(p.x - arenaHud.x, p.y - arenaHud.y) : Infinity;
@@ -5422,7 +5608,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
     missoesRef.current = res.estado;
     setMissoes(res.estado);
     comandos.current?.ganhar(res.xp, res.coins);
-    mostrarAviso(`🎁 Resgatado! +${res.xp} XP · +${res.coins} moedas`);
+    if (tipo === 'diaria') comandos.current?.ganharClaves(id === 'dia_monstros' ? 2 : 1);
+    mostrarAviso(`🎁 Resgatado! +${res.xp} XP · +${res.coins} moedas${tipo === 'diaria' ? ' · 🗝️ clave' : ''}`);
   };
   const handleConfirmarAtributos = (novos: Atributos, novosLivres: number) => {
     comandos.current?.aplicarAtributos(novos, novosLivres);
@@ -5661,6 +5848,7 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         xp={hud.xp}
         xpMax={xpMax}
         coins={hud.coins}
+        clavesDouradas={hud.clavesDouradas}
         hp={hud.hp}
         hpMax={hud.hpMax}
         cd1={hud.cd1}
@@ -5719,6 +5907,8 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         onComprarLote={idx => comandos.current?.comprarLote(idx)}
         onExpandirLote={() => comandos.current?.expandirLote()}
         onAbrirConstruir={() => comandos.current?.entrarModoConstruir()}
+        onEntrarCasa={idx => comandos.current?.entrarCasa(idx)}
+        onComprarClave={() => comandos.current?.comprarClave()}
         onFalarNpc={falarCom}
         onAceitarConvite={() => comandos.current?.aceitarConvite()}
         onRecusarConvite={() => comandos.current?.recusarConvite()}
@@ -5728,16 +5918,14 @@ export default function AccordLand({ nomeJogador, instrumento, onSair, onAbrir }
         <PainelConstrucao
           loteIdx={infoConstruir.loteIdx}
           tamanho={infoConstruir.tamanho}
-          lado={tamanhoParaLado(infoConstruir.tamanho)}
-          totalPecas={infoConstruir.totalPecas}
+          casa={infoConstruir.casa}
           recursos={hud.recursos}
-          ferramenta={ferramentaConstrucao}
+          claves={hud.clavesDouradas}
           statusSalvo={statusSalvoLote}
-          precoExpandir={precoProximaExpansao(infoConstruir.tamanho)}
-          moedas={hud.coins}
-          ocupadoExpandir={ocupadoLote}
-          onSelecionarFerramenta={setFerramentaConstrucao}
-          onExpandir={() => comandos.current?.expandirLote()}
+          ocupado={ocupadoLote}
+          onIniciar={() => comandos.current?.iniciarEtapaCasa()}
+          onAcelerar={() => comandos.current?.acelerarCasa()}
+          onCor={cor => comandos.current?.corCasa(cor)}
           onConcluir={() => comandos.current?.sairModoConstruir()}
         />
       )}

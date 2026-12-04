@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { desenharIconeArma } from './armasDesenho';
+import { EquipamentoArmaduras } from './EquipamentoArmaduras';
 import {
   CLASSES_INFO,
   ITENS_RAID_LISTA,
@@ -612,18 +613,16 @@ export function ModalSalaMagias({
                         </span>
                         <div className="min-w-0">
                           <p className="text-xs font-black text-white truncate">
-                            {ultimaForja.jaTinha ? '♻️ Peça repetida: ' : '🎉 Nova peça forjada: '}
+                            {ultimaForja.jaTinha ? '♻️ Outra cópia forjada: ' : '🎉 Nova peça forjada: '}
                             {ultimaForja.armadura.nome}
                           </p>
                           <p className="text-[10.5px] font-bold" style={{ color: ARMADURA_RARIDADE[ultimaForja.armadura.raridade].cor }}>
                             {ARMADURA_RARIDADE[ultimaForja.armadura.raridade].nome} · 🛡️ +{ultimaForja.armadura.defesa} defesa
-                            {ultimaForja.jaTinha
-                              ? ` · Convertida em +${ultimaForja.reembolsoMoedas.toLocaleString('pt-BR')} 🪙 e +${ultimaForja.reembolsoFragmentos} 🧩`
-                              : ''}
+                            {ultimaForja.jaTinha ? ' · Guardada para síntese' : ''}
                           </p>
                         </div>
                       </div>
-                      {!ultimaForja.jaTinha && (
+                      {(
                         <button
                           type="button"
                           onClick={() => {
@@ -642,65 +641,7 @@ export function ModalSalaMagias({
                 )}
               </div>
 
-              <div className="rounded-xl bg-blue-950/60 border border-blue-400/30 px-3 py-2 text-xs font-bold flex flex-wrap justify-between gap-1">
-                <span>🛡️ Defesa equipada: {defesaTotal(inventarioArmaduras.equipadas)}</span>
-                <span className="text-white/70">Desbloqueadas: {inventarioArmaduras.ids.length}/{ARMADURAS.length}</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {[...ARMADURAS]
-                  .sort((a, b) => {
-                    const ta = inventarioArmaduras.ids.includes(a.id) ? 1 : 0;
-                    const tb = inventarioArmaduras.ids.includes(b.id) ? 1 : 0;
-                    return tb - ta;
-                  })
-                  .map(a => {
-                    const rar = ARMADURA_RARIDADE[a.raridade];
-                    const tenho = inventarioArmaduras.ids.includes(a.id);
-                    const equipada = inventarioArmaduras.equipadas[a.peca] === a.id;
-                    const tema = a.id.split('_')[1];
-                    const icone = a.peca === 'capacete' ? '🪖' : a.peca === 'peito' ? '🦺' : '🥾';
-                    return (
-                      <div
-                        key={a.id}
-                        className={`rounded-2xl border p-2.5 flex flex-col gap-2 ${tenho ? '' : 'opacity-70'}`}
-                        style={{
-                          borderColor: equipada ? '#facc15' : rar.cor,
-                          background: `linear-gradient(135deg, ${rar.fundo}88, #1b1224)`,
-                        }}
-                      >
-                        <div className="flex gap-2.5 items-start">
-                          <div className="w-11 h-11 rounded-xl border-2 border-white/30 bg-black/35 flex items-center justify-center text-2xl shrink-0" style={{ color: rar.cor }} title={tema}>{icone}</div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex justify-between items-start gap-1">
-                              <strong className="text-xs leading-tight">{a.nome}</strong>
-                              <span className="text-[9px] font-black uppercase shrink-0" style={{ color: rar.cor }}>{rar.nome}</span>
-                            </div>
-                            <p className="text-[10px] text-white/75 mt-1">{a.descricao}</p>
-                            <p className="text-[11px] font-black mt-1" style={{ color: rar.cor }}>
-                              🛡️ +{a.defesa} defesa · {a.peca === 'capacete' ? 'Cabeça' : a.peca === 'peito' ? 'Peito' : 'Pés'}
-                            </p>
-                          </div>
-                        </div>
-                        <div className="border-t border-white/15 pt-1.5 flex items-center justify-between gap-2">
-                          <span className="text-[10px] text-white/75 font-bold">
-                            {tenho ? (equipada ? '✅ Equipada' : '🎒 No inventário') : '🎁 Forje com fragmentos de Boss'}
-                          </span>
-                          {tenho && (
-                            <button
-                              type="button"
-                              disabled={equipada}
-                              onClick={() => { equiparArmadura(a.id); setInventarioArmaduras(lerArmaduras()); }}
-                              className={`px-3 h-8 rounded-lg text-xs font-black ${equipada ? 'bg-[#facc15] text-[#2b1a00]' : 'bg-blue-600 text-white'}`}
-                            >
-                              {equipada ? 'Equipada' : 'Equipar'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                    );
-                  })}
-              </div>
+              <EquipamentoArmaduras />
             </div>
           )}
         </div>

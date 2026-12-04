@@ -46,6 +46,7 @@ export type LotePertoHud = {
   precoExpandir: number | null;
   jaTenhoOutroLote: boolean;
   ocupadoAcao?: boolean;
+  portaPronta?: boolean;
 };
 
 export type SegurarAcaoFn = (k: 'atacar' | 'skill1' | 'skill2' | 'dash') => {
@@ -65,6 +66,7 @@ export type HudAccordLandProps = {
   xp: number;
   xpMax: number;
   coins: number;
+  clavesDouradas?: number;
   hp: number;
   hpMax: number;
   cd1: number;
@@ -120,6 +122,8 @@ export type HudAccordLandProps = {
   onComprarLote?: (idx: number) => void;
   onExpandirLote?: () => void;
   onAbrirConstruir?: () => void;
+  onEntrarCasa?: (idx: number) => void;
+  onComprarClave?: () => void;
   onFalarNpc: (n: Npc) => void;
   onAceitarConvite: () => void;
   onRecusarConvite: () => void;
@@ -247,6 +251,7 @@ export function HudAccordLand({
   xp,
   xpMax,
   coins,
+  clavesDouradas = 0,
   hp,
   hpMax,
   cd1,
@@ -302,6 +307,8 @@ export function HudAccordLand({
   onComprarLote,
   onExpandirLote,
   onAbrirConstruir,
+  onEntrarCasa,
+  onComprarClave,
   onFalarNpc,
   onAceitarConvite,
   onRecusarConvite,
@@ -448,6 +455,7 @@ export function HudAccordLand({
                     <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-b from-[#fef08a] to-[#d97706] border border-[#78350f] shrink-0" />
                     <span>{formatarXpCompacto(coins)}</span>
                   </span>
+                  <span className="text-[10px] font-extrabold text-amber-300 tabular-nums" title="Claves douradas">🗝️ {clavesDouradas}</span>
                   <span
                     className="inline-flex items-center gap-0.5 text-[9.5px] font-extrabold text-sky-300 tabular-nums"
                     title={`Nível de Poder: ${Number(poder || 0).toLocaleString('pt-BR')}`}
@@ -590,12 +598,12 @@ export function HudAccordLand({
       {/* Barra de vida do Boss (logo abaixo da linha do topo quando perto da arena) */}
       {mostrarBossBar && bossHud && (
         <div
-          className="absolute left-1/2 -translate-x-1/2 z-20 w-[min(360px,64vw)] pointer-events-none"
-          style={{ top: 'max(58px, calc(env(safe-area-inset-top) + 52px))' }}
+          className="absolute left-1/2 -translate-x-1/2 z-20 w-[min(300px,46vw)] pointer-events-none opacity-90"
+          style={{ top: 'max(54px, calc(env(safe-area-inset-top) + 50px))' }}
         >
           {bossHud.vivo ? (
-            <div className="bg-[#180d22]/88 backdrop-blur-md border border-purple-400/60 rounded-2xl px-3 py-1.5 shadow-2xl">
-              <div className="flex items-center justify-between gap-2 text-[10.5px] font-black mb-1">
+            <div className="bg-[#180d22]/60 border border-purple-400/40 rounded-xl px-2 py-1 shadow">
+              <div className="flex items-center justify-between gap-2 text-[9.5px] font-black mb-0.5 leading-none">
                 <div className="flex items-center gap-1.5 truncate">
                   <span>{bossHud.icone}</span>
                   <span className="text-amber-200 truncate">{bossHud.nome}</span>
@@ -620,7 +628,7 @@ export function HudAccordLand({
                   ⚔️ {bossHud.jogadoresPerto}
                 </span>
               </div>
-              <div className="h-3.5 rounded-full bg-black/65 border border-white/15 overflow-hidden relative">
+              <div className="h-2 rounded-full bg-black/65 border border-white/15 overflow-hidden relative">
                 <div
                   className="h-full transition-all duration-150"
                   style={{
@@ -631,9 +639,7 @@ export function HudAccordLand({
                         : `linear-gradient(to right, ${bossHud.cor}, #ec4899)`,
                   }}
                 />
-                <span className="absolute inset-0 flex items-center justify-center text-[9.5px] font-black text-white drop-shadow tabular-nums">
-                  {bossHud.hp} / {bossHud.hpMax} HP
-                </span>
+
               </div>
             </div>
           ) : (
@@ -854,16 +860,17 @@ export function HudAccordLand({
                     </span>
                   </button>
                 )}
+                {lotePerto.portaPronta && onEntrarCasa && <button type="button" onClick={() => onEntrarCasa(lotePerto.idx)} className="pointer-events-auto px-3 h-10 rounded-full bg-sky-500 text-white font-black text-xs shadow">Entrar na casa</button>}
               </div>
             ) : (
-              <div className="px-3.5 py-1.5 rounded-full bg-[#140e0b]/82 backdrop-blur-md border border-sky-400/45 text-white text-[11px] font-bold shadow whitespace-nowrap">
-                🏡 Lote #{lotePerto.idx + 1} · Casa de{' '}
-                <b className="text-sky-300">{lotePerto.donoNome || 'Morador'}</b>
+              <div className="flex items-center gap-2">
+                <div className="px-3.5 py-1.5 rounded-full bg-[#140e0b]/82 backdrop-blur-md border border-sky-400/45 text-white text-[11px] font-bold shadow whitespace-nowrap">🏡 Casa de <b className="text-sky-300">{lotePerto.donoNome || 'Morador'}</b></div>
+                {lotePerto.portaPronta && onEntrarCasa && <button type="button" onClick={() => onEntrarCasa(lotePerto.idx)} className="pointer-events-auto px-3 h-10 rounded-full bg-sky-500 text-white font-black text-xs shadow">Entrar na casa de {lotePerto.donoNome || 'Morador'}</button>}
               </div>
             )
           ) : naSala ? (
             <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
-              Fale com os personagens · saia pela porta de baixo
+              {cena.startsWith('casa_') ? 'Casa no Bosque das Cordas · saia pela porta de baixo' : 'Fale com os personagens · saia pela porta de baixo'}
             </div>
           ) : null}
         </div>
@@ -1211,6 +1218,8 @@ export function HudAccordLand({
                     </span>
                   </button>
                 )}
+
+                {onComprarClave && <button type="button" disabled={coins < 50_000} onClick={onComprarClave} className="w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/30 text-amber-100 text-xs font-bold disabled:opacity-45"><span>🗝️ Claves douradas: {clavesDouradas}</span><span>Comprar · 50.000 🪙</span></button>}
 
                 <button
                   type="button"

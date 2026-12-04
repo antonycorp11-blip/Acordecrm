@@ -24,6 +24,8 @@ export const CUSTO_FORJAR_FRAGMENTOS = 20;
 export const CUSTO_FORJAR_ESPECIAIS = 5;
 export const CUSTO_FORJAR_MOEDAS = 15_000;
 export const CUSTO_FORJAR_ESPECIAL_MOEDAS = 60_000;
+export const CUSTOS_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: 10_000, rara: 30_000, epica: 100_000 };
+export const CHANCES_SINTESE: Partial<Record<RaridadeArmadura, number>> = { comum: 0.7, rara: 0.5, epica: 0.3 };
 
 const temas = [
   { id: 'fone', nome: ['Elmo de Fone', 'Peitoral de Caixa Acústica', 'Botas de Pedal'] },
@@ -95,7 +97,7 @@ export function obterArmaduraPorId(id?: string): Armadura | undefined {
 export function adicionarArmadura(id: string): void {
   if (!mapa.has(id)) return;
   const salvo = ler();
-  salvo.armadurasDesbloqueadas = [...new Set([...(salvo.armadurasDesbloqueadas || []), id])];
+  salvo.armadurasDesbloqueadas = [...(salvo.armadurasDesbloqueadas || []), id];
   gravar(salvo);
 }
 
@@ -107,6 +109,55 @@ export function equiparArmadura(id: string): void {
   salvo.armadurasEquipadas = { ...salvo.armadurasEquipadas, [armadura.peca]: id };
   salvo.visual = { ...salvo.visual, armadura: { ...salvo.armadurasEquipadas } };
   gravar(salvo);
+}
+
+export function removerArmadura(peca: PecaArmadura): void {
+  const salvo = ler();
+  const equipadas = { ...salvo.armadurasEquipadas };
+  delete equipadas[peca];
+  salvo.armadurasEquipadas = equipadas;
+  salvo.visual = { ...salvo.visual, armadura: equipadas };
+  gravar(salvo);
+}
+
+export type ResultadoSintese =
+  | { ok: true; sucesso: true; armadura: Armadura; custo: number }
+  | { ok: true; sucesso: false; devolvida: Armadura; custo: number }
+  | { ok: false; motivo: string };
+
+export function sintetizarArmaduras(indices: number[]): ResultadoSintese {
+  const salvo = ler();
+  const inventario = Array.isArray(salvo.armadurasDesbloqueadas) ? [...salvo.armadurasDesbloqueadas] : [];
+  if (indices.length !== 3 || new Set(indices).size !== 3 || indices.some(i => !Number.isInteger(i) || i < 0 || i >= inventario.length)) {
+    return { ok: false, motivo: 'Escolha três peças do inventário.' };
+  }
+  const escolhidas = indices.map(i => mapa.get(inventario[i]));
+  const raridade = escolhidas[0]?.raridade;
+  if (!raridade || raridade === 'lendaria' || escolhidas.some(a => !a || a.raridade !== raridade)) {
+    return { ok: false, motivo: 'As três peças precisam ter a mesma raridade, abaixo de lendária.' };
+  }
+  const equipadas = salvo.armadurasEquipadas || {};
+  if (indices.some(i => Object.values(equipadas).some(id => id === inventario[i] && inventario.indexOf(id) === i))) {
+    return { ok: false, motivo: 'Remova a peça equipada antes de usá-la na síntese.' };
+  }
+  const custo = CUSTOS_SINTESE[raridade] || 0;
+  if (inteiroPositivo(salvo.coins) < custo) return { ok: false, motivo: `Precisa de ${custo.toLocaleString('pt-BR')} moedas.` };
+  const proxima: Record<Exclude<RaridadeArmadura, 'lendaria'>, RaridadeArmadura> = { comum: 'rara', rara: 'epica', epica: 'lendaria' };
+  const sucesso = Math.random() < (CHANCES_SINTESE[raridade] || 0);
+  const novas = inventario.filter((_, i) => !indices.includes(i));
+  salvo.coins = inteiroPositivo(salvo.coins) - custo;
+  if (sucesso) {
+    const opcoes = ARMADURAS.filter(a => a.raridade === proxima[raridade]);
+    const armadura = opcoes[Math.floor(Math.random() * opcoes.length)];
+    salvo.armadurasDesbloqueadas = novas;
+    localStorage.setItem(CHAVE, JSON.stringify(salvo));
+    adicionarArmadura(armadura.id);
+    return { ok: true, sucesso: true, armadura, custo };
+  }
+  const devolvida = escolhidas[Math.floor(Math.random() * 3)]!;
+  salvo.armadurasDesbloqueadas = [...novas, devolvida.id];
+  gravar(salvo);
+  return { ok: true, sucesso: false, devolvida, custo };
 }
 
 export function lerFragmentosArmadura(): EstadoFragmentosArmadura {
@@ -196,22 +247,13 @@ export function forjarArmaduraAleatoria(usarEspeciais = false): ResultadoForjaAr
   let reembolsoMoedas = 0;
   let reembolsoFragmentos = 0;
 
-  if (jaTinha) {
-    reembolsoMoedas = reembolsoRepetida[escolhida.raridade];
-    reembolsoFragmentos = 4;
-    novoFrag += reembolsoFragmentos;
-    novasMoedas += reembolsoMoedas;
-  }
+  // Repetidas ficam no inventário e podem ser usadas na síntese.
 
   salvo.coins = novasMoedas;
   salvo.fragmentosArmadura = novoFrag;
   salvo.fragmentosArmaduraEspeciais = novoEsp;
-  if (!jaTinha) {
-    localStorage.setItem(CHAVE, JSON.stringify(salvo));
-    adicionarArmadura(escolhida.id);
-  } else {
-    gravar(salvo);
-  }
+  localStorage.setItem(CHAVE, JSON.stringify(salvo));
+  adicionarArmadura(escolhida.id);
 
   return {
     ok: true,

@@ -2,6 +2,7 @@
 // Leve para Android fraco: retângulos simples, sem shadowBlur.
 
 import { T } from './desenho';
+import { casaAtual, desenharCasa, lerCasa } from './casa';
 import {
   BOSQUE_H,
   BOSQUE_W,
@@ -108,6 +109,15 @@ export function preencherSolidoConstrucoes(
     const geo = LOTES_GEO[idx];
     if (!geo) return;
     const area = obterAreaConstruivel(idx, lote.tamanho);
+    if (lote.dono) {
+      if (casaAtual(lerCasa(lote)).etapa >= 2) {
+        for (let y = 0; y < area.lado - 1; y++) for (let x = 0; x < area.lado - 1; x++) {
+          const wx = area.tx0 + x, wy = area.ty0 + y;
+          if (wx >= 0 && wy >= 0 && wx < BOSQUE_W && wy < BOSQUE_H) destino[wy * BOSQUE_W + wx] = 1;
+        }
+      }
+      return;
+    }
     const pecas = normalizarConstrucoes(lote.construcoes);
     for (const pc of pecas) {
       if (pc.x < area.off || pc.x >= area.off + area.lado || pc.y < area.off || pc.y >= area.off + area.lado) {
@@ -380,7 +390,7 @@ export function obterCanvasLoteCached(
   lote: LoteServidor,
   ehMeu: boolean,
 ): HTMLCanvasElement {
-  const assinatura = `${lote.dono || ''}|${lote.tamanho}|${ehMeu ? 1 : 0}|${JSON.stringify(lote.construcoes || [])}`;
+  const assinatura = `${lote.dono || ''}|${lote.tamanho}|${ehMeu ? 1 : 0}|${JSON.stringify(lote.construcoes || [])}|${casaAtual(lerCasa(lote)).etapa}`;
   const existente = cacheCanvasesLote.get(loteIdx);
   if (existente && existente.assinatura === assinatura) {
     return existente.canvas;
@@ -440,6 +450,11 @@ export function obterCanvasLoteCached(
   }
 
   // 3) Construções ordenadas: pisos primeiro, depois estruturas/móveis por Y, depois telhados
+  if (lote.dono) {
+    desenharCasa(c, loteIdx, lote.tamanho, lerCasa(lote), LOTE_CANVAS_PAD_TOP);
+    cacheCanvasesLote.set(loteIdx, { assinatura, canvas: cv });
+    return cv;
+  }
   const pecas = normalizarConstrucoes(lote.construcoes).filter(
     pc => pc.x >= area.off && pc.x < area.off + area.lado && pc.y >= area.off && pc.y < area.off + area.lado,
   );
