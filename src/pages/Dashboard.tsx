@@ -8,8 +8,11 @@ import { GoogleDriveModal } from '../components/GoogleDriveModal';
 import { PainelMetaEquipe } from '../components/dashboard/PainelMetaEquipe';
 import { DivulgacaoDoDia } from '../components/DivulgacaoDoDia';
 import { getStoredCache, setStoredCache, APP_RESUMED_EVENT, apiFetch } from '../services/apiClient';
+import { useAppTheme } from '../utils/useAppTheme';
+import '../styles/area-app.css';
 
 export default function Dashboard() {
+  const { theme } = useAppTheme();
   const navigate = useNavigate();
   const { user } = useAuth();
   const [stats, setStats] = useState<any>(() => getStoredCache('dashboard_stats', null));
@@ -169,7 +172,7 @@ export default function Dashboard() {
   const dotColors = ['bg-green-500', 'bg-orange-500', 'bg-red-500'];
 
   return (
-    <div className="flex flex-col flex-1 h-screen overflow-hidden" style={{ background: '#000', fontFamily: "'Space Mono', monospace" }}>
+    <div className="area-app admin-page flex flex-col flex-1 h-screen overflow-hidden" data-theme={theme} style={{ background: 'var(--app-bg)', color: 'var(--app-text)', fontFamily: "'Space Mono', monospace" }}>
 
       {/* TOP BAR */}
       <header className="flex items-center gap-4 px-6 py-4 border-b-4 border-[#3d2d26] shrink-0" style={{ background: '#1a0f0a' }}>
