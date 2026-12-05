@@ -4,6 +4,7 @@ import { xpParaNivel } from './atributos';
 
 import type { RegiaoId } from './desenho';
 import { LANDS, type LandId, type PaletaMonstroLand } from './lands';
+import { desenharMonstroVaelmor } from './monstrosVaelmor';
 
 export type TipoMonstroId =
   | 'slime_nota'
@@ -587,7 +588,10 @@ export function desenharMonstro(
   }
 
   let topoY = my - Math.round(14 * s);
+  const desenhoVaelmor = desenharMonstroVaelmor(c, m, agora);
+  if (desenhoVaelmor) topoY = my - Math.round((m.elite ? 41 : m.escala > 1.15 ? 38 : 34) * Math.min(1.12, Math.max(0.9, m.escala)));
 
+  if (!desenhoVaelmor) {
   if (m.tipo === 'cofre_maestro') {
     topoY = my - Math.round(20 * s);
     c.fillStyle = CONT;
@@ -813,6 +817,8 @@ export function desenharMonstro(
     c.fillStyle = CONT;
     c.fillRect(mx + 3, Y - 6, 1, 6);
     c.fillRect(mx + 1, Y - 2, 3, 2);
+  }
+
   }
 
   // Faíscas douradas leves no Elite

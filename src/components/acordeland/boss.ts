@@ -7,6 +7,7 @@ import { armasDaClasse, type ArmaDef, type ClasseId, type Raridade } from './cla
 import { bolha } from './desenho';
 import { obterArenaBoss, type LandId } from './lands';
 import { desenharIcone } from './icones';
+import { desenharBossVaelmor } from './monstrosVaelmor';
 
 export type BossAtaque =
   | 'idle'
@@ -1148,6 +1149,9 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
   }
   c.restore();
 
+  // Folhas animadas Vaelmor em escala grande; o desenho atual fica como reserva.
+  const imagemBoss = desenharBossVaelmor(c, def.id, x, y - 4 + flutua, agora, flash, furia, 132, b.tx < b.x);
+  if (!imagemBoss) {
   // Corpo desenhado em escala 1.38x (maior, mais imponente e detalhado!)
   c.save();
   c.translate(x, Math.round(y - 3 + flutua));
@@ -1390,6 +1394,7 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
     c.fillRect(bx + 14, by - 17 + angBat, 5, 5);
   }
   c.restore();
+  }
 
   // Etiqueta com nome, Run X e alerta claro de ataque
   c.font = 'bold 7.5px sans-serif';
@@ -1414,7 +1419,7 @@ export function desenharBoss(c: CanvasRenderingContext2D, b: BossEstado, agora: 
                     ? 'GUARDAS!'
                     : b.raidId ? `${def.nome} · RAID` : `${def.nome} · Run ${b.run}`;
   const tw = c.measureText(rotulo).width + 12;
-  const labelY = Math.round(y - 84 + flutua);
+  const labelY = Math.round(y - (imagemBoss ? 143 : 84) + flutua);
   c.fillStyle = atacando ? 'rgba(153,27,27,0.95)' : furia ? 'rgba(127,29,29,0.92)' : 'rgba(26,14,44,0.92)';
   c.fillRect(x - tw / 2, labelY, tw, 11);
   c.fillStyle = atacando ? '#facc15' : furia ? '#f87171' : def.corClaro;

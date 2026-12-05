@@ -1,5 +1,18 @@
 # Créditos das peças LPC
 
+## Arte dos monstros Vaelmor
+
+As folhas de monstros e chefes em `../vaelmor/` foram criadas para o projeto
+Vaelmor e copiadas de `public/assets/sprites/` desse projeto. O README do
+Vaelmor informa que esses sprites foram gerados proceduralmente pelo autor e
+seguem a licença do repositório Vaelmor. O README não informa um identificador
+de licença específico. Agradecimento ao autor do projeto Vaelmor. Os cinco atlas de chefes foram reduzidos e reorganizados em quadros
+pixelados de 160×120 para uso leve em celular; as folhas dos monstros foram
+mantidas em seu tamanho original.
+
+Fonte: projeto Vaelmor, `public/assets/sprites/`.
+Referência de autoria e licença: `CREDITS.md` e `README.md` do projeto Vaelmor.
+
 Personagens (herói, soldados, mercadores, coletores) montados por `scripts/chars/build.py`
 com peças do **Universal LPC Spritesheet Character Generator**
 (https://github.com/LiberatedPixelCup/Universal-LPC-Spritesheet-Character-Generator).

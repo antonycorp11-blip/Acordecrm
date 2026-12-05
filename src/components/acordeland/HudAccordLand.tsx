@@ -1089,6 +1089,8 @@ export function HudAccordLand({
                   <p>Os personagens usam peças do Universal LPC Spritesheet Character Generator, com licenças CC-BY-SA 3.0, GPL 3.0, OGA-BY 3.0 e outras indicadas no arquivo completo.</p>
                   <p><b>Autores e colaboradores:</b> bluecarrot16, JaidynReiman, ElizaWy, Benjamin K. Smith, Matthew Krohn, Johannes Sjölund, Michael Whitlock, Stephen Challener, Nila122, Evert, TheraHedwig, Durrani, MuffinElZangano, Manuel Riecke, Radomir Dopieralski, Pierre Vigier, Sander Frenken e demais autores listados no arquivo.</p>
                   <a href="/accordland/lpc/CREDITS-LPC.md" target="_blank" rel="noopener noreferrer" className="block text-sky-300 underline">Ver autores, peças, fontes e licenças completas</a>
+                  <p className="font-black text-[#ffe066]">Monstros Vaelmor</p>
+                  <p>Arte criada em código para o projeto Vaelmor. Consulte o arquivo de créditos para ver a fonte e a informação de licença disponível.</p>
                 </div>
               </div>
             ) : mostrarAjuda ? (
