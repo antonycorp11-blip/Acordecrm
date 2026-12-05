@@ -566,6 +566,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const [qualidade, setQualidade] = useState<Qualidade>(qualidadeInicial);
   const [online, setOnline] = useState(1);
   const miniEstadoRef = useRef<() => EstadoMiniMapa | null>(() => null);
+  const portaisMiniCache = useRef<{ cenaId: string; portais: { x: number; y: number; destino: string }[] } | null>(null);
   const obterMiniEstado = useRef(() => miniEstadoRef.current()).current;
   const [hud, setHud] = useState<HudEstado>(() => {
     const s = normalizarSalvo(lerJSON<Salvo>(CHAVE), instrumento, kit);
@@ -3771,7 +3772,19 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       atualizarHudAgora();
     };
 
-    miniEstadoRef.current = () => ({
+    miniEstadoRef.current = () => {
+      if (!portaisMiniCache.current || portaisMiniCache.current.cenaId !== cena.id) {
+        const portais = cena.id === 'vila'
+          ? PORTAIS_CIDADE.map(pt => ({ x: pt.tx * T, y: pt.ty * T, destino: LANDS[pt.destino].nome }))
+          : ehLand(cena.id)
+            ? [
+              ...PORTAIS_LANDS.filter(pt => pt.origem === cena.id).map(pt => ({ x: pt.tx * T, y: pt.ty * T, destino: LANDS[pt.destino].nome })),
+              { x: LANDS[cena.id].portalVolta.tx * T, y: LANDS[cena.id].portalVolta.ty * T, destino: 'Cidade' },
+            ]
+            : [];
+        portaisMiniCache.current = { cenaId: cena.id, portais };
+      }
+      return ({
       cenaId: cena.id,
       mapa: cena.mapa,
       larguraPx: cena.w * T,
@@ -3781,7 +3794,9 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       pertos: Array.from(outros.entries()).filter(([, o]) => o.cena === cena.id).map(([id, o]) => ({ id, x: o.x, y: o.y, grupo: ehDoGrupo(id) })),
       online: presenca,
       grupo: grupoMembros,
+      portais: portaisMiniCache.current.portais,
     });
+    };
     comandos.current = {
       entrar: (pr: Predio) => {
         if (trocaCenaCd > 0) return;

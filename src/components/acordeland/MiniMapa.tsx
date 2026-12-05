@@ -15,9 +15,10 @@ export type EstadoMiniMapa = {
   pertos: { id: string; x: number; y: number; grupo: boolean }[]; // posições precisas da mesma cena
   online: JogadorOnline[]; // todos conectados (servidor)
   grupo: string[];
+  portais: { x: number; y: number; destino: string }[];
 };
 
-const W = 128, H = 84;
+const W = 128, H = 84, W_ABERTO = 220, H_ABERTO = 144;
 
 export default function MiniMapa({ obterEstado, nomeCena, onConvidar }: {
   obterEstado: () => EstadoMiniMapa | null;
@@ -35,27 +36,39 @@ export default function MiniMapa({ obterEstado, nomeCena, onConvidar }: {
       const cv = ref.current;
       const st = obterEstado();
       if (!cv || !st) return;
+      const w = aberto ? W_ABERTO : W, h = aberto ? H_ABERTO : H;
       const c = cv.getContext('2d');
       if (!c) return;
-      if (st.mapa && (!cache.current || cache.current.cenaId !== st.cenaId)) {
+      if (st.mapa && (!cache.current || cache.current.cenaId !== st.cenaId || cache.current.img.width !== w)) {
         const img = document.createElement('canvas');
-        img.width = W; img.height = H;
+        img.width = w; img.height = h;
         const ic = img.getContext('2d')!;
         ic.imageSmoothingEnabled = true;
         ic.fillStyle = '#14100d'; ic.fillRect(0, 0, W, H);
-        const esc = Math.min(W / st.larguraPx, H / st.alturaPx);
+        const esc = Math.min(w / st.larguraPx, h / st.alturaPx);
         const dw = st.larguraPx * esc, dh = st.alturaPx * esc;
-        ic.drawImage(st.mapa, 0, 0, st.mapa.width, st.mapa.height, (W - dw) / 2, (H - dh) / 2, dw, dh);
+        ic.drawImage(st.mapa, 0, 0, st.mapa.width, st.mapa.height, (w - dw) / 2, (h - dh) / 2, dw, dh);
         cache.current = { cenaId: st.cenaId, img };
       }
-      c.clearRect(0, 0, W, H);
+      c.clearRect(0, 0, w, h);
       if (cache.current) c.drawImage(cache.current.img, 0, 0);
-      const esc = Math.min(W / st.larguraPx, H / st.alturaPx);
-      const ox = (W - st.larguraPx * esc) / 2, oy = (H - st.alturaPx * esc) / 2;
+      const esc = Math.min(w / st.larguraPx, h / st.alturaPx);
+      const ox = (w - st.larguraPx * esc) / 2, oy = (h - st.alturaPx * esc) / 2;
       const ponto = (x: number, y: number, cor: string, r: number) => {
         c.fillStyle = '#000'; c.beginPath(); c.arc(ox + x * esc, oy + y * esc, r + 1, 0, 6.29); c.fill();
         c.fillStyle = cor; c.beginPath(); c.arc(ox + x * esc, oy + y * esc, r, 0, 6.29); c.fill();
       };
+      const pulso = 0.5 + 0.5 * Math.sin(Date.now() / 420);
+      st.portais.forEach(portal => {
+        const x = ox + portal.x * esc, y = oy + portal.y * esc, r = 3 + pulso * 1.2;
+        c.globalAlpha = 0.45 + pulso * 0.35;
+        c.strokeStyle = '#f0abfc'; c.lineWidth = 1.5; c.beginPath(); c.arc(x, y, r + 1.5, 0, 6.29); c.stroke();
+        c.globalAlpha = 1; c.fillStyle = '#a855f7'; c.fillRect(x - 1.5, y - 1.5, 3, 3);
+        if (aberto) {
+          c.font = 'bold 8px sans-serif'; c.textAlign = 'center'; c.lineWidth = 2.5; c.strokeStyle = '#160d1c';
+          c.strokeText(portal.destino, x, y + 11); c.fillStyle = '#f5d0fe'; c.fillText(portal.destino, x, y + 11);
+        }
+      });
       // outros jogadores da mesma cena: posição precisa (quem está perto) ou a do servidor (longe)
       const desenhados = new Set<string>();
       st.pertos.forEach(o => { desenhados.add(o.id); ponto(o.x, o.y, o.grupo ? '#4ade80' : '#60a5fa', 2.2); });
@@ -70,7 +83,7 @@ export default function MiniMapa({ obterEstado, nomeCena, onConvidar }: {
     desenhar();
     const t = window.setInterval(desenhar, 200);
     return () => window.clearInterval(t);
-  }, [obterEstado]);
+  }, [obterEstado, aberto]);
 
   const outrosOnline = lista.filter(o => o.id !== meuId);
   const totalOnline = outrosOnline.length + 1;
@@ -78,7 +91,7 @@ export default function MiniMapa({ obterEstado, nomeCena, onConvidar }: {
   return (
     <div className="absolute z-[30] pointer-events-auto select-none" style={{ top: 'max(64px, calc(env(safe-area-inset-top) + 60px))', right: 'max(10px, env(safe-area-inset-right))' }}>
       <button type="button" onClick={() => setAberto(a => !a)} className="block rounded-xl overflow-hidden border-2 border-white/25 bg-black/50 shadow-lg relative" aria-label="Minimapa e jogadores online">
-        <canvas ref={ref} width={W} height={H} className="block" style={{ width: W, height: H }} />
+        <canvas ref={ref} width={aberto ? W_ABERTO : W} height={aberto ? H_ABERTO : H} className="block" style={{ width: aberto ? W_ABERTO : W, height: aberto ? H_ABERTO : H }} />
         <span className="absolute left-1 bottom-1 px-1.5 py-0.5 rounded-md bg-black/70 text-[10px] font-black text-[#7CFC9A] flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full bg-[#7CFC9A]" />{totalOnline} online
         </span>
