@@ -435,7 +435,7 @@ function OndeEstamos() {
           </address>
           <div className="site-hours">
             <Clock3 size={19} aria-hidden="true" />
-            <div><strong>Sexta-feira, das 8h às 22h</strong><p>{HORARIOS_OUTROS_DIAS}</p></div>
+            <div><strong>Segunda a sexta, das 8h às 22h</strong><p>{HORARIOS_OUTROS_DIAS}</p></div>
           </div>
           <a className="site-button" href={MAPA_ESCOLA} target="_blank" rel="noreferrer">Como chegar <ArrowUpRight size={20} aria-hidden="true" /></a>
         </Revelar>

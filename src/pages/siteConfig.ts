@@ -1,9 +1,9 @@
 export const ehDominioDoSite = () => typeof window !== 'undefined' && ['studioacorde.com', 'www.studioacorde.com'].includes(window.location.hostname.toLowerCase());
 
-export const WHATSAPP_ESCOLA = '';
-export const INSTAGRAM_ESCOLA = 'https://www.instagram.com/studioacorde/';
+export const WHATSAPP_ESCOLA = '65996091067';
+export const INSTAGRAM_ESCOLA = 'https://www.instagram.com/studio.acorde/';
 export const MAPA_ESCOLA = 'https://maps.app.goo.gl/CxSPyE3inDZNsJDWA';
-export const HORARIOS_OUTROS_DIAS = 'Demais dias: consulte a escola ao agendar.';
+export const HORARIOS_OUTROS_DIAS = 'Sábado, das 8h às 12h.';
 
 export function linkAgendar() {
   const numero = WHATSAPP_ESCOLA.replace(/\D/g, '');
