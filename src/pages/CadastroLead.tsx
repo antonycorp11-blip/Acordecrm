@@ -75,7 +75,11 @@ export default function CadastroLead() {
             <Check className="w-8 h-8 text-white" />
           </div>
           <h1 className="text-2xl font-black text-[#1a0f0a] mb-2">Pronto, {nome.trim().split(' ')[0]}!</h1>
-          <p className="text-base text-[#3d2d26]">Recebemos seus dados. Pode voltar para a conversa no WhatsApp que a gente continua por lá. 🎶</p>
+          <p className="text-base text-[#3d2d26]">
+            {origemUrl === 'site'
+              ? 'Recebemos seu pedido. A gente vai chamar você no WhatsApp para combinar a aula gratuita.'
+              : 'Recebemos seus dados. Pode voltar para a conversa no WhatsApp que a gente continua por lá. 🎶'}
+          </p>
         </div>
       </div>
     );

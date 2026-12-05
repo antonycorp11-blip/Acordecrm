@@ -1,7 +1,8 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
+import {ehDominioDoSite} from './pages/siteConfig';
 const root = createRoot(document.getElementById('root')!);
-const isSite = ['studioacorde.com', 'www.studioacorde.com'].includes(location.hostname.toLowerCase()) && location.pathname === '/';
+const isSite = ehDominioDoSite() && location.pathname === '/';
 const isSitePreview = location.pathname === '/site' || location.pathname === '/site/';
 
 if (isSite || isSitePreview) {

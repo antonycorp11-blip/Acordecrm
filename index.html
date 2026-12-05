@@ -8,9 +8,12 @@
     <script type="application/ld+json">
       {"@context":"https://schema.org","@type":"MusicSchool","name":"Studio Acorde","url":"https://studioacorde.com","description":"Escola de música com aulas individuais no Pedra 90, em Cuiabá.","address":{"@type":"PostalAddress","streetAddress":"Av. Newton Rabello de Castro, Pedra 90","addressLocality":"Cuiabá","addressRegion":"MT","postalCode":"78099-005","addressCountry":"BR"},"openingHoursSpecification":{"@type":"OpeningHoursSpecification","dayOfWeek":"https://schema.org/Friday","opens":"08:00","closes":"22:00"}}
     </script>
-    <meta property="og:title" content="Studio Acorde · Escola de Música" />
-    <meta property="og:description" content="Escola de música em Cuiabá. Cadastre-se para conhecer nossos horários." />
-    <meta property="og:image" content="https://acordecrm.vercel.app/logo-studio-acorde.png" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:title" content="Studio Acorde | Escola de Música em Cuiabá" />
+    <meta property="og:description" content="Aulas individuais de música no Pedra 90. Agende sua primeira aula gratuita e descubra seu instrumento." />
+    <meta property="og:image" content="https://studioacorde.com/logo-studio-acorde.png" />
+    <meta property="og:image:alt" content="Marca do Studio Acorde" />
     
     <!-- PWA & Mobile Web App Meta Tags -->
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -33,7 +36,10 @@
       if (isStudioSiteHost) {
         document.querySelector('link[rel="manifest"]').href = '/manifest-site.json';
       }
-      if (!isStudioLanding) {
+      if (isStudioLanding) {
+        document.querySelector('meta[name="viewport"]').content = 'width=device-width, initial-scale=1, viewport-fit=cover';
+        document.head.insertAdjacentHTML('beforeend', '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet">');
+      } else {
         document.head.insertAdjacentHTML('beforeend', '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">');
       }
     </script>
