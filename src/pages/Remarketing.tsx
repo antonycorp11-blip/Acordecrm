@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { DivulgacaoDoDia } from '../components/DivulgacaoDoDia';
+import './Remarketing.css';
 
 // Remarketing para tablet e PC: abas no topo, lista à esquerda e mensagem à direita
 // (no celular/tablet em pé a mensagem fica em cima). Um toque no verde abre o WhatsApp
@@ -100,6 +101,10 @@ const formatarTelefone = (t: string) => {
 const nomeMes = (mes: string) => {
   const [a, m] = mes.split('-');
   return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m) - 1] || m}/${a}`;
+};
+const diasDesde = (iso: string) => {
+  const d = Math.floor((Date.now() - new Date(`${iso.slice(0, 10)}T12:00:00`).getTime()) / 86400000);
+  return d <= 0 ? 'conversou hoje' : `conversou há ${d} ${d === 1 ? 'dia' : 'dias'}`;
 };
 
 export default function Remarketing() {
@@ -277,9 +282,9 @@ export default function Remarketing() {
   const botao = 'flex items-center gap-1.5 px-3 py-2.5 border-2 border-black bg-white font-black uppercase text-xs hover:bg-[#fff1e8]';
 
   return (
-    <div className="min-h-full bg-[#1a0f0a] p-3 sm:p-5 text-[#1a0f0a]">
+    <div className="remarketing-screen min-h-full p-3 sm:p-5">
       {/* topo */}
-      <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+      <div className="remarketing-heading flex flex-wrap items-center justify-between gap-3 mb-3">
         <div>
           <h1 className="text-white font-black uppercase text-xl sm:text-2xl tracking-tight leading-none flex items-center gap-3"><img src="/logo-studio-acorde.png" alt="" className="w-9 h-9 object-cover object-left" />Remarketing</h1>
           <p className="text-[#c9b3a8] text-xs font-bold mt-1">Toque no verde, envie no WhatsApp e volte para registrar.</p>
@@ -307,7 +312,7 @@ export default function Remarketing() {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] items-start">
         {/* painel da mensagem: em cima no celular/tablet em pé, à direita no PC/tablet deitado */}
-        <aside className="lg:order-2 lg:sticky lg:top-4 space-y-3">
+        <aside className="remarketing-message lg:order-2 lg:sticky lg:top-4 space-y-3">
           <div className="bg-[#fff8f6] border-4 border-black p-3 sm:p-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-black uppercase text-sm">Mensagem que vai junto</h2>
@@ -366,21 +371,19 @@ export default function Remarketing() {
 
           {aba === 'missao' ? (
             <>
-              <DivulgacaoDoDia />
+              {missao && contatosMissao.length > 0 && (
+                <section className="remarketing-progress">
+                  <div className="flex justify-between items-end gap-3"><strong>{concluidosMissao} de {contatosMissao.length} contatados hoje</strong><span>{Math.max(0, contatosMissao.length - concluidosMissao)} faltam</span></div>
+                  <div className="remarketing-progress-track"><div style={{ width: `${progresso}%` }} /></div>
+                  <div className="remarketing-promo"><span>Divulgação do dia</span><DivulgacaoDoDia compacto /></div>
+                </section>
+              )}
+              {!missao && <DivulgacaoDoDia compacto />}
               <h2 className="text-white font-black uppercase text-sm pt-1">Contatos antigos do WhatsApp</h2>
               {erroMissao && <p className="font-bold text-red-300">{erroMissao}</p>}
               {!missao && !erroMissao && <p className="text-white font-black uppercase text-center py-10">Carregando missão...</p>}
               {missao && contatosMissao.length === 0 && <div className="bg-[#fff8f6] border-4 border-dashed border-[#8e7164] p-10 text-center font-black uppercase">Nenhum número disponível hoje.</div>}
 
-              {missao && contatosMissao.length > 0 && (
-                <div className="bg-[#fff8f6] border-4 border-black p-3 flex items-center gap-3">
-                  <span className="font-black text-2xl leading-none">{concluidosMissao}/{contatosMissao.length}</span>
-                  <div className="flex-1">
-                    <div className="h-3 bg-[#eadbd3] border-2 border-black"><div className="h-full bg-[#ff6b00] transition-all" style={{ width: `${progresso}%` }} /></div>
-                    <p className="text-xs font-bold text-[#6b5448] mt-1">mensagens enviadas hoje · {Math.max(0, missao.pendentes - pendentesMissao.length)} ainda na fila</p>
-                  </div>
-                </div>
-              )}
 
               {/* a enviar */}
               {pendentesMissao.length > 0 ? (
@@ -391,32 +394,21 @@ export default function Remarketing() {
                     const proximo = c.id === proximoMissao;
                     const aberto = abertos.has(c.id); // já tocou no WhatsApp: falta confirmar
                     return (
-                      <div key={c.id} className={`border-4 p-3 ${aberto ? 'bg-[#fff3c4] border-[#d99a00] shadow-[4px_4px_0_#d99a00]' : proximo ? 'bg-[#fff8f6] border-[#ff6b00] shadow-[4px_4px_0_#ff6b00]' : 'bg-[#fff8f6] border-black'}`}>
+                      <div key={c.id} className={`remarketing-contact border-4 p-4 ${aberto ? 'is-open' : proximo ? 'is-next' : ''}`}>
                         <div className="flex flex-wrap items-center gap-3">
                           <div className="flex-1 min-w-[160px]">
-                            <p className="font-black text-lg leading-tight">{formatarTelefone(c.telefone)}</p>
-                            <p className="text-xs font-bold text-[#6b5448]">{aberto ? 'Mensagem aberta no WhatsApp · confirme abaixo' : `Conversou em ${nomeMes(c.mes)} · ${c.tentativas + 1}ª tentativa`}</p>
+                            <p className="font-black text-xl leading-tight">{formatarTelefone(c.telefone)}</p>
+                            <p className="text-sm font-bold">{diasDesde(c.primeira_conversa)} · conversa de {nomeMes(c.mes)} · {c.tentativas + 1}ª tentativa{aberto ? ' · WhatsApp aberto' : ''}</p>
                           </div>
                           <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => marcarAberto(c.id)}
-                            className={`flex items-center justify-center gap-2 border-4 border-black font-black uppercase text-sm min-h-[52px] px-5 w-full sm:w-auto active:translate-y-0.5 ${aberto ? 'bg-white text-[#0b3d1f]' : 'bg-[#25D366] text-[#0b3d1f] shadow-[3px_3px_0_#000] active:shadow-none'}`}>
+                            className={`remarketing-whatsapp flex items-center justify-center gap-2 border-4 border-black font-black uppercase text-base min-h-[58px] px-5 w-full sm:w-auto ${aberto ? 'bg-white text-[#0b3d1f]' : 'bg-[#25D366] text-[#0b3d1f]'}`}>
                             <MessageCircle className="w-5 h-5" /> {aberto ? 'Abrir de novo' : 'Abrir no WhatsApp'}
                           </a>
                         </div>
-                        {aberto ? (
-                          <div className="mt-3 grid grid-cols-2 gap-2">
-                            <button onClick={() => registrarResultado(c, 'nao_respondeu', 'Envio confirmado ✓ foi para o registro de hoje')} disabled={salvandoId !== null}
-                              className="flex items-center justify-center gap-2 bg-[#1f9d55] text-white border-4 border-black font-black uppercase text-sm min-h-[52px] disabled:opacity-50">
-                              <Check className="w-5 h-5" /> {salvandoId === c.id ? '...' : 'Enviei'}
-                            </button>
-                            <button onClick={() => registrarResultado(c, 'numero_invalido', 'Marcado: sem WhatsApp')} disabled={salvandoId !== null}
-                              className="bg-white border-4 border-black font-black uppercase text-sm min-h-[52px] disabled:opacity-50">
-                              Sem WhatsApp
-                            </button>
-                          </div>
-                        ) : (
-                          <button onClick={() => registrarResultado(c, 'numero_invalido', 'Marcado: sem WhatsApp')} disabled={salvandoId !== null}
-                            className="mt-2 text-xs font-black uppercase text-[#8e7164] underline">Sem WhatsApp / número inválido</button>
-                        )}
+                        <div className="remarketing-results mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                          {RESULTADOS.map(r => <button key={r.valor} onClick={() => registrarResultado(c, r.valor, r.valor === 'numero_invalido' ? 'Marcado: número inválido' : undefined)} disabled={salvandoId !== null}
+                            className={`remarketing-result ${r.valor} ${r.cor}`}>{salvandoId === c.id ? 'Salvando...' : r.rotulo}</button>)}
+                        </div>
                       </div>
                     );
                   })}

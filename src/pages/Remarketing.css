@@ -1,0 +1,48 @@
+.remarketing-screen {
+  --rm-bg: #fffaf7; --rm-card: #fff; --rm-text: #241812; --rm-muted: #68564c;
+  --rm-line: #e8d9d0; --rm-orange: #c95800; --rm-soft: #fff0e6;
+  color: var(--rm-text); background: var(--rm-bg); min-height: 100%;
+}
+.area-app[data-theme='dark'] .remarketing-screen,
+[data-theme='dark'] .remarketing-screen {
+  --rm-bg: #17120f; --rm-card: #241b17; --rm-text: #fff8f4; --rm-muted: #d0bdb2;
+  --rm-line: #59453a; --rm-orange: #ff8b3d; --rm-soft: #382419;
+}
+.remarketing-screen .remarketing-heading p { color: var(--rm-muted); }
+.remarketing-screen .remarketing-heading h1 { color: var(--rm-text); }
+.remarketing-screen [role='tab'] { min-height: 52px; border-radius: 12px; text-transform: none; font-size: 14px; }
+.remarketing-screen [role='tab'][aria-selected='true'] { background: var(--rm-orange); color: #fff; }
+.remarketing-screen [role='tab']:not([aria-selected='true']) { background: var(--rm-card); color: var(--rm-text); border-color: var(--rm-line); }
+.remarketing-screen .remarketing-message > div, .remarketing-screen .remarketing-message details { background: var(--rm-card); color: var(--rm-text); border-color: var(--rm-line); border-radius: 14px; }
+.remarketing-screen .remarketing-message button { min-height: 48px; }
+.remarketing-screen .remarketing-message textarea,
+.remarketing-screen input { color: var(--rm-text) !important; background: var(--rm-card) !important; border-color: var(--rm-line); }
+.remarketing-screen .remarketing-message [class*='bg-[#dcf8c6]'] { background: #e5f8dc; color: #182415; border-color: #b8d6aa; border-radius: 12px; }
+.remarketing-screen .remarketing-progress { background: var(--rm-card); border: 1px solid var(--rm-line); padding: 16px; border-radius: 14px; }
+.remarketing-progress > div:first-child strong { font-size: 20px; color: var(--rm-text); }
+.remarketing-progress > div:first-child span { font-weight: 700; color: var(--rm-muted); }
+.remarketing-progress-track { height: 12px; background: var(--rm-line); overflow: hidden; border-radius: 10px; margin-top: 10px; }
+.remarketing-progress-track > div { height: 100%; background: var(--rm-orange); transition: width .2s ease; }
+.remarketing-promo { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-top: 12px; color: var(--rm-text); font-weight: 800; }
+.remarketing-promo button { flex: 1; min-height: 48px; border: 1px solid var(--rm-line) !important; background: var(--rm-soft) !important; box-shadow: none !important; padding: 8px 12px !important; border-radius: 10px; }
+.remarketing-contact { background: var(--rm-card); color: var(--rm-text); border-color: var(--rm-line); border-radius: 14px; }
+.remarketing-contact.is-next { border-color: var(--rm-orange); box-shadow: 0 0 0 2px color-mix(in srgb, var(--rm-orange), transparent 78%); }
+.remarketing-contact.is-open { background: #fff5d6; border-color: #d99a00; color: #241812; }
+.remarketing-contact p:nth-child(2) { color: var(--rm-muted); }
+.remarketing-whatsapp { border: 0 !important; border-radius: 10px; font-size: 16px !important; box-shadow: 0 3px 0 #146c36; }
+.remarketing-result { min-height: 50px !important; border: 1px solid rgba(0,0,0,.12) !important; border-radius: 9px; font-size: 13px; font-weight: 800; color: #182015 !important; padding: 8px; }
+.remarketing-result.interessado { background: #a8e8bf !important; }
+.remarketing-result.respondeu { background: #b8dcff !important; }
+.remarketing-result.nao_respondeu { background: #f2e8e2 !important; }
+.remarketing-result.nao_quer { background: #ffd6c9 !important; }
+.remarketing-result.numero_invalido { background: #e0e0e0 !important; }
+.remarketing-screen main > p { color: var(--rm-muted); }
+.remarketing-screen main > h2 { color: var(--rm-text); }
+.remarketing-screen main > div[class*='bg-[#fff8f6]'] { background: var(--rm-card); color: var(--rm-text); border-color: var(--rm-line); border-radius: 12px; }
+@media (max-width: 1023px) {
+  .remarketing-screen .remarketing-promo { align-items: stretch; flex-direction: column; }
+  .remarketing-screen .remarketing-message { position: static; }
+}
+@media (min-width: 1024px) {
+  .remarketing-screen .remarketing-message { max-height: calc(100vh - 24px); overflow-y: auto; }
+}
