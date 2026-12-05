@@ -1,4 +1,5 @@
 import React from 'react';
+import './index.css';
 import { BrowserRouter as Router, Routes, Route, Navigate, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OneSignalService } from './services/OneSignalService';
@@ -34,6 +35,9 @@ import AccordLand from './components/acordeland/AccordLand';
 import EscritaMao from './components/musiclass/EscritaMao';
 import Remarketing from './pages/Remarketing';
 import { AssistenteIA } from './components/AssistenteIA';
+import { ehDominioDoSite } from './pages/siteConfig';
+
+const SiteEscola = React.lazy(() => import('./pages/SiteEscola'));
 
 import { Toaster } from 'sonner';
 
@@ -236,6 +240,11 @@ const RoleRedirect = ({ children, defaultPath }: { children: React.ReactNode, de
   return <>{children}</>;
 };
 
+function PaginaInicial() {
+  if (ehDominioDoSite()) return <React.Suspense fallback={<div className="min-h-screen bg-[#fff8ef]" />}><SiteEscola /></React.Suspense>;
+  return <PrivateRoute><AdminOnly><MainLayout><RoleRedirect defaultPath="/"><Dashboard /></RoleRedirect></MainLayout></AdminOnly></PrivateRoute>;
+}
+
 export default function App() {
   React.useEffect(() => {
     OneSignalService.init();
@@ -254,6 +263,8 @@ export default function App() {
           <Route path="/privacidade" element={<Privacidade tipo="privacidade" />} />
           <Route path="/termos" element={<Privacidade tipo="termos" />} />
           <Route path="/cadastro" element={<CadastroLead />} />
+          <Route path="/site" element={<React.Suspense fallback={<div className="min-h-screen bg-[#fff8ef]" />}><SiteEscola /></React.Suspense>} />
+          <Route path="/" element={<PaginaInicial />} />
           <Route path="/entrar-teste/:chave" element={<EntrarTeste />} />
           {import.meta.env.DEV && <Route path="/escrita-dev" element={<EscritaMao onConfirmar={(t) => alert(t)} onFechar={() => {}} />} />}
           {import.meta.env.DEV && <Route path="/accord-dev" element={<AccordLand onSair={() => history.back()} />} />}

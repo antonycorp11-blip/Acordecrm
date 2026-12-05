@@ -1,0 +1,15 @@
+{
+  "short_name": "Studio Acorde",
+  "name": "Studio Acorde",
+  "icons": [
+    { "src": "/aluno-icon.png", "type": "image/png", "sizes": "1024x1024", "purpose": "any maskable" },
+    { "src": "/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ],
+  "start_url": "/login",
+  "scope": "/",
+  "background_color": "#fff9f3",
+  "theme_color": "#c95800",
+  "display": "standalone",
+  "orientation": "any"
+}

@@ -2,11 +2,12 @@
 <html lang="pt-BR">
   <head>
     <meta charset="UTF-8" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <title>Studio Acorde - CRM</title>
+    <title>Studio Acorde | Escola de Música em Cuiabá</title>
+    <meta name="description" content="Aprenda música no seu ritmo. Aulas individuais de bateria, violão, guitarra, teclado, baixo, ukulelê e canto no Pedra 90, em Cuiabá. Agende sua aula gratuita." />
+    <script type="application/ld+json">
+      {"@context":"https://schema.org","@type":"MusicSchool","name":"Studio Acorde","url":"https://studioacorde.com","description":"Escola de música com aulas individuais no Pedra 90, em Cuiabá.","address":{"@type":"PostalAddress","streetAddress":"Av. Newton Rabello de Castro, Pedra 90","addressLocality":"Cuiabá","addressRegion":"MT","postalCode":"78099-005","addressCountry":"BR"},"openingHoursSpecification":{"@type":"OpeningHoursSpecification","dayOfWeek":"https://schema.org/Friday","opens":"08:00","closes":"22:00"}}
+    </script>
     <meta property="og:title" content="Studio Acorde · Escola de Música" />
     <meta property="og:description" content="Escola de música em Cuiabá. Cadastre-se para conhecer nossos horários." />
     <meta property="og:image" content="https://acordecrm.vercel.app/logo-studio-acorde.png" />
@@ -25,10 +26,20 @@
     <!-- Ícone PWA Geral -->
     <link rel="icon" type="image/png" href="/aluno-icon.png" />
     <link rel="manifest" href="/manifest.json" />
-    <meta name="theme-color" content="#1a110d" />
+    <meta name="theme-color" content="#c95800" />
+    <script>
+      const isStudioSiteHost = ['studioacorde.com', 'www.studioacorde.com'].includes(location.hostname.toLowerCase());
+      const isStudioLanding = (isStudioSiteHost && location.pathname === '/') || location.pathname === '/site' || location.pathname === '/site/';
+      if (isStudioSiteHost) {
+        document.querySelector('link[rel="manifest"]').href = '/manifest-site.json';
+      }
+      if (!isStudioLanding) {
+        document.head.insertAdjacentHTML('beforeend', '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">');
+      }
+    </script>
     <!-- Script de Resgate: Limpa banco corrompido do OneSignal (Bug 400) sem o usuário perceber -->
     <script>
-      if (!localStorage.getItem('onesignal_cache_cleared_v2')) {
+      if (!isStudioLanding && !localStorage.getItem('onesignal_cache_cleared_v2')) {
         try {
           indexedDB.deleteDatabase("OneSignal");
           localStorage.setItem('onesignal_cache_cleared_v2', 'true');
@@ -38,15 +49,17 @@
     </script>
     
     <!-- SDK do OneSignal para Web Push -->
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" defer></script>
     <script>
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        await OneSignal.init({
-          appId: "e5e38375-5fd8-4e92-bf0d-29996ba9426d",
-          notifyButton: { enable: false }
+      if (!isStudioLanding) {
+        const oneSignal = document.createElement('script');
+        oneSignal.src = 'https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js';
+        oneSignal.defer = true;
+        document.head.appendChild(oneSignal);
+        window.OneSignalDeferred = window.OneSignalDeferred || [];
+        OneSignalDeferred.push(async function(OneSignal) {
+          await OneSignal.init({ appId: "e5e38375-5fd8-4e92-bf0d-29996ba9426d", notifyButton: { enable: false } });
         });
-      });
+      }
     </script>
   </head>
   <body>
@@ -80,10 +93,11 @@
       }
       
       // Executa imediatamente e no evento de storage
-      updateDynamicPWAIcon();
-      window.addEventListener('storage', updateDynamicPWAIcon);
-      // Checa a cada 2 segundos se o token mudou para atualização em tempo real
-      setInterval(updateDynamicPWAIcon, 2000);
+      if (!isStudioLanding) {
+        updateDynamicPWAIcon();
+        window.addEventListener('storage', updateDynamicPWAIcon);
+        setInterval(updateDynamicPWAIcon, 2000);
+      }
     </script>
   </body>
 </html>
