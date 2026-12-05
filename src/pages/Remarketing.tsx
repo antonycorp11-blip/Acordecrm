@@ -1,9 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { MessageCircle, Check, Copy, Download, Pencil, RotateCcw, Search, BellRing, Upload, ChevronDown, Target, Gift } from 'lucide-react';
+import { MessageCircle, Check, Copy, Download, Pencil, RotateCcw, Search, BellRing, Upload, ChevronDown, Target, Plus, Inbox } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { DivulgacaoDoDia } from '../components/DivulgacaoDoDia';
+import { useAppTheme } from '../utils/useAppTheme';
+import '../styles/area-app.css';
 import './Remarketing.css';
 
 // Remarketing para tablet e PC: abas no topo, lista à esquerda e mensagem à direita
@@ -15,7 +18,7 @@ type Grupo = Exclude<Aba, 'missao'>;
 type Modelo = { titulo: string; texto: string };
 
 const ABAS: { id: Aba; titulo: string; descricao: string }[] = [
-  { id: 'missao', titulo: 'Missão do dia', descricao: 'Todo dia: postar nos 4 canais e chamar os contatos antigos do WhatsApp, até 10 por dia, dos mais antigos primeiro. Sem resposta, volta em 3 dias (no máximo 2 tentativas).' },
+  { id: 'missao', titulo: 'Missão do dia', descricao: 'Sem resposta, tente novamente depois de 3 dias. São até 2 tentativas por número.' },
   { id: 'campanha_indicacao', titulo: 'Campanha: Indicação', descricao: 'Só alunos ativos (ou o responsável, quando o aluno é menor). A cada indicado que se matricular, o aluno ganha R$ 15 de desconto na mensalidade. Cada um recebe uma vez: o check verde fica salvo.' },
   { id: 'aula_marcada', titulo: 'Fez aula, não fechou', descricao: 'Marcaram aula experimental e não se matricularam.' },
   { id: 'em_atendimento', titulo: 'Conversou e sumiu', descricao: 'Chamaram, mas pararam de responder há mais de 2 dias.' },
@@ -72,25 +75,37 @@ const lerPreferencias = (): Preferencias => {
 type ContatoAntigo = {
   id: number; telefone: string; mes: string; primeira_conversa: string;
   status: string; tentativas: number; pode_contatar: boolean; lead_id: number | null; ultimo_contato_em?: string | null;
+  ultima_conversa?: string;
 };
 type Missao = { hoje: string; contatos: ContatoAntigo[]; pendentes: number };
 
-const RESULTADOS: { valor: string; rotulo: string; cor: string }[] = [
-  { valor: 'interessado', rotulo: 'Interessado', cor: 'bg-[#25D366] text-[#0b3d1f]' },
-  { valor: 'respondeu', rotulo: 'Respondeu', cor: 'bg-[#cfe8ff]' },
-  { valor: 'nao_respondeu', rotulo: 'Não respondeu', cor: 'bg-white' },
-  { valor: 'nao_quer', rotulo: 'Não quer', cor: 'bg-[#ffe0d6]' },
-  { valor: 'numero_invalido', rotulo: 'Nº inválido', cor: 'bg-[#eee]' }
+const RESULTADOS = [
+  { valor: 'interessado', rotulo: 'Interessado' },
+  { valor: 'respondeu', rotulo: 'Respondeu' },
+  { valor: 'nao_respondeu', rotulo: 'Não respondeu' },
+  { valor: 'nao_quer', rotulo: 'Não quer' },
+  { valor: 'numero_invalido', rotulo: 'Nº inválido' }
 ];
 const ROTULO_RESULTADO: Record<string, string> = Object.fromEntries(RESULTADOS.map(r => [r.valor, r.rotulo]));
-
-const ehHoje = (iso: string | null) => !!iso && new Date(iso).toDateString() === new Date().toDateString();
-const quando = (iso: string | null) => {
-  if (!iso) return 'nunca contatado';
-  const d = Math.floor((Date.now() - new Date(iso).getTime()) / 86400000);
-  return d === 0 ? 'contatado hoje' : d === 1 ? 'contatado ontem' : `contatado há ${d} dias`;
+const fuso = 'America/Cuiaba';
+const formatoData = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso });
+const formatoHora = new Intl.DateTimeFormat('pt-BR', { timeZone: fuso, hour: '2-digit', hourCycle: 'h23' });
+const dataCuiaba = (data = new Date()) => formatoData.format(data);
+const ehHoje = (iso: string | null) => !!iso && dataCuiaba(new Date(iso)) === dataCuiaba();
+const diasNoCalendario = (iso: string) => {
+  const hoje = dataCuiaba().split('/').reverse().join('-');
+  const dia = iso.length === 10 ? iso : dataCuiaba(new Date(iso)).split('/').reverse().join('-');
+  return Math.round((Date.parse(hoje) - Date.parse(dia)) / 86400000);
 };
-const saudacao = () => { const h = new Date().getHours(); return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite'; };
+const quando = (iso: string | null) => {
+  if (!iso) return 'Nunca contatado';
+  const d = diasNoCalendario(iso);
+  return d <= 0 ? 'Contatado hoje' : d === 1 ? 'Contatado ontem' : `Contatado há ${d} dias`;
+};
+const saudacao = () => {
+  const h = Number(formatoHora.format(new Date()));
+  return h < 12 ? 'Bom dia' : h < 18 ? 'Boa tarde' : 'Boa noite';
+};
 const primeiroNome = (nome: string) => { const p = String(nome || '').trim().split(/\s+/)[0] || ''; return p.charAt(0).toUpperCase() + p.slice(1).toLowerCase(); };
 const formatarTelefone = (t: string) => {
   const d = t.replace(/\D/g, '').replace(/^55(?=\d{10,11}$)/, '');
@@ -103,63 +118,109 @@ const nomeMes = (mes: string) => {
   return `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(m) - 1] || m}/${a}`;
 };
 const diasDesde = (iso: string) => {
-  const d = Math.floor((Date.now() - new Date(`${iso.slice(0, 10)}T12:00:00`).getTime()) / 86400000);
+  const d = diasNoCalendario(iso);
   return d <= 0 ? 'conversou hoje' : `conversou há ${d} ${d === 1 ? 'dia' : 'dias'}`;
 };
 
+function Esqueleto() {
+  return (
+    <div className="app-panel rm-skeleton" role="status">
+      <span className="sr-only">Carregando contatos…</span>
+      <div /><div /><div />
+    </div>
+  );
+}
+
+function EstadoLista({ texto, acao, onClick, erro = false }: {
+  texto: string; acao: string; onClick: () => void; erro?: boolean;
+}) {
+  return (
+    <div className="app-panel rm-state" role={erro ? 'alert' : undefined}>
+      {erro ? <RotateCcw size={22} /> : <Inbox size={24} />}
+      <p>{texto}</p>
+      <button type="button" className="app-action rm-secondary" onClick={onClick}>{acao}</button>
+    </div>
+  );
+}
+
 export default function Remarketing() {
   const { user } = useAuth();
+  const { theme, setTheme } = useAppTheme();
+  const reduzirMovimento = useReducedMotion();
   const [aba, setAba] = useState<Aba>('missao');
   const [dados, setDados] = useState<Record<Grupo, any[]> | null>(null);
+  const [erroGrupos, setErroGrupos] = useState(false);
   const [missao, setMissao] = useState<Missao | null>(null);
   const [erroMissao, setErroMissao] = useState('');
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [importando, setImportando] = useState(false);
   const [salvandoId, setSalvandoId] = useState<number | null>(null);
-  // contatos antigos para quem a mensagem já foi aberta hoje (fica salvo no aparelho)
   const [abertos, setAbertos] = useState<Set<number>>(() => {
-    try { const d = JSON.parse(localStorage.getItem(CHAVE_ENVIADOS) || '{}'); return new Set(d.dia === new Date().toDateString() ? d.ids : []); } catch { return new Set(); }
+    try {
+      const d = JSON.parse(localStorage.getItem(CHAVE_ENVIADOS) || '{}');
+      return new Set(d.dia === dataCuiaba() || d.dia === new Date().toDateString() ? d.ids : []);
+    } catch { return new Set(); }
   });
-  const marcarAberto = (id: number) => setAbertos(prev => {
-    const novo = new Set(prev).add(id);
-    try { localStorage.setItem(CHAVE_ENVIADOS, JSON.stringify({ dia: new Date().toDateString(), ids: [...novo] })); } catch { /* ignora */ }
-    return novo;
-  });
-  // quem foi contatado agora continua na tela com o check até recarregar
   const [contatadosAgora, setContatadosAgora] = useState<Set<string>>(new Set());
   const [busca, setBusca] = useState('');
   const [esconderHoje, setEsconderHoje] = useState(true);
   const [prefs, setPrefs] = useState<Preferencias>(lerPreferencias);
   const [editando, setEditando] = useState(false);
+  const [mensagemAberta, setMensagemAberta] = useState(false);
   const [tentativaMissao, setTentativaMissao] = useState<1 | 2>(1);
-
-  const carregar = () => apiFetch('/api/remarketing').then(r => (r.ok ? r.json() : null)).then(d => d && setDados(d)).catch(() => toast.error('Não foi possível carregar a lista.'));
   const [carregandoMais, setCarregandoMais] = useState(false);
   const [buscaNumero, setBuscaNumero] = useState('');
   const [resultadosBusca, setResultadosBusca] = useState<ContatoAntigo[]>([]);
   const [buscando, setBuscando] = useState(false);
+  const [erroBusca, setErroBusca] = useState(false);
   const ultimaBusca = React.useRef(0);
+  const arquivoInput = React.useRef<HTMLInputElement>(null);
+  const painelImportacao = React.useRef<HTMLDetailsElement>(null);
+  const campoBusca = React.useRef<HTMLInputElement>(null);
+
+  const marcarAberto = (id: number) => setAbertos(prev => {
+    const novo = new Set(prev).add(id);
+    try { localStorage.setItem(CHAVE_ENVIADOS, JSON.stringify({ dia: dataCuiaba(), ids: [...novo] })); } catch { /* ignora */ }
+    return novo;
+  });
+
+  const carregar = async () => {
+    setErroGrupos(false);
+    try {
+      const r = await apiFetch('/api/remarketing');
+      if (!r.ok) throw new Error();
+      setDados(await r.json());
+    } catch { setErroGrupos(true); }
+  };
+
   const buscarNumero = async (texto: string) => {
     setBuscaNumero(texto);
     const digitos = texto.replace(/\D/g, '');
-    if (digitos.length < 4) { setResultadosBusca([]); return; }
     const minha = ++ultimaBusca.current;
-    setBuscando(true);
+    setErroBusca(false);
+    setResultadosBusca([]);
+    setBuscando(digitos.length >= 4);
+    if (digitos.length < 4) return;
     try {
       const r = await apiFetch('/api/contatos-whatsapp/buscar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ q: digitos }) });
+      if (!r.ok) throw new Error();
       const d = await r.json();
-      if (minha === ultimaBusca.current) setResultadosBusca(r.ok ? d : []);
-    } catch { if (minha === ultimaBusca.current) setResultadosBusca([]); }
+      if (minha === ultimaBusca.current) setResultadosBusca(d);
+    } catch { if (minha === ultimaBusca.current) setErroBusca(true); }
     finally { if (minha === ultimaBusca.current) setBuscando(false); }
   };
   const carregarMissao = async (mais = false) => {
+    setErroMissao('');
     try {
       const r = await apiFetch(`/api/contatos-whatsapp/missao${mais ? '?mais=1' : ''}`);
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Não foi possível carregar a missão.');
       setMissao(d);
-      setErroMissao('');
-    } catch (e: any) { setErroMissao(e.message || 'Não foi possível carregar a missão.'); }
+      return true;
+    } catch {
+      setErroMissao('Não foi possível carregar a missão.');
+      return false;
+    }
   };
   useEffect(() => { carregar(); carregarMissao(); }, []);
 
@@ -201,12 +262,13 @@ export default function Remarketing() {
       if (!r.ok) throw new Error(d.error || 'Falha na importação.');
       toast.success(`${d.importados} importados · ${d.ja_cadastrados} já eram alunos/leads · ${d.repetidos} repetidos · ${d.invalidos} inválidos`);
       setArquivo(null);
+      if (arquivoInput.current) arquivoInput.current.value = '';
       await carregarMissao();
     } catch (e: any) { toast.error(e.message || 'Falha na importação.'); }
     finally { setImportando(false); }
   };
 
-  const registrarResultado = async (contato: ContatoAntigo, resultado: string, aviso?: string) => {
+  const registrarResultado = async (contato: ContatoAntigo, resultado: string) => {
     setSalvandoId(contato.id);
     try {
       const r = await apiFetch(`/api/contatos-whatsapp/${contato.id}/resultado`, {
@@ -214,8 +276,13 @@ export default function Remarketing() {
       });
       const d = await r.json();
       if (!r.ok) throw new Error(d.error || 'Não foi possível salvar.');
-      toast.success(aviso || (resultado === 'interessado' ? 'Lead criado no Atendimento.' : 'Resultado salvo.'));
-      await carregarMissao();
+      toast.success(resultado === 'interessado' ? 'Lead criado no Atendimento.' : 'Resultado salvo.');
+      setMissao(atual => atual ? {
+        ...atual,
+        contatos: atual.contatos.map(c => c.id === contato.id ? { ...c, ...d, pode_contatar: false } : c),
+        pendentes: Math.max(0, atual.pendentes - Number(atual.contatos.some(c => c.id === contato.id && c.pode_contatar)))
+      } : atual);
+      setResultadosBusca(atuais => atuais.map(c => c.id === contato.id ? { ...c, ...d } : c));
     } catch (e: any) { toast.error(e.message || 'Não foi possível salvar.'); }
     finally { setSalvandoId(null); }
   };
@@ -224,7 +291,6 @@ export default function Remarketing() {
   const pendentesMissao = contatosMissao.filter(c => c.pode_contatar);
   const feitosMissao = contatosMissao.filter(c => !c.pode_contatar);
   const concluidosMissao = feitosMissao.length;
-  const proximoMissao = contatosMissao.find(c => c.pode_contatar)?.id;
   const progresso = contatosMissao.length ? Math.round((concluidosMissao / contatosMissao.length) * 100) : 0;
 
   // ---------- grupos ----------
@@ -265,12 +331,15 @@ export default function Remarketing() {
     a.href = URL.createObjectURL(new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' }));
     a.download = `remarketing-${grupo}.csv`;
     a.click();
+    window.setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   const testarAviso = async () => {
-    const r = await apiFetch('/api/leads/teste-notificacao', { method: 'POST' });
-    if (r.ok) toast.success('Aviso de teste enviado. Deve chegar no celular em alguns segundos.');
-    else toast.error('Não foi possível enviar o teste.');
+    try {
+      const r = await apiFetch('/api/leads/teste-notificacao', { method: 'POST' });
+      if (!r.ok) throw new Error();
+      toast.success('Aviso de teste enviado. Deve chegar no celular em alguns segundos.');
+    } catch { toast.error('Não foi possível enviar o teste.'); }
   };
 
   const contagem = (id: Aba) => id === 'missao'
@@ -279,264 +348,296 @@ export default function Remarketing() {
   const info = ABAS.find(a => a.id === aba)!;
   const exemplo = grupo ? lista[0] : undefined;
 
-  const botao = 'flex items-center gap-1.5 px-3 py-2.5 border-2 border-black bg-white font-black uppercase text-xs hover:bg-[#fff1e8]';
+  const temMais = !!missao && missao.pendentes > pendentesMissao.length;
+  const qtdDigitos = buscaNumero.replace(/\D/g, '').length;
+  const textoFinal = montarTexto(textoModelo, exemplo);
+  const bloqueado = salvandoId !== null || carregandoMais || importando;
+  const maisContatos = async () => {
+    setCarregandoMais(true);
+    if (await carregarMissao(true)) toast.success('Lista atualizada.');
+    setCarregandoMais(false);
+  };
+  const abrirImportacao = () => {
+    setMensagemAberta(true);
+    const painel = painelImportacao.current;
+    if (!painel) return;
+    painel.open = true;
+    requestAnimationFrame(() => arquivoInput.current?.focus());
+  };
+  const botoesResultado = (c: ContatoAntigo, opcoes = RESULTADOS) => (
+    <div className="rm-results" aria-label="Resultado do contato" role="group">
+      {opcoes.map(r => (
+        <button key={r.valor} type="button" className="rm-result" data-resultado={r.valor}
+          disabled={bloqueado} onClick={() => registrarResultado(c, r.valor)}>
+          {r.rotulo}
+        </button>
+      ))}
+    </div>
+  );
 
   return (
-    <div className="remarketing-screen min-h-full p-3 sm:p-5">
-      {/* topo */}
-      <div className="remarketing-heading flex flex-wrap items-center justify-between gap-3 mb-3">
-        <div>
-          <h1 className="text-white font-black uppercase text-xl sm:text-2xl tracking-tight leading-none flex items-center gap-3"><img src="/logo-studio-acorde.png" alt="" className="w-9 h-9 object-cover object-left" />Remarketing</h1>
-          <p className="text-[#c9b3a8] text-xs font-bold mt-1">Toque no verde, envie no WhatsApp e volte para registrar.</p>
-        </div>
-        <button onClick={testarAviso} className="flex items-center gap-2 text-[#c9b3a8] hover:text-white border border-[#5a4034] px-3 py-2 font-bold text-xs">
-          <BellRing className="w-4 h-4" /> Testar aviso de lead
-        </button>
-      </div>
-
-      {/* abas */}
-      <div className="flex gap-2 overflow-x-auto pb-1 mb-4 -mx-3 px-3 sm:mx-0 sm:px-0" role="tablist">
-        {ABAS.map(a => {
-          const ativo = aba === a.id;
-          return (
-            <button key={a.id} role="tab" aria-selected={ativo} onClick={() => { setAba(a.id); setEditando(false); setBusca(''); }}
-              className={`shrink-0 flex items-center gap-2 px-4 py-3 border-2 border-black font-black uppercase text-xs sm:text-sm min-h-[52px] ${ativo ? 'bg-[#ff6b00] text-white' : 'bg-[#fff8f6] text-[#1a0f0a] shadow-[3px_3px_0_#000]'}`}>
-              {a.id === 'missao' && <Target className="w-4 h-4" />}
-              {a.id === 'campanha_indicacao' && <Gift className="w-4 h-4" />}
-              {a.titulo}
-              <span className={`min-w-[26px] px-1.5 py-0.5 text-xs text-center ${ativo ? 'bg-black/25' : 'bg-[#1a0f0a] text-white'}`}>{contagem(a.id)}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] xl:grid-cols-[minmax(0,1fr)_400px] items-start">
-        {/* painel da mensagem: em cima no celular/tablet em pé, à direita no PC/tablet deitado */}
-        <aside className="remarketing-message lg:order-2 lg:sticky lg:top-4 space-y-3">
-          <div className="bg-[#fff8f6] border-4 border-black p-3 sm:p-4 space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="font-black uppercase text-sm">Mensagem que vai junto</h2>
-              <button onClick={() => setEditando(!editando)} className="flex items-center gap-1 text-xs font-black uppercase text-[#ff6b00]"><Pencil className="w-3.5 h-3.5" /> {editando ? 'Pronto' : 'Editar'}</button>
-            </div>
-
-            {aba === 'missao' && (
-              <div className="grid grid-cols-2 border-2 border-black text-xs font-black uppercase">
-                {([1, 2] as const).map(t => (
-                  <button key={t} onClick={() => setTentativaMissao(t)} className={`py-2 ${tentativaMissao === t ? 'bg-black text-white' : 'bg-white'}`}>{t}ª tentativa</button>
-                ))}
-              </div>
-            )}
-
-            <div className="flex flex-wrap gap-1.5">
-              {modelos.map((m, i) => (
-                <button key={m.titulo} onClick={() => escolherModelo(i)}
-                  className={`px-3 py-2 border-2 border-black text-xs font-black ${i === indice ? 'bg-[#1a0f0a] text-white' : 'bg-white'}`}>
-                  {m.titulo}{prefs.editados[`${chaveModelos}:${i}`] ? ' ✎' : ''}
-                </button>
-              ))}
-            </div>
-
-            {editando ? (
-              <div className="space-y-1.5">
-                <textarea value={textoModelo} onChange={e => editarTexto(e.target.value)} rows={5} className="w-full border-2 border-black p-3 text-base bg-white text-[#1a0f0a]" />
-                <p className="text-xs font-bold text-[#6b5448]">Use {'{saudacao}'}, {'{nome}'} e {'{instrumento}'}: o sistema troca sozinho. Fica salvo neste aparelho.</p>
-                {prefs.editados[chaveTexto] && <button onClick={restaurarTexto} className="flex items-center gap-1 text-xs font-black uppercase text-[#ff6b00]"><RotateCcw className="w-3 h-3" /> Voltar ao texto original</button>}
-              </div>
-            ) : (
-              <div className="bg-[#dcf8c6] border-2 border-black p-3 text-[15px] leading-snug whitespace-pre-wrap">
-                {montarTexto(textoModelo, exemplo)}
-                <p className="text-[11px] font-bold text-[#4d6b3c] mt-2">{exemplo ? `Exemplo com ${primeiroNome(exemplo.nome)}` : aba === 'missao' ? `Vai para quem está na ${tentativaMissao}ª tentativa` : 'Prévia'}</p>
-              </div>
-            )}
+    <div className="area-app remarketing-screen" data-theme={theme}>
+      <div className="rm-content">
+        <header className="rm-page-header">
+          <div>
+            <h1>Remarketing</h1>
+            <p>Abra a conversa no WhatsApp e volte para marcar o resultado.</p>
           </div>
+          <div className="rm-toolbar">
+            <button type="button" className="app-action rm-secondary" onClick={testarAviso}>
+              <BellRing size={17} /> Testar aviso de lead
+            </button>
+            <button type="button" className="app-action rm-secondary" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+              {theme === 'dark' ? 'Tema claro' : 'Tema escuro'}
+            </button>
+          </div>
+        </header>
 
-          {aba === 'missao' && user?.role === 'admin' && (
-            <details className="bg-[#fff8f6] border-2 border-black group">
-              <summary className="flex items-center justify-between p-3 font-black uppercase text-xs cursor-pointer list-none">
-                <span className="flex items-center gap-2"><Upload className="w-4 h-4" /> Importar contatos (CSV)</span>
-                <ChevronDown className="w-4 h-4 group-open:rotate-180 transition-transform" />
-              </summary>
-              <div className="p-3 pt-0 space-y-2">
-                <input type="file" accept=".csv,text/csv" onChange={e => setArquivo(e.target.files?.[0] || null)} className="text-sm max-w-full" />
-                <button onClick={importarContatos} disabled={!arquivo || importando} className="w-full bg-[#ff6b00] text-white border-2 border-black py-2.5 font-black uppercase text-xs disabled:opacity-50">{importando ? 'Importando...' : 'Importar'}</button>
-                <p className="text-xs font-bold text-[#6b5448]">Quem já é aluno ou lead fica de fora; reimportar não duplica.</p>
-              </div>
-            </details>
-          )}
-        </aside>
+        <nav className="rm-tabs" aria-label="Grupos de remarketing">
+          {ABAS.map(a => (
+            <button key={a.id} type="button" className="rm-pill" aria-pressed={aba === a.id}
+              onClick={() => { setAba(a.id); setEditando(false); setBusca(''); }}>
+              {a.titulo}<span className="rm-count">{a.id === 'missao' ? missao ? contagem(a.id) : '–' : dados ? contagem(a.id) : '–'}</span>
+            </button>
+          ))}
+        </nav>
 
-        {/* lista */}
-        <main className="lg:order-1 space-y-3 min-w-0">
-          <p className="text-[#c9b3a8] text-sm font-bold">{info.descricao}</p>
-
-          {aba === 'missao' ? (
-            <>
-              {missao && contatosMissao.length > 0 && (
-                <section className="remarketing-progress">
-                  <div className="flex justify-between items-end gap-3"><strong>{concluidosMissao} de {contatosMissao.length} contatados hoje</strong><span>{Math.max(0, contatosMissao.length - concluidosMissao)} faltam</span></div>
-                  <div className="remarketing-progress-track"><div style={{ width: `${progresso}%` }} /></div>
-                  <div className="remarketing-promo"><span>Divulgação do dia</span><DivulgacaoDoDia compacto /></div>
-                </section>
-              )}
-              {!missao && <DivulgacaoDoDia compacto />}
-              <h2 className="text-white font-black uppercase text-sm pt-1">Contatos antigos do WhatsApp</h2>
-              {erroMissao && <p className="font-bold text-red-300">{erroMissao}</p>}
-              {!missao && !erroMissao && <p className="text-white font-black uppercase text-center py-10">Carregando missão...</p>}
-              {missao && contatosMissao.length === 0 && <div className="bg-[#fff8f6] border-4 border-dashed border-[#8e7164] p-10 text-center font-black uppercase">Nenhum número disponível hoje.</div>}
-
-
-              {/* a enviar */}
-              {pendentesMissao.length > 0 ? (
-                <div className="space-y-2">
-                  {pendentesMissao.map(c => {
-                    const numero = c.telefone.length <= 11 ? `55${c.telefone}` : c.telefone;
-                    const link = `https://wa.me/${numero}?text=${encodeURIComponent(textoContatoAntigo(c))}`;
-                    const proximo = c.id === proximoMissao;
-                    const aberto = abertos.has(c.id); // já tocou no WhatsApp: falta confirmar
-                    return (
-                      <div key={c.id} className={`remarketing-contact border-4 p-4 ${aberto ? 'is-open' : proximo ? 'is-next' : ''}`}>
-                        <div className="flex flex-wrap items-center gap-3">
-                          <div className="flex-1 min-w-[160px]">
-                            <p className="font-black text-xl leading-tight">{formatarTelefone(c.telefone)}</p>
-                            <p className="text-sm font-bold">{diasDesde(c.primeira_conversa)} · conversa de {nomeMes(c.mes)} · {c.tentativas + 1}ª tentativa{aberto ? ' · WhatsApp aberto' : ''}</p>
-                          </div>
-                          <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => marcarAberto(c.id)}
-                            className={`remarketing-whatsapp flex items-center justify-center gap-2 border-4 border-black font-black uppercase text-base min-h-[58px] px-5 w-full sm:w-auto ${aberto ? 'bg-white text-[#0b3d1f]' : 'bg-[#25D366] text-[#0b3d1f]'}`}>
-                            <MessageCircle className="w-5 h-5" /> {aberto ? 'Abrir de novo' : 'Abrir no WhatsApp'}
-                          </a>
-                        </div>
-                        <div className="remarketing-results mt-3 grid grid-cols-2 sm:grid-cols-3 gap-2">
-                          {RESULTADOS.map(r => <button key={r.valor} onClick={() => registrarResultado(c, r.valor, r.valor === 'numero_invalido' ? 'Marcado: número inválido' : undefined)} disabled={salvandoId !== null}
-                            className={`remarketing-result ${r.valor} ${r.cor}`}>{salvandoId === c.id ? 'Salvando...' : r.rotulo}</button>)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : missao && contatosMissao.length > 0 && (
-                <div className="bg-[#ff6b00] border-4 border-black shadow-[6px_6px_0_#000] p-6 text-center text-white">
-                  <p className="text-4xl mb-1">🏆</p>
-                  <p className="font-black uppercase text-2xl leading-tight">Missão cumprida!</p>
-                  <p className="font-bold text-sm mt-1">{contatosMissao.length} mensagens enviadas hoje. Quem responder, marque no registro abaixo.</p>
-                </div>
-              )}
-
-              {missao && missao.pendentes > pendentesMissao.length && (
-                <button disabled={carregandoMais} onClick={async () => { setCarregandoMais(true); await carregarMissao(true); setCarregandoMais(false); toast.success('Mais 10 contatos carregados.'); }}
-                  className="w-full flex items-center justify-center gap-2 bg-white text-[#1a0f0a] border-4 border-black font-black uppercase text-sm min-h-[56px] shadow-[4px_4px_0_#000] disabled:opacity-60">
-                  <RotateCcw className="w-5 h-5" /> {carregandoMais ? 'Carregando...' : pendentesMissao.length ? 'Carregar mais 10 contatos' : 'Quero mais: carregar outros 10'}
+        {aba === 'missao' && (
+          <div className="rm-overview">
+            <section className="app-panel rm-progress" aria-labelledby="rm-mission-title">
+              <div className="rm-row">
+                <h2 id="rm-mission-title"><Target size={18} /> Missão do dia</h2>
+                <button type="button" className="app-action" onClick={maisContatos} disabled={!temMais || bloqueado}>
+                  <Plus size={17} /> {carregandoMais ? 'Carregando…' : 'Mais 10'}
                 </button>
+              </div>
+              {missao ? (
+                <>
+                  <div className="rm-progress-copy" aria-live="polite">
+                    <strong>{concluidosMissao} de {contatosMissao.length} contatados hoje</strong>
+                    <span>{pendentesMissao.length === 1 ? 'Falta 1' : `Faltam ${pendentesMissao.length}`}</span>
+                  </div>
+                  <div className="rm-track" role="progressbar" aria-label="Progresso da missão"
+                    aria-valuenow={progresso} aria-valuemin={0} aria-valuemax={100}>
+                    <span style={{ width: `${progresso}%` }} />
+                  </div>
+                </>
+              ) : <p className="app-subtle">{erroMissao ? 'Progresso indisponível.' : 'Carregando progresso…'}</p>}
+            </section>
+            <DivulgacaoDoDia naMissao />
+          </div>
+        )}
+
+        <div className="rm-layout">
+          <aside className="app-panel rm-message" aria-labelledby="rm-message-title">
+            <div className="rm-row rm-message-heading">
+              <h2 id="rm-message-title"><MessageCircle size={19} /> Mensagem</h2>
+              <button type="button" className="app-action rm-secondary rm-toggle-message"
+                aria-expanded={mensagemAberta} aria-controls="rm-message-body" onClick={() => setMensagemAberta(!mensagemAberta)}>
+                {mensagemAberta ? 'Recolher' : 'Ver modelos'} <ChevronDown size={16} />
+              </button>
+            </div>
+            <div id="rm-message-body" className={`rm-message-body ${mensagemAberta ? 'is-expanded' : ''}`}>
+              {aba === 'missao' && (
+                <div className="rm-switch" role="group" aria-label="Tentativa da mensagem">
+                  {([1, 2] as const).map(t => (
+                    <button key={t} type="button" aria-pressed={tentativaMissao === t} onClick={() => setTentativaMissao(t)}>
+                      {t}ª tentativa
+                    </button>
+                  ))}
+                </div>
               )}
 
-              {/* busca: registrar respostas de qualquer dia */}
-              <div className="bg-[#fff8f6] border-4 border-black p-3 space-y-2">
-                <label className="flex items-center gap-2 bg-white border-2 border-black px-3">
-                  <Search className="w-5 h-5 text-[#6b5448]" />
-                  <input value={buscaNumero} onChange={e => buscarNumero(e.target.value)} inputMode="numeric" placeholder="Buscar número para registrar resposta"
-                    className="flex-1 py-2.5 text-base outline-none bg-transparent text-[#1a0f0a]" />
-                </label>
-                {buscaNumero.replace(/\D/g, '').length > 0 && buscaNumero.replace(/\D/g, '').length < 4 && <p className="text-xs font-bold text-[#6b5448]">Digite pelo menos 4 números.</p>}
-                {buscando && <p className="text-xs font-bold text-[#6b5448]">Buscando...</p>}
-                {!buscando && buscaNumero.replace(/\D/g, '').length >= 4 && resultadosBusca.length === 0 && <p className="text-xs font-bold text-[#6b5448]">Nenhum contato com esse número.</p>}
-                {resultadosBusca.map(c => (
-                  <div key={c.id} className="border-2 border-black bg-white p-2.5 flex flex-wrap items-center gap-2">
-                    <span className="font-black">{formatarTelefone(c.telefone)}</span>
-                    <span className={`text-[11px] font-black uppercase px-2 py-0.5 ${c.status === 'interessado' ? 'bg-[#25D366] text-[#0b3d1f]' : 'bg-[#eadbd3]'}`}>
-                      {c.status === 'pendente' ? 'Ainda não chamado' : c.status === 'nao_respondeu' ? 'Enviado · aguardando' : ROTULO_RESULTADO[c.status] || c.status}{c.lead_id ? ' · virou lead' : ''}
-                    </span>
-                    {c.ultimo_contato_em && <span className="text-[11px] font-bold text-[#6b5448]">{quando(c.ultimo_contato_em)}</span>}
-                    {!c.lead_id && (
-                      <div className="flex gap-1 ml-auto flex-wrap">
-                        {RESULTADOS.filter(r => r.valor !== 'nao_respondeu' && r.valor !== c.status).map(r => (
-                          <button key={r.valor} onClick={async () => { await registrarResultado(c, r.valor); buscarNumero(buscaNumero); }} disabled={salvandoId !== null}
-                            className={`border-2 border-black px-2 py-1.5 font-black text-[11px] text-[#1a0f0a] disabled:opacity-50 ${r.cor}`}>{salvandoId === c.id ? '...' : r.rotulo}</button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
+              <div className="rm-models" role="group" aria-label="Modelos de mensagem">
+                {modelos.map((m, i) => (
+                  <button key={m.titulo} type="button" className="rm-pill" aria-pressed={i === indice} onClick={() => escolherModelo(i)}>
+                    {m.titulo}{prefs.editados[`${chaveModelos}:${i}`] !== undefined && <Pencil size={13} aria-label="Editado" />}
+                  </button>
                 ))}
               </div>
 
-              {/* registro de hoje */}
-              {feitosMissao.length > 0 && (
-                <details open={pendentesMissao.length === 0} className="bg-[#2b1d17] border-2 border-[#5a4034] group">
-                  <summary className="flex items-center justify-between p-3 cursor-pointer list-none text-white font-black uppercase text-sm">
-                    <span className="flex items-center gap-2"><Check className="w-4 h-4 text-emerald-400" /> Registro de hoje · {feitosMissao.length} enviados</span>
-                    <ChevronDown className="w-4 h-4 group-open:rotate-180 transition-transform" />
-                  </summary>
-                  <div className="p-2 pt-0 space-y-1.5">
-                    {feitosMissao.map(c => (
-                      <div key={c.id} className="bg-[#3a2820] border border-[#5a4034] p-2.5 flex flex-wrap items-center gap-2 text-[#e8d7ce]">
-                        <span className="font-black">{formatarTelefone(c.telefone)}</span>
-                        <span className={`text-[11px] font-black uppercase px-2 py-0.5 ${c.status === 'interessado' ? 'bg-[#25D366] text-[#0b3d1f]' : c.status === 'nao_respondeu' ? 'bg-[#5a4034]' : 'bg-[#6b5448]'}`}>
-                          {c.status === 'nao_respondeu' ? 'Enviado · aguardando' : ROTULO_RESULTADO[c.status] || c.status}{c.lead_id ? ' · virou lead' : ''}
-                        </span>
-                        {!c.lead_id && c.status !== 'numero_invalido' && (
-                          <div className="flex gap-1 ml-auto flex-wrap">
-                            {RESULTADOS.filter(r => r.valor !== 'nao_respondeu' && r.valor !== c.status && r.valor !== 'numero_invalido').map(r => (
-                              <button key={r.valor} onClick={() => registrarResultado(c, r.valor)} disabled={salvandoId !== null}
-                                className={`border-2 border-black px-2 py-1.5 font-black text-[11px] text-[#1a0f0a] disabled:opacity-50 ${r.cor}`}>{salvandoId === c.id ? '...' : r.rotulo}</button>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    ))}
+              {editando && (
+                <div className="rm-editor">
+                  <label htmlFor="rm-message-text">Texto do modelo</label>
+                  <textarea id="rm-message-text" className="rm-field" value={textoModelo} onChange={e => editarTexto(e.target.value)} rows={5} />
+                  <p className="app-subtle">Use {'{saudacao}'}, {'{nome}'} e {'{instrumento}'} para preencher os dados disponíveis. As edições ficam salvas neste aparelho.</p>
+                </div>
+              )}
+              <div className="rm-toolbar">
+                <button type="button" className="app-action rm-secondary" onClick={() => setEditando(!editando)}
+                  aria-expanded={editando}>
+                  {editando ? <Check size={16} /> : <Pencil size={16} />} {editando ? 'Pronto' : 'Editar texto'}
+                </button>
+                {prefs.editados[chaveTexto] !== undefined && (
+                  <button type="button" className="app-action rm-secondary" onClick={restaurarTexto}>
+                    <RotateCcw size={16} /> Restaurar
+                  </button>
+                )}
+              </div>
+              <div className="rm-preview">
+                <header className="rm-row">
+                  <strong>{exemplo ? `Prévia para ${primeiroNome(exemplo.nome)}` : 'Prévia'}</strong>
+                  <span>{Array.from(textoFinal).length} caracteres</span>
+                </header>
+                <p>{textoFinal}</p>
+              </div>
+
+              {aba === 'missao' && user?.role === 'admin' && (
+                <details className="rm-import" ref={painelImportacao}>
+                  <summary><Upload size={17} /> Importar contatos (CSV) <ChevronDown className="rm-chevron" size={16} /></summary>
+                  <div className="rm-import-body">
+                    <input ref={arquivoInput} type="file" aria-label="Arquivo CSV de contatos" accept=".csv,text/csv"
+                      onChange={e => setArquivo(e.target.files?.[0] || null)} />
+                    <button type="button" className="app-action" onClick={importarContatos} disabled={!arquivo || bloqueado}>
+                      {importando ? 'Importando…' : 'Importar arquivo'}
+                    </button>
+                    <p className="app-subtle">Alunos, leads e números repetidos ficam de fora.</p>
                   </div>
                 </details>
               )}
-            </>
-          ) : (
-            <>
-              <div className="flex flex-wrap gap-2">
-                <label className="flex items-center gap-2 flex-1 min-w-[180px] bg-white border-2 border-black px-3">
-                  <Search className="w-5 h-5 text-[#6b5448]" />
-                  <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nome" className="flex-1 py-2.5 text-base outline-none bg-transparent text-[#1a0f0a]" />
-                </label>
-                <button onClick={() => setEsconderHoje(!esconderHoje)} className={`${botao} ${esconderHoje ? '!bg-black text-white' : ''}`}>
-                  {esconderHoje ? `Ocultando ${contatadosHoje} ${grupo === 'campanha_indicacao' ? 'já enviados' : 'de hoje'}` : 'Mostrando todos'}
-                </button>
-                <button onClick={copiarTelefones} className={botao}><Copy className="w-4 h-4" /> Telefones</button>
-                <button onClick={baixarCsv} className={botao}><Download className="w-4 h-4" /> CSV</button>
-              </div>
+            </div>
+          </aside>
 
-              {!dados ? (
-                <p className="text-white font-black uppercase text-center py-10">Carregando...</p>
-              ) : lista.length === 0 ? (
-                <div className="bg-[#fff8f6] border-4 border-dashed border-[#8e7164] p-10 text-center">
-                  <p className="font-black uppercase text-lg">{esconderHoje && contatadosHoje > 0 ? (grupo === 'campanha_indicacao' ? 'Campanha enviada para todos os alunos ativos 🎉' : 'Todo mundo deste grupo já foi contatado hoje 💪') : 'Ninguém neste grupo'}</p>
+          <section className="rm-list" aria-label={info.titulo}>
+            {aba === 'missao' ? (
+              <>
+                <div className="rm-list-heading">
+                  <div>
+                    <h2>Contatos antigos</h2>
+                    <p className="app-subtle">{info.descricao}</p>
+                  </div>
+                  <label className="rm-search">
+                    <Search size={19} />
+                    <input ref={campoBusca} className="rm-field" type="search" aria-label="Buscar por número"
+                      value={buscaNumero} onChange={e => buscarNumero(e.target.value)} inputMode="numeric" placeholder="Buscar por número" />
+                  </label>
                 </div>
-              ) : (
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
-                  {lista.map(p => {
+
+                {qtdDigitos > 0 && (
+                  <section className="app-panel rm-search-results" aria-label="Resultado da busca por número">
+                    {qtdDigitos < 4 && <p className="app-subtle">Digite pelo menos 4 dígitos.</p>}
+                    {buscando && <p role="status">Buscando…</p>}
+                    {erroBusca && (
+                      <div className="rm-row" role="alert">
+                        <p>Não foi possível buscar o número.</p>
+                        <button type="button" className="app-action rm-secondary" onClick={() => buscarNumero(buscaNumero)}>Tentar de novo</button>
+                      </div>
+                    )}
+                    {!buscando && !erroBusca && qtdDigitos >= 4 && resultadosBusca.length === 0 && <p>Nenhum contato com esse número.</p>}
+                    {resultadosBusca.map(c => (
+                      <div key={c.id} className="rm-search-contact">
+                        <div className="rm-row">
+                          <strong>{formatarTelefone(c.telefone)}</strong>
+                          <span className="rm-badge">{ROTULO_RESULTADO[c.status] || 'Ainda não chamado'}{c.lead_id ? ' · Virou lead' : ''}</span>
+                        </div>
+                        {c.ultimo_contato_em && <p className="app-subtle">{quando(c.ultimo_contato_em)}</p>}
+                        {!c.lead_id && botoesResultado(c, RESULTADOS.filter(r => r.valor !== 'nao_respondeu' && r.valor !== c.status))}
+                      </div>
+                    ))}
+                  </section>
+                )}
+
+                {erroMissao && <EstadoLista erro texto={erroMissao} acao="Tentar de novo" onClick={() => carregarMissao()} />}
+                {!missao && !erroMissao && <Esqueleto />}
+                {missao && !contatosMissao.length && !erroMissao && (
+                  <EstadoLista texto="Tudo tranquilo por aqui. Nenhum número disponível hoje."
+                    acao={user?.role === 'admin' ? 'Importar contatos' : 'Buscar número'}
+                    onClick={user?.role === 'admin' ? abrirImportacao : () => campoBusca.current?.focus()} />
+                )}
+                {contatosMissao.length > 0 && pendentesMissao.length === 0 && (
+                  <div className="app-panel rm-complete"><Check size={21} /> Missão cumprida! O registro de hoje está abaixo.</div>
+                )}
+                {[...pendentesMissao, ...feitosMissao].map(c => {
+                  const feito = !c.pode_contatar;
+                  const aberto = abertos.has(c.id);
+                  const tentativa = Math.min(2, feito ? Math.max(1, c.tentativas) : c.tentativas + 1);
+                  const numero = c.telefone.length <= 11 ? `55${c.telefone}` : c.telefone;
+                  return (
+                    <motion.article key={c.id} layout={reduzirMovimento ? false : 'position'} transition={{ layout: { duration: .23 } }}
+                      className={`app-panel rm-contact ${feito ? 'is-done' : ''} ${aberto && !feito ? 'is-open' : ''}`}>
+                      <div className="rm-row rm-contact-header">
+                        <div>
+                          <h3>{feito && <Check size={21} className="rm-check" />} {formatarTelefone(c.telefone)}</h3>
+                          <p className="app-subtle" title={c.ultima_conversa ? undefined : 'Data da primeira conversa'}>{diasDesde(c.ultima_conversa || c.primeira_conversa)} · {nomeMes(c.mes)}</p>
+                        </div>
+                        <span className="rm-badge">{feito ? ROTULO_RESULTADO[c.status] || 'Registrado' : `${tentativa}ª tentativa`}</span>
+                      </div>
+                      {feito ? (
+                        <div className="rm-done-details">
+                          {c.lead_id ? <p className="app-subtle">Virou lead</p> : c.status !== 'numero_invalido' && (
+                            <details>
+                              <summary>Atualizar resultado <ChevronDown className="rm-chevron" size={16} /></summary>
+                              {botoesResultado(c, RESULTADOS.filter(r => !['nao_respondeu', 'numero_invalido', c.status].includes(r.valor)))}
+                            </details>
+                          )}
+                        </div>
+                      ) : (
+                        <>
+                          <a href={`https://wa.me/${numero}?text=${encodeURIComponent(textoContatoAntigo(c))}`} className="app-action rm-whatsapp"
+                            target="_blank" rel="noopener noreferrer" onClick={() => marcarAberto(c.id)}>
+                            <MessageCircle size={21} /> {aberto ? 'Reabrir WhatsApp' : 'Abrir no WhatsApp'}
+                          </a>
+                          {botoesResultado(c)}
+                        </>
+                      )}
+                      {salvandoId === c.id && <p className="app-subtle" role="status">Salvando resultado…</p>}
+                    </motion.article>
+                  );
+                })}
+              </>
+            ) : (
+              <>
+                <div className="rm-list-heading">
+                  <div><h2>{info.titulo}</h2><p className="app-subtle">{info.descricao}</p></div>
+                </div>
+                <div className="rm-toolbar">
+                  <label className="rm-search">
+                    <Search size={19} />
+                    <input className="rm-field" type="search" aria-label="Buscar nome" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nome" />
+                  </label>
+                  <button type="button" className="app-action rm-secondary" aria-pressed={esconderHoje} onClick={() => setEsconderHoje(!esconderHoje)}>
+                    {esconderHoje ? `Ocultando ${contatadosHoje} ${grupo === 'campanha_indicacao' ? 'já enviados' : 'de hoje'}` : 'Mostrando todos'}
+                  </button>
+                  <button type="button" className="app-action rm-secondary" onClick={copiarTelefones}><Copy size={17} /> Telefones</button>
+                  <button type="button" className="app-action rm-secondary" onClick={baixarCsv}><Download size={17} /> CSV</button>
+                </div>
+
+                {erroGrupos ? <EstadoLista erro texto="Não foi possível carregar este grupo." acao="Tentar de novo" onClick={carregar} /> :
+                  !dados ? <Esqueleto /> :
+                  lista.length === 0 ? (
+                    <EstadoLista texto={busca ? 'Nenhum contato com esse nome.' :
+                      esconderHoje && contatadosHoje > 0 ? 'Todos deste grupo já foram contatados.' : 'Nenhum contato neste grupo por enquanto.'}
+                      acao={busca ? 'Limpar busca' : esconderHoje && contatadosHoje > 0 ? 'Mostrar todos' : 'Atualizar lista'}
+                      onClick={busca ? () => setBusca('') : esconderHoje && contatadosHoje > 0 ? () => setEsconderHoje(false) : carregar} />
+                  ) : lista.map(p => {
                     const link = `https://wa.me/${p.whatsapp}?text=${encodeURIComponent(montarTexto(textoModelo, p))}`;
                     const feito = jaFeito(grupo, p);
                     return (
-                      <div key={`${p.tipo}-${p.id}`} className={`border-4 p-3 flex items-center gap-3 ${feito ? 'bg-[#eaf9ef] border-[#1f9d55]' : 'bg-[#fff8f6] border-black'}`}>
-                        <div className="flex-1 min-w-0">
-                          <p className="font-black uppercase leading-tight truncate flex items-center gap-1.5">{feito && <Check className="w-4 h-4 shrink-0 text-[#1f9d55]" strokeWidth={4} />}{p.nome}</p>
-                          <p className="text-xs font-bold text-[#6b5448] truncate">
-                            {p.aluno ? `Responsável por ${primeiroNome(p.aluno)} · ` : ''}{p.instrumento || 'Instrumento não informado'}{p.dias_parado != null ? ` · parado há ${p.dias_parado}d` : ''}
+                      <article key={`${p.tipo}-${p.id}`} className={`app-panel rm-group-contact ${feito ? 'is-done' : ''}`}>
+                        <div>
+                          <h3>{p.nome}</h3>
+                          <p className="app-subtle">
+                            {p.aluno ? `Responsável por ${primeiroNome(p.aluno)} · ` : ''}{p.instrumento || 'Instrumento não informado'}
+                            {p.dias_parado != null ? ` · há ${p.dias_parado} dias sem retorno` : ''}
                           </p>
-                          <p className={`text-[11px] font-black uppercase ${ehHoje(p.ultimo_contato) ? 'text-emerald-700' : 'text-[#8e7164]'}`}>
-                            {quando(p.ultimo_contato)}{p.contatos > 1 ? ` · ${p.contatos} contatos` : ''}
-                          </p>
+                          <p className="app-subtle">{formatarTelefone(p.whatsapp)} · {quando(p.ultimo_contato)}{p.contatos > 1 ? ` · ${p.contatos} contatos` : ''}</p>
                         </div>
-                        <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => registrar(p)}
-                          className="flex items-center justify-center gap-2 bg-[#25D366] text-[#0b3d1f] border-4 border-black font-black uppercase text-sm min-h-[52px] px-4 shadow-[3px_3px_0_#000] active:translate-y-0.5 active:shadow-none">
-                          <MessageCircle className="w-5 h-5" /> <span className="hidden sm:inline">WhatsApp</span>
-                        </a>
-                        <button onClick={() => !feito && registrar(p)} disabled={feito} title={feito ? 'Já contatado hoje' : 'Marcar como contatado sem abrir o WhatsApp'} aria-label="Marcar como contatado"
-                          className={`w-[52px] min-h-[52px] flex items-center justify-center border-4 border-black active:translate-y-0.5 ${feito ? 'bg-[#1f9d55] text-white' : 'bg-white'}`}>
-                          <Check className="w-5 h-5" />
-                        </button>
-                      </div>
+                        <div className="rm-toolbar">
+                          <a href={link} target="_blank" rel="noopener noreferrer" onClick={() => registrar(p)} className="app-action rm-whatsapp">
+                            <MessageCircle size={20} /> WhatsApp
+                          </a>
+                          <button type="button" onClick={() => registrar(p)} disabled={feito}
+                            aria-label={feito ? 'Já contatado' : 'Marcar como contatado'} className="app-action rm-secondary rm-mark">
+                            <Check size={21} />
+                          </button>
+                        </div>
+                      </article>
                     );
                   })}
-                </div>
-              )}
-            </>
-          )}
-        </main>
+              </>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

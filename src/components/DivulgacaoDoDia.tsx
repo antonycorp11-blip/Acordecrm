@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Check, Flame, Megaphone, ChevronRight } from 'lucide-react';
+import { Check, Flame, Megaphone, ChevronRight, ChevronDown } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
 
@@ -16,7 +16,7 @@ const LINKS: Record<string, string> = {
 };
 const DIAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 
-export function DivulgacaoDoDia({ compacto = false }: { compacto?: boolean }) {
+export function DivulgacaoDoDia({ compacto = false, naMissao = false }: { compacto?: boolean; naMissao?: boolean }) {
   const navigate = useNavigate();
   const [dados, setDados] = useState<Dados | null>(null);
   const [erro, setErro] = useState(false);
@@ -29,7 +29,7 @@ export function DivulgacaoDoDia({ compacto = false }: { compacto?: boolean }) {
   useEffect(() => { carregar(); }, []);
 
   const alternar = async (c: Canal) => {
-    if (!dados) return;
+    if (!dados || salvando) return;
     const feito = !c.feito_em;
     setSalvando(c.id);
     // atualiza na hora; se falhar, volta
@@ -46,6 +46,45 @@ export function DivulgacaoDoDia({ compacto = false }: { compacto?: boolean }) {
       toast.error('Não consegui salvar. Tente de novo.');
     } finally { setSalvando(null); }
   };
+
+  if (naMissao) {
+    const feitos = dados?.canais.filter(c => c.feito_em).length ?? 0;
+    return (
+      <details className="app-panel rm-promo">
+        <summary>
+          <span><strong><Megaphone size={18} /> Divulgação do dia</strong>
+            <span className="app-subtle">{dados ? `${feitos} de ${dados.total} postagens feitas` : erro ? 'Divulgação indisponível' : 'Carregando postagens…'}</span>
+          </span>
+          <ChevronDown className="rm-chevron" size={18} />
+        </summary>
+        <div className="rm-promo-body">
+          {erro && <button type="button" className="app-action rm-secondary" onClick={carregar}>Tentar de novo</button>}
+          {dados?.canais.map(c => (
+            <div className="rm-promo-channel" key={c.id}>
+              <button type="button" onClick={() => alternar(c)} disabled={salvando !== null} aria-pressed={!!c.feito_em}>
+                <span className="rm-promo-check">{c.feito_em && <Check size={16} />}</span>
+                <span><strong>{c.titulo}</strong>
+                  <small>{c.feito_em ? `Postado às ${new Date(c.feito_em).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Cuiaba' })}` : c.dica}</small>
+                </span>
+              </button>
+              {LINKS[c.id] && !c.feito_em && <a href={LINKS[c.id]} target="_blank" rel="noopener noreferrer" aria-label={`Abrir ${c.titulo}`}>Abrir</a>}
+            </div>
+          ))}
+          {dados && (
+            <div className="rm-promo-history" aria-label="Últimos 7 dias">
+              <p className="app-subtle">{dados.sequencia} {dados.sequencia === 1 ? 'dia seguido' : 'dias seguidos'}</p>
+              <div>{dados.semana.map(d => (
+                <span key={d.dia} data-completo={d.feitos >= dados.total}
+                  aria-current={d.dia === dados.hoje ? 'date' : undefined} title={`${d.dia} · ${d.feitos}/${dados.total}`}>
+                  {DIAS[new Date(`${d.dia}T12:00:00Z`).getUTCDay()]}
+                </span>
+              ))}</div>
+            </div>
+          )}
+        </div>
+      </details>
+    );
+  }
 
   if (erro) return null;
   if (!dados) return <div className="bg-[#fff8f6] border-4 border-black p-4 font-black uppercase text-sm text-[#1a0f0a]">Carregando divulgação...</div>;
