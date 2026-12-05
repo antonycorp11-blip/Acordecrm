@@ -31,11 +31,13 @@ const MODELOS: Record<string, Modelo[]> = {
     { titulo: 'Amigos e família', texto: '{saudacao}, {nome}! Música fica ainda melhor com amigos 🎸 Indique amigos ou familiares para o Studio Acorde: cada um que se matricular dá *R$ 15 de desconto* na sua mensalidade. Link para cadastro: {link}' }
   ],
   missao_1: [
+    { titulo: 'Você ganhou uma aula', texto: '{saudacao}! Aqui é do Studio Acorde 🎶 Você ganhou uma aula gratuita de música! 🎁 É só responder esta mensagem que eu agendo o melhor dia e horário para você.' },
     { titulo: 'Retomar conversa', texto: '{saudacao}! Aqui é do Studio Acorde 🎶 Há um tempo você conversou com a gente sobre aulas de música. Abrimos novos horários e a aula experimental continua gratuita. Quer que eu te mande os horários livres?' },
     { titulo: 'Curta', texto: '{saudacao}! Tudo bem? Aqui é do Studio Acorde 🎶 Ainda tem vontade de aprender música? Temos horários novos essa semana.' },
     { titulo: 'Família', texto: '{saudacao}! Aqui é do Studio Acorde 🎶 Você já falou com a gente sobre aulas de música, para você ou para alguém da família. Ainda faz sentido? Posso te mandar horários e valores.' }
   ],
   missao_2: [
+    { titulo: 'Sua aula ainda vale', texto: '{saudacao}! Passando só para avisar que a sua aula gratuita no Studio Acorde continua guardada 🎁 Responda aqui com o melhor dia e horário que eu agendo para você.' },
     { titulo: 'Segunda tentativa', texto: '{saudacao}! Passando só mais uma vez 😊 Se ainda quiser conhecer o Studio Acorde, a aula experimental é gratuita e sem compromisso. É só responder com um 👍 que eu te mando os horários.' },
     { titulo: 'Despedida leve', texto: '{saudacao}! Não quero incomodar 😊 Se um dia quiser aprender música, o Studio Acorde está de portas abertas. Fica o convite para uma aula experimental gratuita 🎶' }
   ],
