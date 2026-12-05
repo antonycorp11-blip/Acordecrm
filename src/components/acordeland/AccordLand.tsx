@@ -208,6 +208,8 @@ import {
 } from './telao';
 import { ModalRanking } from './ModalRanking';
 import { ModalArena } from './ModalArena';
+import type { EstadoHudColiseu } from './LutaColiseu';
+import { COLISEU_SOLIDO, montarColiseu } from './coliseu';
 import { CHAVE_APELIDO, ModalNovoNome, buscarApelidoServidor, lerApelidoLocal } from './ModalNovoNome';
 import { registrarPerfilArena, type FotoArena } from './arena';
 import { HudAccordLand, type BannerRegiao, type LotePertoHud, type PortalPertoHud } from './HudAccordLand';
@@ -623,6 +625,10 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const [carregandoRanking, setCarregandoRanking] = useState(true);
   const [abrirRanking, setAbrirRanking] = useState(false);
   const [abrirArena, setAbrirArena] = useState(false);
+  const [arenaAtiva, setArenaAtiva] = useState(false);
+  const arenaAtivaRef = useRef(false);
+  arenaAtivaRef.current = arenaAtiva;
+  const [hudArena, setHudArena] = useState<EstadoHudColiseu | null>(null);
   const [abrirEventos, setAbrirEventos] = useState(false);
   const [goldHud, setGoldHud] = useState<{ seg: number; moedas: number } | null>(null);
   const [resumoGold, setResumoGold] = useState<ResumoGold | null>(null);
@@ -693,6 +699,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const teclas = useRef<Record<string, boolean>>({});
   const comandos = useRef<{
     entrar: (p: Predio) => void;
+    entrarColiseu: () => void;
+    voltarColiseu: () => void;
     usarPortal: () => void;
     salvarPos: () => void;
     ganhar: (xp: number, coins: number) => void;
@@ -725,6 +733,15 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     equiparCosmetico: (item: ItemCosmetico) => void;
     enviarChat: (texto: string, soGrupo: boolean) => boolean;
   } | null>(null);
+  useEffect(() => {
+    if (retrato && arenaAtiva) {
+      comandos.current?.voltarColiseu();
+      arenaAtivaRef.current = false;
+      setArenaAtiva(false);
+      setAbrirArena(false);
+      setHudArena(null);
+    }
+  }, [retrato, arenaAtiva]);
   const modoConstruirRef = useRef(false);
   modoConstruirRef.current = modoConstruir;
   const ferramentaRef = useRef<FerramentaConstrucao>('parede_madeira');
@@ -1034,6 +1051,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     const irPara = (id: string, loteCasa?: LoteServidor) => {
       if (id === 'vila') {
         Object.assign(cena, { id: 'vila', mapa: vila.canvas, solido: vila.solido, w: MW, h: MH });
+      } else if (id === 'coliseu') {
+        Object.assign(cena, { id, mapa: montarColiseu(), solido: COLISEU_SOLIDO, w: 30, h: 17 });
       } else if (ehLand(id)) {
         const l = LANDS[id];
         const m = montarLandCached(id);
@@ -3778,6 +3797,30 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         enviar(performance.now(), true);
         atualizarHudAgora();
       },
+      entrarColiseu: () => {
+        irPara('coliseu');
+        p.x = 130;
+        p.y = 205;
+        p.dir = 3;
+        limparEfeitosCena();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+      },
+      voltarColiseu: () => {
+        const predio = PREDIOS.find(pr => pr.id === 'arena');
+        if (!predio) return;
+        const porta = portaDe(predio);
+        irPara('vila');
+        p.x = porta.x;
+        p.y = porta.y + 22;
+        p.dir = 0;
+        p.hp = statusComArma().hpMax;
+        trocaCenaCd = 0.85;
+        limparEfeitosCena();
+        salvarPos();
+        enviar(performance.now(), true);
+        atualizarHudAgora();
+      },
       usarPortal: () => {
         if (trocaCenaCd > 0) return;
         const agora = performance.now();
@@ -4201,6 +4244,11 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     mostrarTransicaoRef.current('Accord Land · Vila Musical', '#ffcc22');
     let ultimo = performance.now(), acHud = 0, raf = 0, distAndada = 0, ultimoTutorialAndar = 0, tutorialSkill2Usada = false;
     const loop = (agora: number) => {
+      if (arenaAtivaRef.current) {
+        ultimo = agora;
+        raf = requestAnimationFrame(loop);
+        return;
+      }
       const dt = Math.min(.05, (agora - ultimo) / 1000); ultimo = agora;
       atualizarRaid(agora);
       const cicloReal = obterCicloDiaNoite();
@@ -6297,8 +6345,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
       return;
     }
     if (n.acao === 'armaria') { setAbrirArmaria(true); emitirAcaoTutorial('abrir_armaria'); return; }
-    // Coliseu bloqueado: em reforma (vai virar cena com o mesmo controle do mapa)
-    if (n.acao === 'arena') { mostrarAviso('O Coliseu está em reforma. Volta em breve, bem melhor!'); return; }
+    if (n.acao === 'arena') { setAbrirArena(true); return; }
     if (n.acao === 'eventos') { setAbrirEventos(true); return; }
     if (n.acao === 'moveis') { setAbrirMoveis('loja'); return; }
     if (n.acao === 'loja_visual') {
@@ -6537,7 +6584,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
   const perfilArenaJson = JSON.stringify(perfilArena);
   // (sem hook aqui: este trecho vem depois de um return antecipado; o envio é feito pelo intervalo lá em cima)
   perfilArenaRef.current = salvo && meuIdArena ? { json: perfilArenaJson, id: meuIdArena } : null;
-  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || abrirArena || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse || guias.menuAberto;
+  const modalAberto = abrirMenu || abrirMissoes || perguntaQuiz !== null || npcHistoriaAberto !== null || abrirAtributos || abrirRanking || (abrirArena && !arenaAtiva) || abrirEventos || abaSalaMagias !== null || abrirArmaria || abrirLojaVisual || abrirChat || abrirGrupo || precisaEscolherClasse || guias.menuAberto;
   const alternarQualidade = () => {
     const q: Qualidade = qualidade === 'leve' ? 'bonito' : 'leve';
     localStorage.setItem(CHAVE_QUAL, q);
@@ -6549,7 +6596,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
     <div className={raiz} style={estiloRaiz}>
       <canvas
         ref={canvasRef}
-        onPointerDown={e => comandos.current?.toqueCanvas(e.clientX, e.clientY)}
+        onPointerDown={e => { if (!arenaAtiva) comandos.current?.toqueCanvas(e.clientX, e.clientY); }}
         className="absolute inset-0 w-full h-full"
         style={{ imageRendering: 'pixelated' }}
       />
@@ -6577,8 +6624,8 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         </div>
       ))}
 
-      {!criando && !retrato && <FeedRecompensas />}
-      {!criando && !retrato && montarias.length > 0 && (
+      {!criando && !retrato && !arenaAtiva && <FeedRecompensas />}
+      {!criando && !retrato && !arenaAtiva && montarias.length > 0 && (
         <div className="absolute top-16 right-2 z-20 flex gap-1 rounded-xl bg-[#21152c]/90 border border-[#c4b5fd]/50 p-1">
           {montarias.map(id => <button key={id} type="button" title={MONTARIAS[id].descricao} onClick={() => {
             const proxima = montariaAtiva === id ? null : id;
@@ -6590,7 +6637,7 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
           </button>)}
         </div>
       )}
-      {!criando && !retrato && (
+      {!criando && !retrato && !arenaAtiva && (
         <MiniMapa
           obterEstado={obterMiniEstado}
           nomeCena={(id: string) => id === 'vila' ? 'Cidade' : (LANDS as Record<string, { nome: string }>)[id]?.nome || SALAS[id]?.nome || (id.startsWith('casa_') ? 'Dentro de uma casa' : 'Accord Land')}
@@ -6607,15 +6654,15 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         xpMax={xpMax}
         coins={hud.coins}
         clavesDouradas={hud.clavesDouradas}
-        hp={hud.hp}
-        hpMax={hud.hpMax}
-        cd1={hud.cd1}
-        cd2={hud.cd2}
-        cdDash={hud.cdDash}
-        cena={hud.cena}
+        hp={arenaAtiva && hudArena ? hudArena.hp : hud.hp}
+        hpMax={arenaAtiva && hudArena ? hudArena.hpMax : hud.hpMax}
+        cd1={arenaAtiva && hudArena ? hudArena.cd1 : hud.cd1}
+        cd2={arenaAtiva && hudArena ? hudArena.cd2 : hud.cd2}
+        cdDash={arenaAtiva && hudArena ? hudArena.cdDash : hud.cdDash}
+        cena={arenaAtiva ? 'coliseu' : hud.cena}
         horaTxt={hud.horaTxt}
         ehNoite={hud.ehNoite}
-        zonaSegura={hud.zonaSegura}
+        zonaSegura={arenaAtiva ? false : hud.zonaSegura}
         atributos={hud.atributos}
         pontosLivres={hud.pontosLivres}
         buffVel={hud.buffVel}
@@ -6632,25 +6679,25 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         pendentesMissoes={pendentesMissoes}
         membrosGrupo={membrosGrupo}
         conviteGrupo={conviteGrupo}
-        bossHud={bossHud}
+        bossHud={arenaAtiva ? null : bossHud}
         agenda={agenda}
         estrelasBoss={hud.estrelasBoss}
-        porta={porta}
-        portalPerto={portalPerto}
-        lotePerto={lotePerto}
+        porta={arenaAtiva ? null : porta}
+        portalPerto={arenaAtiva ? null : portalPerto}
+        lotePerto={arenaAtiva ? null : lotePerto}
         recursos={hud.recursos}
         modoConstruir={modoConstruir}
-        npc={npc}
-        telaoPerto={telaoPerto}
-        bannerRegiao={bannerRegiao}
-        toastMissao={toastMissao}
-        aviso={aviso}
+        npc={arenaAtiva ? null : npc}
+        telaoPerto={arenaAtiva ? null : telaoPerto}
+        bannerRegiao={arenaAtiva ? null : bannerRegiao}
+        toastMissao={arenaAtiva ? '' : toastMissao}
+        aviso={arenaAtiva ? '' : aviso}
         modalAberto={modalAberto}
         abrirMenu={abrirMenu}
         segurar={segurar}
-        onToggleMenu={() => setAbrirMenu(v => !v)}
+        onToggleMenu={() => { if (!arenaAtiva) setAbrirMenu(v => !v); }}
         onFecharMenu={() => setAbrirMenu(false)}
-        onAbrirMissoes={() => { setAbrirMissoes(true); emitirAcaoTutorial('abrir_missoes'); }}
+        onAbrirMissoes={() => { if (!arenaAtiva) { setAbrirMissoes(true); emitirAcaoTutorial('abrir_missoes'); } }}
         onAbrirTutoriais={() => { guias.pular(); guias.setMenuAberto(true); }}
         onAbrirGrupo={() => { setAbrirGrupo(true); emitirAcaoTutorial('abrir_grupo'); }}
         onAbrirAtributos={() => { setAbrirAtributos(true); emitirAcaoTutorial('abrir_atributos'); }}
@@ -6794,6 +6841,13 @@ export default function AccordLand({ nomeJogador: nomeEscola, instrumento, onSai
         ranking={rankings.poder}
         meuId={meuIdArena}
         perfil={perfilArena}
+        canvas={canvasRef}
+        joy={joy}
+        botoes={botoes}
+        teclas={teclas}
+        onEstadoLuta={setHudArena}
+        onIniciarLuta={() => { botoes.current = { atacar: false, skill1: false, skill2: false, dash: false }; setHudArena(null); arenaAtivaRef.current = true; comandos.current?.entrarColiseu(); setArenaAtiva(true); }}
+        onFimLuta={() => { comandos.current?.voltarColiseu(); arenaAtivaRef.current = false; setArenaAtiva(false); setHudArena(null); }}
         onMoedas={q => comandos.current?.ganhar(0, q)}
         onMontaria={id => { if (concederMontaria(id)) mostrarAviso(`Montaria rara: ${MONTARIAS[id].nome}. ${MONTARIAS[id].descricao}`); }}
         onRanking={() => { setAbrirArena(false); setAbaRanking('arena'); setAbrirRanking(true); }}

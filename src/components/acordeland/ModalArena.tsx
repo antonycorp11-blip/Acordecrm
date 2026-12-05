@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { Icone } from './Icone';
 import { abrirBauArena, buscarArena, duelarArena, registrarPerfilArena, type DadosArena, type FotoArena, type JogadorArena, type ResultadoArena } from './arena';
-import { LutaColiseu } from './LutaColiseu';
+import { LutaColiseu, type EstadoHudColiseu } from './LutaColiseu';
 import { desenharArmaNaMao, desenharBoneco } from './desenho';
 import type { ClasseId } from './classes';
 import type { ItemRanking } from './ranking';
@@ -18,8 +18,14 @@ function Retrato({ jogador }: { jogador: JogadorArena }) {
   }, [jogador]);
   return <canvas ref={ref} width={72} height={88} className="w-16 h-20 shrink-0 rounded-lg border border-amber-300/30" style={{ imageRendering: 'pixelated' }} />;
 }
-export function ModalArena({ ranking, meuId, perfil, onMoedas, onMontaria, onRanking, onFechar }: {
+export function ModalArena({ ranking, meuId, perfil, canvas, joy, botoes, teclas, onEstadoLuta, onIniciarLuta, onFimLuta, onMoedas, onMontaria, onRanking, onFechar }: {
   ranking: ItemRanking[]; meuId: string; perfil: FotoArena;
+  canvas: RefObject<HTMLCanvasElement | null>;
+  joy: RefObject<{ dx: number; dy: number }>;
+  botoes: RefObject<{ atacar: boolean; skill1: boolean; skill2: boolean; dash: boolean }>;
+  teclas: RefObject<Record<string, boolean>>;
+  onEstadoLuta: (estado: EstadoHudColiseu) => void;
+  onIniciarLuta: () => void; onFimLuta: () => void;
   onMoedas: (qtd: number) => void; onMontaria: (id: MontariaId) => void;
   onRanking: () => void; onFechar: () => void;
 }) {
@@ -34,6 +40,7 @@ export function ModalArena({ ranking, meuId, perfil, onMoedas, onMontaria, onRan
   const terminar = async (venceu: boolean) => {
     if (!alvo || !dados) return;
     const sombra = alvo, estado = dados;
+    onFimLuta();
     setAlvo(null);
     setOcupado(true);
     try { const r = await duelarArena(sombra, venceu, eu, estado.local); setResultado(r); await recarregar(); }
@@ -51,7 +58,7 @@ export function ModalArena({ ranking, meuId, perfil, onMoedas, onMontaria, onRan
     } catch (e) { setAviso(e instanceof Error ? e.message : 'Baú indisponível'); }
     finally { setOcupado(false); }
   };
-  return <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2" onClick={onFechar}>
+  return <><div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-2" style={{ display: alvo ? 'none' : undefined }} onClick={onFechar}>
     <div className="w-full max-w-4xl max-h-[94vh] overflow-y-auto rounded-2xl border-2 border-amber-600 bg-[#211c29] text-white p-3" onClick={e => e.stopPropagation()} style={{ touchAction: 'pan-y' }}>
       <div className="flex justify-between items-center gap-2"><h2 className="font-black text-lg"><Icone n="trofeu" /> Coliseu dos Compassos</h2><button className="px-3 py-1 bg-white/10 rounded-lg" onClick={onFechar}>Fechar</button></div>
       <p className="text-xs text-amber-100 mt-1">Mestre do Compasso: no 4/4, o pulso marca quatro tempos. Ataque no momento certo e use suas duas técnicas para vencer a sombra.</p>
@@ -64,11 +71,12 @@ export function ModalArena({ ranking, meuId, perfil, onMoedas, onMontaria, onRan
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-3 max-h-[47vh] overflow-y-auto">
         {dados?.jogadores.filter(j => j.id !== dados.meuId).map(j => <div key={j.id} className="flex gap-2 rounded-xl border border-amber-300/25 bg-[#342b3d] p-2">
           <Retrato jogador={j} />
-          <div className="min-w-0 flex-1"><b className="block truncate text-sm">{j.nome}</b><p className="text-[11px] text-amber-100">Nível {j.nivel} · {j.classe} · poder {j.poder.toLocaleString('pt-BR')}</p><p className="text-[11px]">{j.pontos} pontos nesta semana</p><button disabled={ocupado || (dados?.desafiosHoje || 0) >= 5} onClick={() => { setResultado(null); setAviso(''); setAlvo(j); }} className="mt-2 px-3 py-1.5 rounded-lg bg-amber-400 text-[#211c29] text-xs font-black disabled:opacity-40">Desafiar</button></div>
+          <div className="min-w-0 flex-1"><b className="block truncate text-sm">{j.nome}</b><p className="text-[11px] text-amber-100">Nível {j.nivel} · {j.classe} · poder {j.poder.toLocaleString('pt-BR')}</p><p className="text-[11px]">{j.pontos} pontos nesta semana</p><button disabled={ocupado || (dados?.desafiosHoje || 0) >= 5} onClick={() => { setResultado(null); setAviso(''); onIniciarLuta(); setAlvo(j); }} className="mt-2 px-3 py-1.5 rounded-lg bg-amber-400 text-[#211c29] text-xs font-black disabled:opacity-40">Desafiar</button></div>
         </div>)}
       </div>
       {dados && dados.jogadores.length <= 1 && <p className="text-sm mt-3">Outros músicos aparecerão aqui quando entrarem no jogo.</p>}
     </div>
-    {alvo && <LutaColiseu eu={eu} sombra={alvo} onTerminar={terminar} />}
-  </div>;
+  </div>
+    {alvo && <LutaColiseu eu={eu} sombra={alvo} canvas={canvas} joy={joy} botoes={botoes} teclas={teclas} onEstado={onEstadoLuta} onTerminar={terminar} />}
+  </>;
 }

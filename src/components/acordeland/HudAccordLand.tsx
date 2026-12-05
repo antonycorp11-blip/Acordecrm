@@ -342,7 +342,7 @@ export function HudAccordLand({
   const naVila = cena === 'vila';
   const landAtual = obterLand(cena);
   const naSala = !naVila && !landAtual;
-  const emCombate = naVila || Boolean(landAtual);
+  const emCombate = naVila || Boolean(landAtual) || cena === 'coliseu';
   const hpPct = Math.max(0, Math.min(100, (hp / Math.max(1, hpMax)) * 100));
   const xpPct = Math.max(0, Math.min(100, (xp / Math.max(1, xpMax)) * 100));
 
@@ -591,7 +591,7 @@ export function HudAccordLand({
             </div>
           ) : (
             <div className="bg-[#140e0b]/75 backdrop-blur-md border border-white/15 rounded-full px-3 h-8 flex items-center gap-1.5 text-xs font-extrabold text-white/95 shadow max-w-[180px]">
-              <span className="truncate">{SALAS[cena]?.nome || 'Sala'}</span>
+              <span className="truncate">{cena === 'coliseu' ? 'Coliseu dos Compassos' : SALAS[cena]?.nome || 'Sala'}</span>
             </div>
           )}
           </div>
@@ -929,7 +929,7 @@ export function HudAccordLand({
                 {lotePerto.portaPronta && onEntrarCasa && <button type="button" onClick={() => onEntrarCasa(lotePerto.idx)} className="pointer-events-auto px-3 h-10 rounded-full bg-sky-500 text-white font-black text-xs shadow">Entrar na casa de {lotePerto.donoNome || 'Morador'}</button>}
               </div>
             )
-          ) : naSala ? (
+          ) : naSala && cena !== 'coliseu' ? (
             <div className="px-3 py-1 rounded-full bg-[#140e0b]/65 backdrop-blur-sm border border-white/10 text-[11px] font-semibold text-white/85 whitespace-nowrap">
               {cena.startsWith('casa_') ? 'Casa no Bosque das Cordas · saia pela porta de baixo' : 'Fale com os personagens · saia pela porta de baixo'}
             </div>
