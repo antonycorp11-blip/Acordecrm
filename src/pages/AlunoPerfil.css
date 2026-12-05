@@ -1,0 +1,28 @@
+.perfil-empty { gap: 8px; min-height: 300px; color: var(--app-text); }
+.perfil-header { display: grid; gap: 16px; }
+.perfil-header > button { justify-self: start; }
+.perfil-identidade { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; gap: 16px; }
+.perfil-avatar { display: grid; place-items: center; position: relative; width: 88px; height: 88px; border-radius: 12px; background: var(--app-alt); color: var(--crm-accent-text); font-weight: 900; font-size: 2rem; overflow: hidden; }
+.perfil-avatar input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.perfil-avatar:focus-within { outline: 2px solid var(--crm-accent-text); outline-offset: 2px; }
+.perfil-avatar-label { position: absolute; inset: auto 0 0; padding: 3px; background: #261812; color: #fff8f6; font-size: .72rem; text-align: center; }
+.perfil-contato { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: .875rem; font-weight: 700; }
+.perfil-tabs { padding: 10px var(--crm-gutter); border-bottom: 1px solid var(--crm-line); }
+.perfil-info { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(245px, 1fr); gap: 16px; }
+.perfil-secao { padding: clamp(12px, 2.5vw, 20px); overflow-wrap: anywhere; }
+.perfil-secao-titulo { border-bottom: 1px solid var(--crm-line); padding-bottom: 8px; margin-bottom: 12px; }
+.perfil-contrato-ok { border-left: 4px solid var(--crm-ok); }
+.perfil-contrato-pendente { border-left: 4px solid var(--crm-brand); }
+.perfil-secao-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--crm-line); padding-bottom: 12px; }
+@media (max-width: 1050px) {
+  .perfil-identidade { grid-template-columns: auto minmax(0, 1fr); }
+  .perfil-acoes { grid-column: 1 / -1; }
+}
+@media (max-width: 680px) {
+  .perfil-info { grid-template-columns: 1fr; }
+  .perfil-avatar { width: 70px; height: 70px; }
+}
+.perfil-calendarios { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.perfil-mes-scroll { max-width: 100%; overflow-x: auto; }
+.perfil-mes { min-width: 360px; display: grid; gap: 4px; }
+.perfil-dia { width: 100%; border-radius: 6px; }

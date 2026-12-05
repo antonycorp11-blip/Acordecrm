@@ -1,0 +1,9 @@
+.professores-body { display: grid; gap: 16px; }
+.professores-search { max-width: 540px; }
+.professores-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
+.professor-card { display: flex; flex-direction: column; padding: clamp(12px, 2.5vw, 20px); }
+.professor-avatar { flex: 0 0 54px; height: 54px; display: grid; place-items: center; border-radius: 9px; }
+.professor-avatar span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #261812; color: #fff8f6; font-weight: 800; }
+.professor-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--crm-line); }
+.professor-status { text-transform: capitalize; }
+.professor-status[data-status='ativo'] { background: #d9f2e4; color: #145638; }

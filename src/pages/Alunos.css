@@ -1,0 +1,44 @@
+.alunos-body { display: grid; gap: 16px; }
+.alunos-toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.alunos-toolbar .crm-search { flex: 1 1 250px; }
+.alunos-list { display: grid; gap: 10px; }
+.aluno-row {
+  display: grid;
+  grid-template-columns: minmax(180px, 1.2fr) minmax(140px, 1fr) minmax(120px, .85fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px;
+}
+.aluno-identidade { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.aluno-avatar {
+  display: grid;
+  place-items: center;
+  flex: 0 0 54px;
+  height: 54px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: var(--app-alt);
+  color: var(--crm-accent-text);
+  font-size: 1.35rem;
+  font-weight: 800;
+}
+.aluno-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.aluno-nome { display: flex; align-items: center; gap: 6px; font-weight: 800; overflow-wrap: anywhere; }
+.aluno-nome span { flex: none; color: var(--crm-ok); }
+.aluno-nome:hover { text-decoration: underline; }
+.aluno-identidade p, .aluno-contato, .aluno-curso { min-width: 0; font-size: .875rem; }
+.aluno-contato p, .aluno-curso > span { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.aluno-curso > span + span, .aluno-contato > p + p { margin-top: 4px; }
+.aluno-row svg { flex-shrink: 0; }
+.aluno-curso .aluno-status { display: inline-flex; text-transform: capitalize; }
+.aluno-status[data-status='ativo'] { background: #d9f2e4; color: #145638; }
+.aluno-acoes { justify-content: flex-end; }
+.alunos-empty { display: grid; place-items: center; gap: 10px; padding: 24px; text-align: center; }
+
+@media (max-width: 950px) {
+  .aluno-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 465px) {
+  .aluno-identidade, .aluno-contato { grid-column: 1 / -1; }
+  .aluno-row { gap: 9px; }
+}

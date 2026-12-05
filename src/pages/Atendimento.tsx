@@ -9,244 +9,134 @@ import {
   ArrowRight, 
   CheckCircle2, 
   Music, 
-  Filter, 
   Users, 
   ChevronRight, 
-  MoreVertical, 
   X, 
   Check,
   Save,
   XCircle,
-  AlertTriangle
+  AlertTriangle,
+  ChevronDown, GripVertical, Link2, Megaphone, Pencil, UserPlus
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
 import { WeeklyCalendar } from '../components/calendar/WeeklyCalendar';
-import { DndContext, useSensor, useSensors, PointerSensor, TouchSensor, DragOverlay } from '@dnd-kit/core';
+import { DndContext, useSensor, useSensors, PointerSensor, DragOverlay } from '@dnd-kit/core';
 import { useDroppable } from '@dnd-kit/core';
 import { useDraggable } from '@dnd-kit/core';
+import { AlunoModal } from '../components/alunos/AlunoModal';
+import '../styles/crm-pages.css';
+import './Atendimento.css';
 
-// Helper para selecionar os ícones 8-bit fiéis ao Stitch com base no curso/instrumento
-function getStitchIconName(cursoNome: string): string {
-  const t = (cursoNome || '').toLowerCase();
-  if (t.includes('piano') || t.includes('teclado') || t.includes('sintetizador') || t.includes('notas')) return 'piano';
-  if (t.includes('canto') || t.includes('vocal') || t.includes('voz')) return 'mic';
-  if (t.includes('bateria') || t.includes('percussão') || t.includes('ritmo')) return 'album';
-  if (t.includes('guitarra') || t.includes('violão') || t.includes('baixo') || t.includes('ukulele')) return 'music_note';
-  if (t.includes('teoria') || t.includes('partitura')) return 'menu_book';
-  return 'graphic_eq';
-}
-
-// Configuração visual das colunas do Stitch 8-bit
-const STITCH_COLUMNS = [
-  { id: 'em_atendimento', title: 'Novos Leads / Atendimento', bgHeader: 'bg-[#ff6b00] text-white', rotate: '-rotate-1', shadow: 'shadow-[6px_6px_0_#170b06]' },
-  { id: 'nao_responde', title: 'Não Responde', bgHeader: 'bg-[#5b443b] text-[#feccba]', rotate: 'rotate-1', shadow: 'shadow-[6px_6px_0_#170b06]' },
-  { id: 'aula_marcada', title: 'Experimental Marcada', bgHeader: 'bg-[#41312a] text-[#ffb693]', rotate: '-rotate-1', shadow: 'shadow-[6px_6px_0_#170b06]' },
-  { id: 'sem_interesse', title: 'Sem Interesse', bgHeader: 'bg-[#3d2d26] text-[#e2bfb0]', rotate: 'rotate-2', shadow: 'shadow-[6px_6px_0_#170b06]' },
-  { id: 'finalizado', title: 'Matriculado / Encerrado', bgHeader: 'bg-[#261812] text-[#8e7164]', rotate: 'rotate-1', shadow: 'shadow-[6px_6px_0_#170b06]' },
+const STATUS = [
+  { id: 'em_atendimento', title: 'Em atendimento' },
+  { id: 'nao_responde', title: 'Não respondeu' },
+  { id: 'aula_marcada', title: 'Aula marcada' },
+  { id: 'sem_interesse', title: 'Sem interesse' },
+  { id: 'finalizado', title: 'Encerrado' },
+  { id: 'matriculado', title: 'Matriculado' },
 ];
 
-// Componente de coluna droppable do Kanban
-function DroppableColumn({ id, title, leads, bgHeader, rotate, shadow, children }: any) {
-  const { setNodeRef } = useDroppable({ id });
+const ORIGENS = {
+  trafego_pago: 'Tráfego pago',
+  instagram: 'Instagram',
+  google: 'Google',
+  indicacao: 'Indicação',
+  outros: 'Outros',
+} as Record<string, string>;
 
+const statusDoLead = (status?: string) => !status || status === 'iniciado' ? 'em_atendimento' : status;
+
+function DroppableColumn({ id, title, total, children }: { id: string; title: string; total: number; children: React.ReactNode }) {
+  const { setNodeRef, isOver } = useDroppable({ id });
   return (
-    <div 
-      ref={setNodeRef} 
-      className="flex-1 min-w-[290px] bg-[#2b1c16]/90 backdrop-blur-sm border-3 border-[#ffb693] p-4 shadow-[8px_8px_0_#170b06] flex flex-col gap-4 min-h-[540px] rounded-sm relative z-10"
-    >
-      {/* Header Estilo Badge Retro Stitch */}
-      <div className={`${bgHeader} ${rotate} ${shadow} px-4 py-3 border-3 border-black flex items-center justify-between transition-transform hover:rotate-0`}>
-        <h3 className="text-xs font-black uppercase tracking-tight italic font-['Space_Grotesk'] flex items-center gap-2">
-          <span className="w-2 h-2 bg-white inline-block animate-pulse"></span>
-          {title}
-        </h3>
-        <span className="bg-black text-white text-[10px] px-2 py-0.5 border border-white font-black shadow-[2px_2px_0_#000] font-['Space_Mono']">
-          {leads.length}
-        </span>
-      </div>
-
-      <div className="flex-1 flex flex-col gap-3.5 overflow-y-auto max-h-[62vh] custom-scrollbar pr-1">
-        {children}
-        {leads.length === 0 && (
-          <div className="flex-1 border-3 border-dashed border-[#ffb693]/20 p-8 flex flex-col items-center justify-center min-h-[160px] bg-[#170b06]/40 text-center">
-            <span className="material-symbols-outlined text-3xl text-[#e2bfb0]/20 mb-2">drag_indicator</span>
-            <p className="text-[9px] font-black text-[#e2bfb0]/40 uppercase tracking-widest font-['Space_Mono']">
-              Arraste Leads aqui
-            </p>
-          </div>
-        )}
-      </div>
-    </div>
+    <section ref={setNodeRef} className="crm-card lead-column" data-over={isOver}>
+      <h2><span className="crm-badge lead-status" data-status={id}>{title}</span><span>{total}</span></h2>
+      {children}
+      {total === 0 && <p className="crm-muted">Arraste um lead para cá</p>}
+    </section>
   );
 }
 
-// Componente do Card do Kanban (Fiel ao Design Stitch 8-Bit)
-function CardVisual({ lead, cursos, onEdit, onMove, onAgendarExp, dragProps, isOverlay }: any) {
-  if (!lead) return null;
+function CardVisual({ lead, cursos, onEdit, onMove, onAgendarExp, onMatricular, dragHandle, isOverlay }: any) {
   const [expanded, setExpanded] = useState(false);
-  const phoneClean = (lead.telefone || '').replace(/\D/g, '');
-  const courseObj = cursos.find((c: any) => c.id === lead.interesse_curso_id || String(c.id) === String(lead.interesse_curso_id));
-  const courseName = courseObj?.nome || 'CURSO INDEFINIDO';
-  const iconName = getStitchIconName(courseName);
+  if (!lead) return null;
 
-  const origensMap: Record<string, string> = {
-    trafego_pago: 'Tráfego Pago',
-    instagram: 'Instagram',
-    google: 'Google',
-    indicacao: 'Indicação',
-    outros: 'Outros'
-  };
-  const origemLabel = lead.origem ? origensMap[lead.origem] || lead.origem : null;
+  const phone = (lead.telefone || '').replace(/\D/g, '');
+  const phoneWithCountry = phone.startsWith('55') && phone.length > 11 ? phone : `55${phone}`;
+  const curso = cursos.find((c: any) => String(c.id) === String(lead.interesse_curso_id));
+  const status = statusDoLead(lead.status);
 
   return (
-    <div
-      {...dragProps}
-      className={`bg-[#f8ddd2] text-[#1d100a] border-3 border-black p-4 shadow-[6px_6px_0_#ffb693] relative flex flex-col gap-2.5 group transition-all duration-150 select-none ${
-        isOverlay ? 'shadow-[10px_10px_0_#ff6b00] border-dashed border-[#ff6b00] rotate-2 scale-95 opacity-90 z-[9999]' : 'hover:-translate-y-1 hover:shadow-[8px_8px_0_#ff6b00]'
-      }`}
-    >
-      {/* Top badges & Icon */}
-      <div className="flex justify-between items-start gap-2">
-        <div className="flex flex-wrap gap-1.5 items-center">
-          <span className="text-[8px] font-black bg-[#ff6b00] text-white px-2 py-0.5 border border-black uppercase tracking-tighter shrink-0 font-['Space_Mono'] shadow-[1px_1px_0_#000]">
-            {courseName}
-          </span>
-          {origemLabel && (
-            <span className="text-[7px] font-black bg-[#2b1c16] text-[#ffb693] px-1.5 py-0.5 border border-black uppercase tracking-tighter shrink-0 font-['Space_Mono']">
-              {origemLabel}
-            </span>
-          )}
-        </div>
-        <span className="material-symbols-outlined text-xl text-[#ff6b00] shrink-0" style={{ fontVariationSettings: "'FILL' 1" }}>
-          {iconName}
-        </span>
-      </div>
-
-      {/* Title & Phone */}
-      <div className="flex justify-between items-center gap-2">
+    <article className="crm-card lead-card" data-overlay={isOverlay}>
+      <div className="lead-card-top">
         <div>
-          <h4 className="font-black text-[#1d100a] uppercase italic text-sm leading-tight font-['Space_Grotesk']">
-            {lead.nome || <span className="italic opacity-50 font-normal lowercase">sem nome</span>}
-          </h4>
-          <p className="text-[9px] font-black text-[#7a5446] font-['Space_Mono'] flex items-center gap-1 mt-0.5">
-            <Phone className="w-3 h-3 text-[#ff6b00]" /> {lead.telefone || 'Sem Telefone'}
-          </p>
+          <h3>{lead.nome || 'Sem nome'}</h3>
+          <p className="crm-muted"><Phone size={15} aria-hidden="true" /> {lead.telefone || 'Sem telefone'}</p>
         </div>
+        {dragHandle}
+      </div>
+      <div className="lead-badges">
+        <span className="crm-badge lead-status" data-status={status}>{STATUS.find(s => s.id === status)?.title || status}</span>
+        <span className="crm-badge lead-detail"><Music size={14} aria-hidden="true" />{curso?.nome || 'Sem instrumento'}</span>
+        <span className="crm-badge lead-detail">{ORIGENS[lead.origem] || lead.origem || 'Sem origem'}</span>
       </div>
 
-      {/* Quick Actions Row (Stitch Style) */}
-      <div className="flex items-center gap-2 mt-1">
-        {phoneClean && (
-          <button
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              const msg = `Olá ${lead.nome || ''}! Tudo bem? Falo do Studio Acorde. 😊`;
-              window.open(`https://api.whatsapp.com/send?phone=55${phoneClean}&text=${encodeURIComponent(msg)}`, '_blank');
-            }}
-            title="Chamar no WhatsApp"
-            className="flex-1 border-2 border-black bg-[#25d366] text-black py-1.5 font-black text-[9px] uppercase font-['Space_Mono'] flex items-center justify-center gap-1 shadow-[2px_2px_0_#000] hover:bg-[#20bd5a] active:translate-y-0.5 active:shadow-none cursor-pointer"
-          >
-            <MessageCircle className="w-3.5 h-3.5" /> CHAT
-          </button>
+      <div className="crm-actions lead-actions">
+        {phone && (
+          <a className="crm-button lead-whatsapp" target="_blank" rel="noopener noreferrer"
+            href={`https://api.whatsapp.com/send?phone=${phoneWithCountry}&text=${encodeURIComponent(`Olá ${lead.nome || ''}! Tudo bem? Falo do Studio Acorde. 😊`)}`}>
+            <MessageCircle size={17} /> WhatsApp
+          </a>
         )}
-
-        {lead.status !== 'matriculado' && (
-          <button
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => {
-              e.stopPropagation();
-              onAgendarExp(lead);
-            }}
-            title="Agendar Experimental"
-            className="flex-1 border-2 border-black bg-[#ff6b00] text-white py-1.5 font-black text-[9px] uppercase font-['Space_Mono'] flex items-center justify-center gap-1 shadow-[2px_2px_0_#000] hover:bg-[#ff8c33] active:translate-y-0.5 active:shadow-none cursor-pointer"
-          >
-            <Calendar className="w-3.5 h-3.5" /> AULA
-          </button>
+        {status !== 'matriculado' && (
+          <>
+            <button type="button" className="crm-button" onClick={() => onAgendarExp(lead)} title="Agendar experimental">
+              <Calendar size={17} /> Marcar aula
+            </button>
+            <button type="button" className="crm-button crm-button-primary" onClick={() => onMatricular(lead)}>
+              <UserPlus size={17} /> Matricular
+            </button>
+          </>
         )}
-
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit(lead);
-          }}
-          title="Editar Lead"
-          className="border-2 border-black bg-white text-black p-1.5 font-black text-[9px] uppercase font-['Space_Mono'] flex items-center justify-center shadow-[2px_2px_0_#000] hover:bg-[#ffeae1] active:translate-y-0.5 active:shadow-none cursor-pointer"
-        >
-          <span className="material-symbols-outlined text-sm">edit</span>
+        <button type="button" className="crm-button" onClick={() => onEdit(lead)} aria-label="Editar lead" title="Editar lead">
+          <Pencil size={17} />
         </button>
-
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={(e) => {
-            e.stopPropagation();
-            setExpanded(!expanded);
-          }}
-          className="border-2 border-black bg-black text-white px-2 py-1.5 font-black text-[9px] uppercase font-['Space_Mono'] flex items-center justify-center shadow-[2px_2px_0_#000] cursor-pointer"
-        >
-          {expanded ? '▲' : '▼'}
+        <button type="button" className="crm-button" aria-label={expanded ? 'Ocultar detalhes' : 'Ver detalhes e status'} aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+          <ChevronDown size={18} className={expanded ? 'rotate-180' : ''} />
         </button>
       </div>
 
-      {/* Expanded details */}
       {expanded && (
-        <div className="mt-2 pt-2 border-t-2 border-black/15 flex flex-col gap-2">
-          {lead.observacoes && (
-            <p className="text-[8.5px] font-bold text-[#261812]/80 bg-[#ffdbcc]/50 p-2 border border-black/20 font-['Space_Mono'] uppercase">
-              {lead.observacoes}
-            </p>
-          )}
-
-          <div className="flex items-center justify-between gap-2 mt-1">
-            <span className="text-[8px] font-black uppercase text-[#5a4136] font-['Space_Mono']">STATUS RÁPIDO:</span>
-            <select
-              onPointerDown={(e) => e.stopPropagation()}
-              value={lead.status === 'iniciado' ? 'em_atendimento' : (lead.status || 'em_atendimento')}
-              onChange={(e) => {
-                e.stopPropagation();
-                onMove(lead.id, e.target.value);
-              }}
-              className="text-[8px] font-black text-black uppercase bg-white border border-black p-1 focus:outline-none cursor-pointer font-['Space_Mono'] shadow-[1px_1px_0_#000]"
-            >
-              <option value="em_atendimento">Em Atendimento</option>
-              <option value="nao_responde">Não Responde</option>
-              <option value="sem_interesse">Sem Interesse</option>
-              <option value="aula_marcada">Aula Marcada</option>
-              <option value="finalizado">Matriculado/Encerrado</option>
+        <div className="lead-expanded">
+          {lead.observacoes && <p>{lead.observacoes}</p>}
+          <label>
+            Alterar status
+            <select className="crm-field" value={status} onChange={e => onMove(lead.id, e.target.value)}>
+              {!STATUS.some(s => s.id === status) && <option value={status}>{status}</option>}
+              {STATUS.filter(s => s.id !== 'matriculado' || status === 'matriculado').map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
             </select>
-          </div>
+          </label>
         </div>
       )}
-    </div>
+    </article>
   );
 }
 
-// Componente de card draggable do Kanban
-function DraggableCard({ lead, cursos, onEdit, onMove, onAgendarExp }: any) {
-  const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({
-    id: String(lead.id)
-  });
-
-  const style = {
-    transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
-    opacity: isDragging ? 0.15 : 1,
-    cursor: 'grab'
-  };
-
-  const dragProps = { ref: setNodeRef, style, ...listeners, ...attributes };
-
+function DraggableCard({ lead, ...props }: any) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, isDragging } = useDraggable({ id: String(lead.id) });
   return (
-    <CardVisual
-      lead={lead}
-      cursos={cursos}
-      onEdit={onEdit}
-      onMove={onMove}
-      onAgendarExp={onAgendarExp}
-      dragProps={dragProps}
-      isOverlay={false}
-    />
+    <div ref={setNodeRef} style={{
+      transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined,
+      opacity: isDragging ? 0.2 : 1,
+    }}>
+      <CardVisual {...props} lead={lead} dragHandle={
+        <button ref={setActivatorNodeRef} type="button" className="crm-button lead-drag"
+          {...listeners} {...attributes} aria-label="Mover lead" title="Mover lead">
+          <GripVertical size={18} />
+        </button>
+      } />
+    </div>
   );
 }
 
@@ -262,6 +152,10 @@ export default function Atendimento() {
   const [cursos, setCursos] = useState<any[]>([]);
   const [professores, setProfessores] = useState<any[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
+  const [origemFiltro, setOrigemFiltro] = useState('');
+  const [statusFiltro, setStatusFiltro] = useState('');
+  const [visualizacao, setVisualizacao] = useState<'lista' | 'quadro'>('lista');
+  const [leadMatricula, setLeadMatricula] = useState<{ id: string | number; nome?: string; telefone?: string; interesse_curso_id?: string | number } | null>(null);
 
   // Estados para Edição de Leads
   const [editingLead, setEditingLead] = useState<any>(null);
@@ -612,119 +506,48 @@ export default function Atendimento() {
     return scored.map((item) => item.lead);
   };
 
-  const processedLeads = filterAndSortLeads(leads);
+  const processedLeads = filterAndSortLeads(leads.filter(lead =>
+    (!statusFiltro || statusDoLead(lead.status) === statusFiltro) &&
+    (!origemFiltro || (lead.origem || 'sem_origem') === origemFiltro)
+  ));
+  const origens = [...new Set([...Object.keys(ORIGENS), ...leads.map(l => l.origem || 'sem_origem')])];
+  const cardActions = {
+    cursos,
+    onEdit: openEditModal,
+    onMove: updateLeadStatus,
+    onMatricular: setLeadMatricula,
+    onAgendarExp: (lead: any) => {
+      setSelectedLead(lead);
+      setExpData({ ...expData, lead_id: lead.id, curso_id: lead.interesse_curso_id });
+      setIsExpModalOpen(true);
+    },
+  };
 
   // Cálculos de KPI Fiem ao Stitch
   const totalLeads = leads.length;
   const emAtendimentoCount = leads.filter(l => l.status === 'em_atendimento' || l.status === 'iniciado' || !l.status).length;
   const aulaMarcadaCount = leads.filter(l => l.status === 'aula_marcada').length;
-  const naoRespondeCount = leads.filter(l => l.status === 'nao_responde').length;
   const conversaoRate = totalLeads > 0 ? Math.round((leads.filter(l => l.status === 'finalizado' || l.status === 'matriculado').length / totalLeads) * 100) : 0;
 
   return (
-    <div className="flex flex-col flex-1 animate-in fade-in duration-500 overflow-hidden h-screen bg-[#1d100a] text-[#f8ddd2] relative font-['Space_Mono']">
-      {/* Floating Background Decor (8-Bit Music Stickers - Stitch Maximalist) */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none select-none z-0">
-        <span className="material-symbols-outlined floating-sticker text-[80px] top-[10%] left-[5%] text-[#ff6b00]" style={{ animationDelay: '0s' }}>piano</span>
-        <span className="material-symbols-outlined floating-sticker text-[60px] top-[40%] left-[80%] text-[#ffb693]" style={{ animationDelay: '1s' }}>music_note</span>
-        <span className="material-symbols-outlined floating-sticker text-[120px] top-[70%] left-[15%] text-[#ff6b00]" style={{ animationDelay: '2s' }}>album</span>
-        <span className="material-symbols-outlined floating-sticker text-[90px] top-[20%] left-[60%] text-[#ffb693]" style={{ animationDelay: '3s' }}>event</span>
-        <span className="material-symbols-outlined floating-sticker text-[70px] top-[80%] left-[85%] text-[#ff6b00]" style={{ animationDelay: '4s' }}>electric_car</span>
-        <span className="material-symbols-outlined floating-sticker text-[50px] top-[15%] left-[25%] text-[#ffb693]" style={{ animationDelay: '5s' }}>graphic_eq</span>
-      </div>
-
-      {/* TopAppBar Fiel ao Stitch com Buscador Integrado */}
-      <header className="px-4 sm:px-8 py-3 sm:py-4 bg-[#2b1c16] border-b-3 border-[#ffb693] flex flex-wrap items-center justify-between gap-3 sm:gap-4 shrink-0 shadow-[0_6px_0_#170b06] relative z-20">
-        <div className="flex items-center gap-3 sm:gap-4">
-          <div className="bg-[#ff6b00] text-white p-2.5 sm:p-3 border-3 border-black shadow-[4px_4px_0_#000] -rotate-1 shrink-0">
-            <span className="material-symbols-outlined text-2xl sm:text-3xl">person_add</span>
-          </div>
-          <div>
-            <h1 className="text-base sm:text-xl font-black text-[#ffb693] uppercase tracking-tighter italic font-['Space_Grotesk'] flex items-center gap-2">
-              STUDIO_MASTER <span className="bg-[#ff6b00] text-white text-[8px] sm:text-[9px] px-1.5 sm:px-2 py-0.5 border border-black not-italic font-['Space_Mono'] shadow-[2px_2px_0_#000]">CRM 8-BIT</span>
-            </h1>
-            <p className="text-[8.5px] sm:text-[9.5px] font-bold text-[#e2bfb0] uppercase tracking-widest font-['Space_Mono'] mt-0.5">
-              VIBE CHECK: ACTIVE • GESTÃO DE LEADS MAXIMALISTA
-            </p>
-          </div>
-        </div>
-
-        {/* BARRA DE PESQUISA POR NOME OU TELEFONE (INTEGRADA NO HEADER) */}
-        <div className="flex-1 w-full sm:w-auto sm:max-w-xl sm:mx-4 order-3 sm:order-2">
-          <div className="bg-[#170b06] border-2 sm:border-3 border-[#ffb693] px-3 sm:px-4 py-1.5 sm:py-2 flex items-center gap-2 sm:gap-3 shadow-[4px_4px_0_#000] focus-within:border-[#ff6b00] transition-colors">
-            <Search className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#ff6b00] shrink-0 animate-pulse" />
-            <input
-              type="text"
-              placeholder="BUSCAR LEAD POR NOME OU ÚLTIMOS 4 DÍGITOS..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="bg-transparent text-[#f8ddd2] font-black text-[10px] sm:text-xs uppercase w-full focus:outline-none placeholder:text-[#e2bfb0]/40 font-['Space_Mono']"
-            />
-            {searchTerm && (
-              <button
-                onClick={() => setSearchTerm('')}
-                className="text-[#ffb693] hover:text-white shrink-0 p-0.5 cursor-pointer"
-                title="Limpar busca"
-              >
-                <X className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Dashboard de Métricas / KPI Bar (Vibe do Dia Stitch) */}
-        <div className="hidden xl:flex items-center gap-4 bg-[#170b06] px-5 py-2.5 border-3 border-[#41312a] shadow-[4px_4px_0_#000] order-2">
-          <div className="text-center">
-            <p className="text-[8px] font-black text-[#e2bfb0] uppercase tracking-widest font-['Space_Mono']">NOVOS LEADS</p>
-            <p className="text-lg font-black text-[#ffb693] font-['Space_Grotesk']">{emAtendimentoCount}</p>
-          </div>
-          <div className="w-px h-8 bg-[#41312a]"></div>
-          <div className="text-center">
-            <p className="text-[8px] font-black text-[#e2bfb0] uppercase tracking-widest font-['Space_Mono']">AULAS MARCADAS</p>
-            <p className="text-lg font-black text-[#25d366] font-['Space_Grotesk']">{aulaMarcadaCount}</p>
-          </div>
-          <div className="w-px h-8 bg-[#41312a]"></div>
-          <div className="text-center">
-            <p className="text-[8px] font-black text-[#e2bfb0] uppercase tracking-widest font-['Space_Mono']">CONVERSÃO</p>
-            <p className="text-lg font-black text-[#ff6b00] font-['Space_Grotesk']">{conversaoRate}%</p>
-          </div>
-          <div className="w-px h-8 bg-[#41312a]"></div>
-          <div className="text-center">
-            <p className="text-[8px] font-black text-[#e2bfb0] uppercase tracking-widest font-['Space_Mono']">TOTAL LEADS</p>
-            <p className="text-lg font-black text-white font-['Space_Grotesk']">{totalLeads}</p>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2 sm:gap-3 order-2 sm:order-4">
-          <button
-            onClick={() => setIsLinkModalOpen(true)}
-            className="bg-white hover:bg-[#ffeae1] text-black px-3.5 sm:px-5 py-2 sm:py-2.5 border-2 sm:border-3 border-black font-black uppercase text-[10px] sm:text-xs shadow-[3px_3px_0_#000] sm:shadow-[4px_4px_0_#000] active:translate-x-1 active:translate-y-1 active:shadow-none flex items-center gap-1.5 transition-all cursor-pointer font-['Space_Mono']"
-          >
-            🔗 LINK_DE_CADASTRO
-          </button>
-          <a
-            href="/remarketing"
-            className="bg-[#25D366] text-[#0b3d1f] px-3.5 sm:px-5 py-2 sm:py-2.5 border-2 sm:border-3 border-black font-black uppercase text-[10px] sm:text-xs shadow-[3px_3px_0_#000] sm:shadow-[4px_4px_0_#000] flex items-center gap-1.5 font-['Space_Mono']"
-          >
-            📣 REMARKETING
-          </a>
-          <button 
-            onClick={() => setIsModalOpen(true)}
-            className="bg-[#ff6b00] hover:bg-[#ff8c33] text-white px-3.5 sm:px-5 py-2 sm:py-2.5 border-2 sm:border-3 border-black font-black uppercase text-[10px] sm:text-xs shadow-[3px_3px_0_#000] sm:shadow-[4px_4px_0_#000] active:translate-x-1 active:translate-y-1 active:shadow-none flex items-center gap-1.5 sm:gap-2 transition-all cursor-pointer font-['Space_Mono']"
-          >
-            <Plus className="w-3.5 h-3.5 sm:w-4 sm:h-4" /> NOVO_LEAD
-          </button>
+    <div className="crm-page atendimento-page">
+      <header className="crm-page-header">
+        <h1 className="crm-page-title">Atendimento</h1>
+        <div className="crm-actions">
+          <button className="crm-button" onClick={() => setIsLinkModalOpen(true)}><Link2 size={18} /> Link de cadastro</button>
+          <a className="crm-button" href="/remarketing"><Megaphone size={18} /> Remarketing</a>
+          <button className="crm-button crm-button-primary" onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo lead</button>
         </div>
       </header>
 
       {isLinkModalOpen && (
         <div className="fixed inset-0 z-[300] bg-black/80 flex items-center justify-center p-4" onClick={() => setIsLinkModalOpen(false)}>
-          <div className="bg-[#fff8f6] border-4 border-black shadow-[8px_8px_0_#000] p-5 w-full max-w-lg space-y-3 text-[#1a0f0a]" onClick={e => e.stopPropagation()}>
+          <div className="crm-card lead-dialog p-5 w-full max-w-lg space-y-3" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="font-black uppercase text-base">Link de cadastro do lead</h2>
-              <button onClick={() => setIsLinkModalOpen(false)} className="font-black text-xl px-2">×</button>
+              <button onClick={() => setIsLinkModalOpen(false)} className="crm-button" aria-label="Fechar">×</button>
             </div>
-            <p className="text-xs font-bold text-[#6b5448]">Mande o link para quem chamar no WhatsApp. A pessoa coloca nome, WhatsApp, instrumento e de onde veio, e o lead aparece aqui em "Novos leads". Cada link já marca a origem.</p>
+            <p className="text-xs font-bold crm-muted">Mande o link para quem chamar no WhatsApp. A pessoa coloca nome, WhatsApp, instrumento e de onde veio, e o lead aparece aqui em "Novos leads". Cada link já marca a origem.</p>
             {[
               { rotulo: 'Geral (pergunta de onde veio)', q: '' },
               { rotulo: 'Bio do Instagram', q: '?origem=instagram' },
@@ -734,10 +557,10 @@ export default function Atendimento() {
             ].map(l => {
               const url = `${window.location.origin}/cadastro${l.q}`;
               return (
-                <div key={l.rotulo} className="bg-white border-2 border-black p-2 flex items-center gap-2">
+                <div key={l.rotulo} className="crm-card-fill crm-line border rounded-lg p-2 flex items-center gap-2">
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-black uppercase">{l.rotulo}</p>
-                    <p className="text-xs font-bold text-[#6b5448] truncate">{url}</p>
+                    <p className="text-xs font-bold crm-muted truncate">{url}</p>
                   </div>
                   <button
                     onClick={() => { navigator.clipboard?.writeText(url).then(() => toast.success('Link copiado!')).catch(() => toast.error('Não consegui copiar. Segure o texto para copiar.')); }}
@@ -746,51 +569,31 @@ export default function Atendimento() {
                 </div>
               );
             })}
-            <p className="text-[11px] font-bold text-[#6b5448]">Mensagem pronta: "Oi! Que bom ter você aqui 😊 Para eu já te passar os horários, preenche rapidinho: {window.location.origin}/cadastro"</p>
+            <p className="text-[11px] font-bold crm-muted">Mensagem pronta: "Oi! Que bom ter você aqui 😊 Para eu já te passar os horários, preenche rapidinho: {window.location.origin}/cadastro"</p>
           </div>
         </div>
       )}
 
-      {/* Main Content Workspace */}
-      <div className="p-4 sm:p-8 space-y-4 sm:space-y-6 flex-1 overflow-auto relative z-10 font-['Space_Mono']">
-        {/* Navigation Tabs */}
-        <div className="flex items-center gap-6 border-b-3 border-[#ffb693]/20">
-           <button 
-             onClick={() => setActiveTab('leads')}
-             className={`pb-4 px-2 text-xs font-black uppercase tracking-widest transition-all relative cursor-pointer ${
-               activeTab === 'leads' ? 'text-[#ff6b00]' : 'text-[#e2bfb0]/60 hover:text-[#ffb693]'
-             }`}
-           >
-             LEADS_INTERESSADOS ({processedLeads.length})
-             {activeTab === 'leads' && <motion.div layoutId="tab" className="absolute bottom-0 left-0 right-0 h-1.5 bg-[#ff6b00] shadow-[0_2px_0_#000]" />}
-           </button>
-           <button 
-             onClick={() => setActiveTab('vagas')}
-             className={`pb-4 px-2 text-xs font-black uppercase tracking-widest transition-all relative cursor-pointer ${
-               activeTab === 'vagas' ? 'text-[#ff6b00]' : 'text-[#e2bfb0]/60 hover:text-[#ffb693]'
-             }`}
-           >
-             BUSCA_DE_VAGAS
-             {activeTab === 'vagas' && <motion.div layoutId="tab" className="absolute bottom-0 left-0 right-0 h-1.5 bg-[#ff6b00] shadow-[0_2px_0_#000]" />}
-           </button>
-           <button 
-             onClick={() => setActiveTab('experimentais')}
-             className={`pb-4 px-2 text-xs font-black uppercase tracking-widest transition-all relative cursor-pointer ${
-               activeTab === 'experimentais' ? 'text-[#ff6b00]' : 'text-[#e2bfb0]/60 hover:text-[#ffb693]'
-             }`}
-           >
-             CALENDÁRIO_EXP
-             {activeTab === 'experimentais' && <motion.div layoutId="tab" className="absolute bottom-0 left-0 right-0 h-1.5 bg-[#ff6b00] shadow-[0_2px_0_#000]" />}
-           </button>
+      <div className="crm-page-body lead-workspace">
+        <div className="lead-kpis" aria-label="Resumo de leads">
+          <div className="crm-card"><strong>{emAtendimentoCount}</strong><span>Em atendimento</span></div>
+          <div className="crm-card"><strong>{aulaMarcadaCount}</strong><span>Aulas marcadas</span></div>
+          <div className="crm-card"><strong>{conversaoRate}%</strong><span>Conversão</span></div>
+          <div className="crm-card"><strong>{totalLeads}</strong><span>Total de leads</span></div>
+        </div>
+        <div className="crm-actions" aria-label="Seções do atendimento">
+          <button className="crm-filter" aria-pressed={activeTab === 'leads'} onClick={() => setActiveTab('leads')}>Leads</button>
+          <button className="crm-filter" aria-pressed={activeTab === 'vagas'} onClick={() => setActiveTab('vagas')}>Busca de vagas</button>
+          <button className="crm-filter" aria-pressed={activeTab === 'experimentais'} onClick={() => setActiveTab('experimentais')}>Aulas experimentais</button>
         </div>
 
         {activeTab === 'leads' && (
-          <div className="space-y-6 flex flex-col flex-1 overflow-hidden">
+          <div className="space-y-4 min-w-0">
             {/* Lembretes de Confirmação de Aula Experimental */}
             {experimentaisPendentes.length > 0 && (
               <div className="space-y-3 shrink-0 max-w-md mb-2">
-                <h3 className="text-[10px] font-black text-[#ffb693] uppercase tracking-widest flex items-center gap-2 px-2">
-                  <Clock className="w-3.5 h-3.5 text-[#ff6b00]" /> CONFIRMAR_HOJE ({experimentaisPendentes.length})
+                <h3 className="crm-section-title flex items-center gap-2">
+                  <Clock className="w-3.5 h-3.5 text-[#ff6b00]" /> Confirmar hoje ({experimentaisPendentes.length})
                 </h3>
                 <div className="space-y-3 max-h-[160px] overflow-y-auto pr-2 custom-scrollbar">
                   {experimentaisPendentes.map((exp) => (
@@ -798,19 +601,19 @@ export default function Atendimento() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       key={exp.id}
-                      className="bg-[#f8ddd2] text-black border-3 border-black p-3.5 flex items-center justify-between gap-4 shadow-[4px_4px_0_#000]"
+                      className="crm-card p-3.5 flex items-center justify-between gap-4"
                     >
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 border-2 border-black bg-white flex items-center justify-center font-black text-[#ff6b00] text-xs shadow-[2px_2px_0_#000]">
                           {exp.horario ? exp.horario.substring(0, 5) : '--:--'}
                         </div>
                         <div>
-                          <p className="text-xs font-black text-black uppercase italic">{exp.leads?.nome || 'Sem Nome'}</p>
-                          <p className="text-[8px] font-black text-[#7a5446] uppercase">{exp.cursos?.nome} • PROF. {exp.professores?.nome?.split(' ')[0]}</p>
+                          <p className="text-sm font-bold">{exp.leads?.nome || 'Sem Nome'}</p>
+                          <p className="text-sm crm-muted">{exp.cursos?.nome} • PROF. {exp.professores?.nome?.split(' ')[0]}</p>
                         </div>
                       </div>
                       <button 
-                        onClick={() => sendReminder(exp)}
+                        onClick={() => sendReminder(exp)} aria-label="Confirmar pelo WhatsApp"
                         className="bg-[#25d366] text-black p-2 border-2 border-black shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none transition-all cursor-pointer hover:bg-[#20bd5a]"
                       >
                         <MessageCircle className="w-4 h-4" />
@@ -821,90 +624,66 @@ export default function Atendimento() {
               </div>
             )}
 
-            {/* Resultado da Pesquisa Indicador */}
-            {searchTerm && (
-              <div className="flex items-center justify-between bg-[#170b06] border-3 border-[#ff6b00] p-3 shadow-[4px_4px_0_#000]">
-                <div className="flex items-center gap-2">
-                  <span className="material-symbols-outlined text-[#ff6b00]">search</span>
-                  <p className="text-xs font-black text-white uppercase">
-                    RESULTADO DA BUSCA POR: <span className="text-[#ff6b00]">"{searchTerm}"</span> — {processedLeads.length} LEAD(S) ENCONTRADO(S) (PRIORIDADE AOS ÚLTIMOS DÍGITOS)
-                  </p>
+            <div className="lead-filters">
+              <div className="crm-search">
+                <Search size={18} aria-hidden="true" />
+                <input type="search" aria-label="Buscar lead por nome ou telefone" placeholder="Nome ou telefone"
+                  value={searchTerm} onChange={e => setSearchTerm(e.target.value)} />
+                {searchTerm && <button className="crm-button" onClick={() => setSearchTerm('')} aria-label="Limpar busca"><X size={17} /></button>}
+              </div>
+              <select className="crm-field crm-filter" aria-label="Filtrar por origem" value={origemFiltro} onChange={e => setOrigemFiltro(e.target.value)}>
+                <option value="">Todas as origens</option>
+                {origens.map(origem => <option key={origem} value={origem}>{ORIGENS[origem] || (origem === 'sem_origem' ? 'Sem origem' : origem)}</option>)}
+              </select>
+              <select className="crm-field crm-filter" aria-label="Filtrar por status" value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)}>
+                <option value="">Todos os status</option>
+                {STATUS.map(s => <option key={s.id} value={s.id}>{s.title}</option>)}
+              </select>
+            </div>
+            <div className="lead-view">
+              <p className="crm-muted" aria-live="polite">{loading ? 'Carregando leads…' : `${processedLeads.length} ${processedLeads.length === 1 ? 'lead encontrado' : 'leads encontrados'}`}</p>
+              <div className="crm-actions">
+                {searchTerm && <button className="crm-button" onClick={() => setSearchTerm('')}>Limpar busca</button>}
+                <button className="crm-filter" aria-pressed={visualizacao === 'lista'} onClick={() => setVisualizacao('lista')}>Lista</button>
+                <button className="crm-filter" aria-pressed={visualizacao === 'quadro'} onClick={() => setVisualizacao('quadro')}>Quadro</button>
+              </div>
+            </div>
+
+            {visualizacao === 'lista' ? (
+              <div className="lead-list">
+                {processedLeads.map(lead => <CardVisual key={lead.id} lead={lead} {...cardActions} />)}
+                {!loading && processedLeads.length === 0 && <p className="crm-muted">Nenhum lead com esses filtros.</p>}
+              </div>
+            ) : (
+              <DndContext sensors={sensors}
+                onDragStart={event => setActiveId(String(event.active.id))}
+                onDragCancel={() => setActiveId(null)}
+                onDragEnd={event => { handleDragEnd(event); setActiveId(null); }}>
+                <div className="lead-board">
+                  {STATUS.filter(s => s.id !== 'matriculado').map(col => {
+                    const colLeads = processedLeads.filter(lead => {
+                      const status = statusDoLead(lead.status);
+                      return status === col.id || (col.id === 'finalizado' && status === 'matriculado');
+                    });
+                    return (
+                      <DroppableColumn key={col.id} id={col.id} title={col.id === 'finalizado' ? 'Matriculado ou encerrado' : col.title} total={colLeads.length}>
+                        {colLeads.map(lead => <DraggableCard key={lead.id} lead={lead} {...cardActions} />)}
+                      </DroppableColumn>
+                    );
+                  })}
                 </div>
-                <button
-                  onClick={() => setSearchTerm('')}
-                  className="bg-[#ff6b00] text-white px-3 py-1 border border-black text-[9px] font-black uppercase shadow-[2px_2px_0_#000] hover:bg-[#ff8c33] cursor-pointer"
-                >
-                  LIMPAR BUSCA
-                </button>
-              </div>
+                <DragOverlay>
+                  {activeId && <CardVisual lead={leads.find(l => String(l.id) === activeId)} {...cardActions} isOverlay />}
+                </DragOverlay>
+              </DndContext>
             )}
-
-            {/* Kanban Board com DndContext (Estilo Stitch) */}
-            <DndContext 
-              sensors={sensors} 
-              onDragStart={(event) => setActiveId(String(event.active.id))}
-              onDragEnd={(event) => { handleDragEnd(event); setActiveId(null); }}
-            >
-              <div className="flex gap-6 overflow-x-auto pb-6 pt-2 custom-scrollbar min-h-[520px] flex-1 max-w-full items-start">
-                {STITCH_COLUMNS.map((col) => {
-                  const colLeads = processedLeads.filter((l) => {
-                    if (col.id === 'em_atendimento') {
-                      return l.status === 'em_atendimento' || l.status === 'iniciado' || !l.status;
-                    }
-                    return l.status === col.id;
-                  });
-                  
-                  return (
-                    <DroppableColumn 
-                      key={col.id} 
-                      id={col.id} 
-                      title={col.title} 
-                      leads={colLeads}
-                      bgHeader={col.bgHeader}
-                      rotate={col.rotate}
-                      shadow={col.shadow}
-                    >
-                      {colLeads.map((lead) => (
-                        <DraggableCard
-                          key={lead.id}
-                          lead={lead}
-                          cursos={cursos}
-                          onEdit={openEditModal}
-                          onMove={updateLeadStatus}
-                          onAgendarExp={(l: any) => {
-                            setSelectedLead(l);
-                            setExpData({ ...expData, lead_id: l.id, curso_id: l.interesse_curso_id });
-                            setIsExpModalOpen(true);
-                          }}
-                        />
-                      ))}
-                    </DroppableColumn>
-                  );
-                })}
-              </div>
-
-              {/* Overlay que flutua durante o arrasto */}
-              <DragOverlay>
-                {activeId ? (
-                  <CardVisual
-                    lead={leads.find(l => String(l.id) === activeId)}
-                    cursos={cursos}
-                    onEdit={() => {}}
-                    onMove={() => {}}
-                    onAgendarExp={() => {}}
-                    dragProps={{}}
-                    isOverlay={true}
-                  />
-                ) : null}
-              </DragOverlay>
-            </DndContext>
           </div>
         )}
 
         {/* Tab Busca de Vagas */}
         {activeTab === 'vagas' && (
           <div className="space-y-4">
-            <h3 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2">
+            <h3 className="crm-section-title flex items-center gap-2">
                <Music className="w-3.5 h-3.5 text-[#ff6b00]" /> 1. Escolha o Instrumento
             </h3>
             <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
@@ -931,8 +710,8 @@ export default function Atendimento() {
             </div>
 
             <div className="space-y-4 pt-4">
-              <h3 className="text-xs font-black text-white uppercase tracking-widest flex items-center gap-2">
-                 <Calendar className="w-3.5 h-3.5 text-[#ff6b00]" /> 2. ESCOLHA O DIA DA SEMANA
+              <h3 className="crm-section-title flex items-center gap-2">
+                 <Calendar className="w-3.5 h-3.5 text-[#ff6b00]" /> 2. Escolha o dia da semana
               </h3>
               <div className="flex flex-wrap gap-3">
                  {['segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'].map(dia => (
@@ -964,13 +743,13 @@ export default function Atendimento() {
                  </div>
 
                  <h4 className="text-lg font-black text-black uppercase italic mb-6 flex items-center gap-2 font-['Space_Grotesk']">
-                   <CheckCircle2 className="text-[#ff6b00]" /> VAGAS_ENCONTRADAS
+                   <CheckCircle2 className="text-[#ff6b00]" /> Vagas encontradas
                  </h4>
 
                  {searchingVagas ? (
-                   <div className="py-12 text-center text-[#7a5446] font-black uppercase text-xs">BUSCANDO_HORÁRIOS...</div>
+                   <div className="py-12 text-center text-[#7a5446] font-black uppercase text-xs">Buscando horários…</div>
                  ) : vagasResult.length === 0 ? (
-                   <div className="py-12 text-center text-[#7a5446] font-black uppercase text-xs">NENHUMA_VAGA_DISPONÍVEL</div>
+                   <div className="py-12 text-center text-[#7a5446] font-black uppercase text-xs">Nenhuma vaga disponível</div>
                  ) : (
                    <div className="space-y-6">
                       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -989,7 +768,7 @@ export default function Atendimento() {
                       </div>
 
                       <div className="mt-8 bg-white border-3 border-black p-4 shadow-[4px_4px_0_#000]">
-                         <p className="text-[9px] font-black text-[#7a5446] uppercase tracking-widest mb-2">PREVIEW_WHATSAPP</p>
+                         <p className="text-[9px] font-black text-[#7a5446] uppercase tracking-widest mb-2">Mensagem para o WhatsApp</p>
                          <textarea 
                            readOnly 
                            className="w-full h-32 text-xs text-black font-black bg-[#fff8f6] p-4 border-2 border-black resize-none focus:outline-none uppercase font-['Space_Mono']"
@@ -1011,7 +790,7 @@ export default function Atendimento() {
                            onClick={copyToWhatsApp}
                            className="bg-[#ff6b00] text-white px-8 py-3 border-2 border-white font-black uppercase text-xs hover:bg-[#ff8c33] active:translate-y-1 transition-all flex items-center gap-2 cursor-pointer font-['Space_Mono']"
                          >
-                           <Plus className="w-4 h-4" /> COPIAR_TEXTO
+                           <Plus className="w-4 h-4" /> Copiar texto
                          </button>
                       </div>
                    </div>
@@ -1037,7 +816,7 @@ export default function Atendimento() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#f8ddd2] border-8 border-black p-8 relative overflow-hidden shadow-[12px_12px_0_#000] w-full max-w-3xl text-black font-['Space_Mono']"
+              className="crm-card lead-dialog w-full max-w-3xl p-4 sm:p-8 relative"
             >
               <div className="absolute top-0 right-0 p-4">
                  <button onClick={() => setIsModalOpen(false)} className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all cursor-pointer">
@@ -1047,7 +826,7 @@ export default function Atendimento() {
 
               <div className="mb-6">
                 <h2 className="text-xl font-black text-black uppercase italic flex items-center gap-2 font-['Space_Grotesk']">
-                   <Plus className="w-6 h-6 text-[#ff6b00]" /> NOVO_INTERESSADO
+                   <Plus className="w-6 h-6 text-[#ff6b00]" /> Novo lead
                 </h2>
                 <div className="h-2 w-20 bg-[#ff6b00] mt-2 border-2 border-black"></div>
               </div>
@@ -1090,7 +869,7 @@ export default function Atendimento() {
                    </div>
 
                    <div>
-                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1.5 block">ORIGEM_DO_LEAD / CANAL</label>
+                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1.5 block">Origem do lead</label>
                      <div className="grid grid-cols-3 gap-2">
                        {[
                          { id: 'trafego_pago', label: 'Tráfego Pago' },
@@ -1181,7 +960,7 @@ export default function Atendimento() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#f8ddd2] border-8 border-black p-8 relative overflow-hidden shadow-[12px_12px_0_#000] w-full max-w-3xl text-black font-['Space_Mono']"
+              className="crm-card lead-dialog w-full max-w-3xl p-4 sm:p-8 relative"
             >
               <div className="absolute top-0 right-0 p-4">
                  <button onClick={() => setIsEditModalOpen(false)} className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all cursor-pointer">
@@ -1228,23 +1007,24 @@ export default function Atendimento() {
                    </div>
 
                    <div>
-                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">STATUS_CRM</label>
+                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">Status</label>
                      <select 
                        required
                        className="w-full px-4 py-3 bg-white text-black border-4 border-black text-sm font-black uppercase italic focus:ring-0 focus:outline-none cursor-pointer" 
-                       value={editFormData.status} 
+                       value={statusDoLead(editFormData.status)}
                        onChange={(e) => setEditFormData({...editFormData, status: e.target.value})}
                      >
                        <option value="em_atendimento">Em Atendimento</option>
                        <option value="nao_responde">Não Responde</option>
                        <option value="sem_interesse">Sem Interesse</option>
                        <option value="aula_marcada">Aula Marcada</option>
-                       <option value="finalizado">Matriculado/Encerrado</option>
+                       <option value="finalizado">Encerrado</option>
+                       {editFormData.status === 'matriculado' && <option value="matriculado">Matriculado</option>}
                      </select>
                    </div>
 
                    <div>
-                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1.5 block">ORIGEM_DO_LEAD / CANAL</label>
+                     <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1.5 block">Origem do lead</label>
                      <div className="grid grid-cols-3 gap-2">
                        {[
                          { id: 'trafego_pago', label: 'Tráfego Pago' },
@@ -1341,7 +1121,7 @@ export default function Atendimento() {
                 <div className="flex items-center gap-3">
                   <div className="bg-[#ff6b00] p-3 border-4 border-black text-white shadow-[4px_4px_0_#000]"><Calendar className="w-6 h-6" /></div>
                   <div>
-                    <h2 className="text-xl font-black text-black uppercase italic tracking-tighter font-['Space_Grotesk']">Agendamento_de_Experimental</h2>
+                    <h2 className="text-xl font-black text-black uppercase italic tracking-tighter font-['Space_Grotesk']">Marcar aula experimental</h2>
                     <p className="text-[10px] font-black text-[#7a5446] uppercase tracking-widest">LEAD: {selectedLead?.nome}</p>
                   </div>
                 </div>
@@ -1409,6 +1189,15 @@ export default function Atendimento() {
           </div>
         )}
       </AnimatePresence>
+      {leadMatricula && (
+        <AlunoModal
+          key={leadMatricula.id}
+          isOpen
+          dadosIniciais={{ nome: leadMatricula.nome, telefone: leadMatricula.telefone, curso_id: leadMatricula.interesse_curso_id }}
+          onClose={() => setLeadMatricula(null)}
+          onSuccess={fetchLeads}
+        />
+      )}
     </div>
   );
 }

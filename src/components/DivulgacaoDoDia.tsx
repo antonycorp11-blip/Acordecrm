@@ -96,16 +96,16 @@ export function DivulgacaoDoDia({ compacto = false, naMissao = false }: { compac
   if (compacto) {
     return (
       <button onClick={() => navigate('/remarketing')}
-        className={`w-full text-left border-4 border-black p-4 flex items-center gap-4 shadow-[4px_4px_0_#000] ${completo ? 'bg-[#eaf9ef]' : 'bg-[#fff3c4]'}`}>
-        <Megaphone className="w-8 h-8 shrink-0 text-[#1a0f0a]" />
-        <div className="flex-1 min-w-0 text-[#1a0f0a]">
-          <p className="font-black uppercase text-sm">Divulgação de hoje · {feitos}/{dados.total}</p>
-          <p className="text-xs font-bold text-[#6b5448] truncate">
-            {completo ? 'Tudo postado hoje 💪' : `Falta: ${dados.canais.filter(c => !c.feito_em).map(c => c.titulo).join(', ')}`}
+        className="crm-card dashboard-divulgacao" data-complete={completo}>
+        <Megaphone className="w-6 h-6 shrink-0 crm-accent" />
+        <div className="flex-1 min-w-0">
+          <p className="font-bold">Divulgação do dia · {feitos}/{dados.total}</p>
+          <p className="text-sm crm-muted">
+            {completo ? 'Tudo postado hoje' : `Falta: ${dados.canais.filter(c => !c.feito_em).map(c => c.titulo).join(', ')}`}
           </p>
         </div>
         {dados.sequencia > 0 && <span className="flex items-center gap-1 font-black text-[#ff6b00]"><Flame className="w-5 h-5" />{dados.sequencia}</span>}
-        <ChevronRight className="w-5 h-5 text-[#1a0f0a]" />
+        <ChevronRight className="w-5 h-5 shrink-0 crm-accent" />
       </button>
     );
   }

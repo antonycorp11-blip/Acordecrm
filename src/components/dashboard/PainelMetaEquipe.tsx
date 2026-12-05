@@ -54,37 +54,41 @@ export function PainelMetaEquipe() {
       : { txt: 'ACELERA!', cor: 'bg-black text-[#ffdd00]', Icone: Zap };
 
   return (
-    <div className="grid grid-cols-3 gap-5 items-start">
+    <div className="dashboard-grid dashboard-meta-grid">
       {/* ================= META DE MATRÍCULAS ================= */}
-      <div className="col-span-2 rounded-lg p-5 text-white" style={{ background: '#ff6b00', border: '3px solid #261812', boxShadow: '6px 6px 0 #261812' }}>
-        <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="crm-card dashboard-meta">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
           <div className="flex items-center gap-2">
             <Target className="w-6 h-6" />
-            <p className="font-black uppercase tracking-widest text-sm">Meta: {meta.total} matrículas até {fimMeta.dias_no_mes}/{fimMeta.mes.slice(0, 2)}</p>
+            <h2 className="crm-section-title">Meta de {meta.total} matrículas até {fimMeta.dias_no_mes}/{fimMeta.mes.slice(0, 2)}</h2>
           </div>
           <span className={`flex items-center gap-1 px-3 py-1 border-2 border-black font-black text-xs uppercase ${status.cor}`}>
             <status.Icone className="w-4 h-4" /> {status.txt}
           </span>
         </div>
 
-        <div className="grid grid-cols-5 gap-5 items-stretch">
+        <div className="dashboard-meta-content">
           {/* total */}
-          <div className="col-span-2 flex flex-col justify-between">
+          <div className="flex flex-col justify-between">
             <div>
-              <div className="font-black leading-none" style={{ fontSize: 64 }}>
-                {meta.feitas_total}<span className="text-white/70" style={{ fontSize: 32 }}>/{meta.total}</span>
+              <div className="dashboard-meta-total">
+                {meta.feitas_total}<span className="crm-muted text-3xl">/{meta.total}</span>
               </div>
-              <p className="text-xs font-black uppercase mt-1">{pctTotal}% da meta · faltam {Math.max(0, meta.total - meta.feitas_total)}</p>
+              <p className="text-sm font-bold mt-2">{pctTotal}% da meta · faltam {Math.max(0, meta.total - meta.feitas_total)}</p>
+            </div>
+            <div className="crm-track dashboard-meta-track" role="progressbar" aria-label="Meta total de matrículas"
+              aria-valuemin={0} aria-valuemax={100} aria-valuenow={pctTotal}>
+              <div style={{ width: `${pctTotal}%` }} />
             </div>
             <div className="mt-3 space-y-2">
               {meta.meses.map((m: any) => (
                 <div key={m.mes}>
-                  <div className="flex justify-between text-[10px] font-black uppercase">
+                  <div className="flex justify-between text-xs font-black uppercase">
                     <span>{m.nome}{m.situacao === 'atual' ? ' (agora)' : ''}</span>
                     <span>{m.feitas}/{m.meta}</span>
                   </div>
-                  <div className="h-3 bg-black/30 border-2 border-black mt-0.5">
-                    <div className={`h-full ${m.feitas >= m.meta ? 'bg-yellow-300' : 'bg-white'}`} style={{ width: `${Math.min(100, (m.feitas / Math.max(1, m.meta)) * 100)}%` }} />
+                  <div className="crm-track mt-1">
+                    <div data-complete={m.feitas >= m.meta} style={{ width: `${Math.min(100, (m.feitas / Math.max(1, m.meta)) * 100)}%` }} />
                   </div>
                 </div>
               ))}
@@ -92,10 +96,10 @@ export function PainelMetaEquipe() {
           </div>
 
           {/* quadradinhos do mês atual */}
-          <div className="col-span-3 bg-[#261812] border-2 border-black p-4 flex flex-col">
+          <div className="dashboard-meta-month">
             <div className="flex items-baseline justify-between mb-3">
               <p className="font-black uppercase text-sm">{atual.nome}: {atual.feitas} de {atual.meta}</p>
-              <p className="text-[11px] font-black uppercase text-[#feccba]">{atual.situacao === 'atual' ? `${atual.dias_restantes} dia(s) restantes` : 'começa em breve'}</p>
+              <p className="text-xs font-black uppercase text-[#feccba]">{atual.situacao === 'atual' ? `${atual.dias_restantes} dia(s) restantes` : 'começa em breve'}</p>
             </div>
             <div className="grid grid-cols-10 gap-1.5 mb-3">
               {Array.from({ length: Math.max(atual.meta, atual.feitas) }).map((_, i) => {
@@ -103,7 +107,7 @@ export function PainelMetaEquipe() {
                 const aluno = atual.alunos[atual.feitas - 1 - i];
                 return (
                   <div key={i} title={feita && aluno ? `${aluno.nome} (${ddmm(aluno.data)})` : ''}
-                    className={`aspect-square border-2 border-black flex items-center justify-center text-[10px] font-black ${feita ? (i >= atual.meta ? 'bg-yellow-300 text-black' : 'bg-[#00FF41] text-black') : 'bg-white/10 text-white/40'}`}>
+                    className={`aspect-square border-2 border-black flex items-center justify-center text-xs font-black ${feita ? (i >= atual.meta ? 'bg-yellow-300 text-black' : 'bg-[#00FF41] text-black') : 'bg-white/10 text-white/40'}`}>
                     {feita ? '✓' : i + 1}
                   </div>
                 );
@@ -122,29 +126,29 @@ export function PainelMetaEquipe() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4 mt-4 pt-3 border-t-2 border-black/30 text-xs font-black uppercase">
+        <div className="flex flex-wrap items-center justify-between gap-3 mt-4 pt-3 border-t crm-line text-sm font-bold">
           <span>Hoje: {meta.hoje} matrícula(s){meta.ultima ? ` · Última: ${meta.ultima.nome} (${ddmm(meta.ultima.data)})` : ''}</span>
           <span className="normal-case font-bold italic text-right">"{frase}"</span>
         </div>
       </div>
 
       {/* ================= EQUIPE E PLANO ================= */}
-      <div className="rounded-lg p-4 flex flex-col max-h-[356px] overflow-y-auto custom-scrollbar" style={{ background: '#fff8f6', border: '3px solid #261812', boxShadow: '4px 4px 0 #261812' }}>
+      <div className="crm-card p-4 flex flex-col max-h-[450px] overflow-y-auto">
         <div className="flex items-center gap-2 mb-3">
-          <Users className="w-5 h-5 text-[#ff6b00]" />
-          <p className="text-[#261812] font-black uppercase text-xs tracking-widest">Equipe em {dados.mes_atual_nome || 'este mês'}</p>
+          <Users className="w-5 h-5 crm-accent" />
+          <p className="crm-ink font-black uppercase text-xs tracking-widest">Equipe em {dados.mes_atual_nome || 'este mês'}</p>
         </div>
-        <p className="text-[10px] font-bold text-[#8e7164] uppercase mb-2">
+        <p className="text-xs font-bold crm-muted uppercase mb-2">
           Salário de {dados.mes_atual_nome || 'este mês'} é pago em {dados.mes_pagamento_nome || 'no mês seguinte'}. "Já ganhou" = aulas dadas até hoje. "Previsto" = se todas as aulas agendadas até o fim do mês acontecerem. R$ 30 por aula · teto R$ 500 (Juan e Vitória) · prêmio R$ 30 por matrícula, fora do teto.
         </p>
         <div className="space-y-2">
           {equipe.map((p: any) => (
-            <div key={p.id} className="bg-white border-2 border-black p-2">
-              <div className="flex justify-between items-baseline text-[11px] font-black uppercase text-[#261812]">
+            <div key={p.id} className="crm-card-fill border crm-line rounded-lg p-3">
+              <div className="flex justify-between items-baseline text-xs font-black uppercase crm-ink">
                 <span className="truncate">{p.nome}</span>
                 <span>Já ganhou {brl(p.valor_realizado)}</span>
               </div>
-              <div className={`text-[10px] font-black uppercase mt-0.5 ${p.alerta === 'acima' ? 'text-red-600' : p.alerta === 'perto' ? 'text-orange-600' : 'text-[#8e7164]'}`}>
+              <div className={`text-xs font-black uppercase mt-0.5 ${p.alerta === 'acima' ? 'crm-danger' : p.alerta === 'perto' ? 'crm-accent' : 'crm-muted'}`}>
                 Previsto até o fim do mês: {brl(p.valor_projetado)}{p.teto ? ` (teto ${brl(p.teto)})` : ''}
               </div>
               {p.teto && (
@@ -152,39 +156,39 @@ export function PainelMetaEquipe() {
                   <div className={`h-full ${p.alerta === 'acima' ? 'bg-red-600' : p.alerta === 'perto' ? 'bg-orange-500' : 'bg-emerald-500'}`} style={{ width: `${Math.min(100, p.pct_teto || 0)}%` }} />
                 </div>
               )}
-              <div className="flex justify-between text-[10px] font-bold text-[#8e7164] mt-1">
+              <div className="flex justify-between text-xs font-bold crm-muted mt-1">
                 <span>{p.aulas_realizadas} dada(s) · {p.aulas_previstas} agendada(s) até o fim do mês</span>
                 <span title={(p.premios_alunos || []).join(', ')}>{p.premios_qtd ? `🏅 ${p.premios_qtd} matrícula(s) +${brl(p.premios_valor)}` : 'sem prêmio ainda'}</span>
               </div>
-              {p.aulas_sem_marcacao > 0 && <p className="text-[10px] font-black text-orange-600 uppercase mt-1">{p.aulas_sem_marcacao} aula(s) já passaram sem presença marcada (+{brl(p.valor_sem_marcacao)} se forem dadas)</p>}
-              {p.alerta === 'acima' && <p className="text-[10px] font-black text-red-600 uppercase mt-1 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Do jeito que a agenda está, passa do teto</p>}
+              {p.aulas_sem_marcacao > 0 && <p className="text-xs font-black crm-accent uppercase mt-1">{p.aulas_sem_marcacao} aula(s) já passaram sem presença marcada (+{brl(p.valor_sem_marcacao)} se forem dadas)</p>}
+              {p.alerta === 'acima' && <p className="text-xs font-black crm-danger uppercase mt-1 flex items-center gap-1"><AlertTriangle className="w-3 h-3" /> Do jeito que a agenda está, passa do teto</p>}
             </div>
           ))}
         </div>
 
         <div className="mt-4 pt-3 border-t-2 border-[#261812]">
-          <p className="text-[#261812] font-black uppercase text-xs mb-1">Alunos que viriam para você ({plano.viriam_para_voce.length})</p>
-          <p className="text-[10px] font-bold text-[#8e7164] mb-2">
+          <p className="crm-ink font-black uppercase text-xs mb-1">Alunos que viriam para você ({plano.viriam_para_voce.length})</p>
+          <p className="text-xs font-bold crm-muted mb-2">
             Sua semana: {plano.aulas_semana_hoje} aulas → {plano.aulas_semana_com_plano} com o plano · {plano.horarios_livres} horários livres ({plano.horarios_livres_nobres} no fim da tarde/sábado)
           </p>
           <div className="space-y-1">
             {(verTodos ? plano.viriam_para_voce : plano.viriam_para_voce.slice(0, 8)).map((a: any) => (
-              <div key={`${a.aluno_id}-${a.dia}-${a.hora}`} className="flex items-center gap-2 text-[11px] font-bold text-[#261812] bg-white border border-black px-2 py-1">
+              <div key={`${a.aluno_id}-${a.dia}-${a.hora}`} className="flex items-center gap-2 text-xs font-bold crm-ink crm-card-fill border crm-line rounded-lg px-2 py-1">
                 <span className="font-black w-16 shrink-0">{a.dia} {a.hora}</span>
                 <span className="truncate flex-1">{a.nome}</span>
-                <span className="text-[9px] text-[#8e7164] shrink-0 flex items-center gap-0.5">{a.professor.split(' ')[0]} <ArrowRight className="w-3 h-3" /> você</span>
+                <span className="text-xs crm-muted shrink-0 flex items-center gap-0.5">{a.professor.split(' ')[0]} <ArrowRight className="w-3 h-3" /> você</span>
               </div>
             ))}
-            {plano.viriam_para_voce.length === 0 && <p className="text-[11px] font-bold text-[#8e7164]">Ninguém precisa vir: todos cabem no teto dos professores.</p>}
+            {plano.viriam_para_voce.length === 0 && <p className="text-xs font-bold crm-muted">Ninguém precisa vir: todos cabem no teto dos professores.</p>}
           </div>
           {plano.viriam_para_voce.length > 8 && (
-            <button onClick={() => setVerTodos(!verTodos)} className="text-[10px] font-black uppercase text-[#ff6b00] mt-1">{verTodos ? 'ver menos' : `ver todos (${plano.viriam_para_voce.length})`}</button>
+            <button onClick={() => setVerTodos(!verTodos)} className="text-xs font-black uppercase crm-accent mt-1">{verTodos ? 'ver menos' : `ver todos (${plano.viriam_para_voce.length})`}</button>
           )}
           {plano.precisam_remarcar.length > 0 && (
             <div className="mt-2">
-              <p className="text-[10px] font-black uppercase text-red-600">Precisam trocar de horário ({plano.precisam_remarcar.length})</p>
+              <p className="text-xs font-black uppercase crm-danger">Precisam trocar de horário ({plano.precisam_remarcar.length})</p>
               {plano.precisam_remarcar.map((a: any) => (
-                <p key={`${a.aluno_id}-${a.dia}-${a.hora}`} className="text-[10px] font-bold text-[#261812]">{a.dia} {a.hora} · {a.nome} ({a.professor.split(' ')[0]}): {a.motivo}</p>
+                <p key={`${a.aluno_id}-${a.dia}-${a.hora}`} className="text-xs font-bold crm-ink">{a.dia} {a.hora} · {a.nome} ({a.professor.split(' ')[0]}): {a.motivo}</p>
               ))}
             </div>
           )}

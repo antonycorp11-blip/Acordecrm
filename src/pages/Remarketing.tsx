@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
 import { useAuth } from '../contexts/AuthContext';
 import { DivulgacaoDoDia } from '../components/DivulgacaoDoDia';
-import { useAppTheme } from '../utils/useAppTheme';
+import { useCrmTheme } from '../components/layout/MainLayout';
 import '../styles/area-app.css';
 import './Remarketing.css';
 
@@ -145,7 +145,7 @@ function EstadoLista({ texto, acao, onClick, erro = false }: {
 
 export default function Remarketing() {
   const { user } = useAuth();
-  const { theme, setTheme } = useAppTheme();
+  const { theme, setTheme } = useCrmTheme();
   const reduzirMovimento = useReducedMotion();
   const [aba, setAba] = useState<Aba>('missao');
   const [dados, setDados] = useState<Record<Grupo, any[]> | null>(null);

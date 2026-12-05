@@ -27,6 +27,9 @@ const CLAUSULAS_PADRAO = [
   "O material didático não está incluso no valor da mensalidade e deve ser adquirido separadamente."
 ];
 
+import '../styles/crm-pages.css';
+import './Contratos.css';
+
 export default function Contratos() {
   const [activeTab, setActiveTab] = useState<'planos' | 'gerar'>('planos');
   const [pacotes, setPacotes] = useState<any[]>([]);
@@ -107,84 +110,74 @@ export default function Contratos() {
   };
 
   return (
-    <div className="flex flex-col flex-1 animate-in fade-in duration-500 overflow-hidden h-screen bg-[#1a0f0a]">
-      <header className="h-24 px-8 bg-[#feccba] border-b-4 border-black flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-black text-black uppercase italic italic tracking-tighter">Contratos & Planos</h1>
-          <p className="text-[10px] font-black text-[#8e7164] uppercase tracking-widest">Documentação e pacotes de serviços.</p>
-        </div>
-        <div className="flex bg-black/10 p-1 border-4 border-black shadow-[4px_4px_0_#000]">
-          <button 
-            onClick={() => setActiveTab('planos')}
-            className={`px-4 py-2 text-[10px] font-black uppercase transition-all ${activeTab === 'planos' ? 'bg-[#ff6b00] text-white shadow-[2px_2px_0_#000]' : 'text-black/40 hover:text-black'}`}
-          >
-            <Package className="w-3.5 h-3.5 inline mr-1" /> PLANOS
+    <div className="crm-page contratos-page">
+      <header className="crm-page-header">
+        <h1 className="crm-page-title">Contratos e planos</h1>
+        <div className="crm-actions" aria-label="Seções de contratos">
+          <button className="crm-filter" aria-pressed={activeTab === 'planos'} onClick={() => setActiveTab('planos')}>
+            <Package size={18} /> Planos
           </button>
-          <button 
-            onClick={() => setActiveTab('gerar')}
-            className={`px-4 py-2 text-[10px] font-black uppercase transition-all ${activeTab === 'gerar' ? 'bg-[#ff6b00] text-white shadow-[2px_2px_0_#000]' : 'text-black/40 hover:text-black'}`}
-          >
-            <FileText className="w-3.5 h-3.5 inline mr-1" /> GERAR_CONTRATO
+          <button className="crm-filter" aria-pressed={activeTab === 'gerar'} onClick={() => setActiveTab('gerar')}>
+            <FileText size={18} /> Gerar contrato
           </button>
         </div>
       </header>
 
-      <div className="p-8 flex-1 overflow-auto">
+      <div className="crm-page-body">
         {activeTab === 'planos' ? (
           <div className="space-y-6">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl font-black text-white uppercase italic italic">Pacotes de Aulas</h2>
-                <p className="text-[10px] text-[#8e7164] font-black uppercase">Defina os planos de estudo da escola.</p>
+                <h2 className="crm-section-title">Pacotes de aulas</h2>
               </div>
               <button 
                 onClick={() => setIsModalOpen(true)}
-                className="bg-[#ff6b00] text-white px-6 py-3 border-4 border-black font-black uppercase text-xs shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none flex items-center gap-2 transition-all"
+                className="crm-button crm-button-primary"
               >
-                <Plus className="w-4 h-4" /> NOVO_PLANO
+                <Plus className="w-4 h-4" /> Novo plano
               </button>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+            <div className="contratos-cards">
               {pacotes.map(pacote => (
-                <div key={pacote.id} className="bg-[#fff8f6] border-4 border-black p-6 group shadow-[6px_6px_0_#000] relative overflow-hidden">
+                <div key={pacote.id} className="crm-card contrato-card">
                   <div className="flex justify-between items-start mb-6">
-                    <div className="bg-[#ff6b00] p-3 border-4 border-black text-white shadow-[4px_4px_0_#000]">
+                    <div className="crm-badge">
                       <Package className="w-6 h-6" />
                     </div>
-                    <span className="bg-[#25d366] text-white px-3 py-1 border-2 border-black text-[8px] font-black uppercase tracking-widest shadow-[2px_2px_0_#000]">
-                      R$ {pacote.valor_mensal} / MÊS
+                    <span className="crm-badge contrato-preco">
+                      R$ {pacote.valor_mensal} / mês
                     </span>
                   </div>
-                  <h3 className="text-lg font-black text-black uppercase italic italic mb-2">{pacote.nome}</h3>
+                  <h3 className="crm-section-title mb-2">{pacote.nome}</h3>
                   <div className="flex flex-wrap gap-1 mb-6">
                     {(pacote.curso_ids || '').split(',').map((id: string) => {
                       const curso = cursos.find(c => String(c.id) === id);
                       return curso ? (
-                        <span key={id} className="bg-[#feccba] text-black text-[8px] font-black uppercase px-2 py-0.5 border-2 border-black">
+                        <span key={id} className="crm-badge">
                           {curso.nome}
                         </span>
                       ) : null;
                     })}
                   </div>
                   
-                  <div className="space-y-3 pt-6 border-t-4 border-black/5">
-                    <div className="flex items-center gap-3 text-black">
-                      <FileText className="w-4 h-4 text-[#ff6b00]" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">{pacote.total_aulas} AULAS NO TOTAL</span>
+                  <div className="contrato-detalhes">
+                    <div className="flex items-center gap-3">
+                      <FileText className="w-4 h-4 crm-accent" />
+                      <span className="text-sm font-bold">{pacote.total_aulas} aulas no total</span>
                     </div>
-                    <div className="flex items-center gap-3 text-black">
-                      <Calendar className="w-4 h-4 text-[#ff6b00]" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">{pacote.aulas_por_semana} AULA(S) POR SEMANA</span>
+                    <div className="flex items-center gap-3">
+                      <Calendar className="w-4 h-4 crm-accent" />
+                      <span className="text-sm font-bold">{pacote.aulas_por_semana} aula(s) por semana</span>
                     </div>
-                    <div className="flex items-center gap-3 text-black">
-                      <Clock className="w-4 h-4 text-[#ff6b00]" />
-                      <span className="text-[10px] font-black uppercase tracking-widest">{pacote.duracao_aula_minutos} MINUTOS POR AULA</span>
+                    <div className="flex items-center gap-3">
+                      <Clock className="w-4 h-4 crm-accent" />
+                      <span className="text-sm font-bold">{pacote.duracao_aula_minutos} minutos por aula</span>
                     </div>
                     {pacote.desconto_automatico > 0 && (
-                      <div className="flex items-center gap-3 text-[#ff6b00]">
+                      <div className="flex items-center gap-3 crm-accent">
                         <DollarSign className="w-4 h-4" />
-                        <span className="text-[10px] font-black uppercase tracking-widest">DESCONTO DE R$ {pacote.desconto_automatico}</span>
+                        <span className="text-sm font-bold">Desconto de R$ {pacote.desconto_automatico}</span>
                       </div>
                     )}
                   </div>
@@ -193,42 +186,42 @@ export default function Contratos() {
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full">
+          <div className="contrato-editor">
             {/* Seletor de Aluno e Configuração */}
             {/* Seletor de Aluno e Configuração */}
-            <div className="space-y-6 overflow-y-auto pr-4 custom-scrollbar">
-              <div className="bg-[#fff8f6] border-4 border-black p-6 shadow-[6px_6px_0_#000]">
-                <h3 className="text-[10px] font-black text-black uppercase tracking-widest mb-4 flex items-center gap-2">
-                   <CheckCircle2 className="w-4 h-4 text-[#ff6b00]" /> 1. SELECIONE_O_ALUNO
+            <div className="space-y-4 min-w-0">
+              <div className="crm-card contrato-card">
+                <h3 className="crm-section-title mb-4 flex items-center gap-2">
+                   <CheckCircle2 className="w-4 h-4 crm-accent" /> 1. Selecione o aluno
                 </h3>
                 <select 
-                  className="w-full px-4 py-3 bg-white border-4 border-black text-xs font-black uppercase italic italic focus:ring-0 outline-none"
+                  className="crm-field w-full" aria-label="Aluno do contrato"
                   onChange={(e) => setSelectedAluno(alunos.find(a => a.id === Number(e.target.value)))}
                 >
-                  <option value="">BUSCAR_ALUNO_MATRICULADO...</option>
+                  <option value="">Escolha um aluno</option>
                   {alunos.map(aluno => <option key={aluno.id} value={aluno.id}>{aluno.nome}</option>)}
                 </select>
               </div>
 
-              <div className="bg-[#fff8f6] border-4 border-black p-6 shadow-[6px_6px_0_#000]">
+              <div className="crm-card contrato-card">
                 <div className="flex items-center justify-between mb-4">
-                   <h3 className="text-[10px] font-black text-black uppercase tracking-widest flex items-center gap-2">
-                      <Settings className="w-4 h-4 text-[#ff6b00]" /> 2. CLÁUSULAS_DO_CONTRATO
+                   <h3 className="crm-section-title flex items-center gap-2">
+                      <Settings className="w-4 h-4 crm-accent" /> 2. Cláusulas do contrato
                    </h3>
                    <button 
                      onClick={() => setClauses([...clauses, 'NOVA CLÁUSULA PERSONALIZADA...'])} 
-                     className="bg-black text-white px-2 py-1 border-2 border-white text-[8px] font-black uppercase shadow-[2px_2px_0_#000] active:translate-y-1 active:shadow-none"
+                     className="crm-button"
                    >
-                     + ADD_ITEM
+                     Adicionar cláusula
                    </button>
                 </div>
                 <div className="space-y-3">
                   {clauses.map((clause, index) => (
-                    <div key={index} className="group relative bg-white border-2 border-black p-4 shadow-[4px_4px_0_#000] hover:translate-y-[-1px] transition-all">
+                    <div key={index} className="contrato-clausula">
                       {editingClause === index ? (
                         <textarea 
                           autoFocus
-                          className="w-full bg-[#feccba]/20 border-2 border-black p-2 text-[10px] font-black uppercase italic italic focus:outline-none min-h-[80px]"
+                          className="crm-field w-full p-2 text-sm min-h-[80px]"
                           value={clause}
                           onChange={(e) => {
                             const newClauses = [...clauses];
@@ -240,10 +233,10 @@ export default function Contratos() {
                       ) : (
                         <div className="flex items-start gap-3">
                           <span className="bg-black text-white w-5 h-5 border-2 border-white flex items-center justify-center text-[9px] font-black shrink-0 shadow-[2px_2px_0_#000]">{index + 1}</span>
-                          <p className="text-[10px] text-black font-black uppercase italic italic leading-relaxed flex-1">{clause}</p>
-                          <div className="flex flex-col gap-1 opacity-0 group-hover:opacity-100 transition-all">
-                            <button onClick={() => setEditingClause(index)} className="p-1 bg-[#ff6b00] border-2 border-black text-white"><Edit3 className="w-3 h-3" /></button>
-                            <button onClick={() => setClauses(clauses.filter((_, i) => i !== index))} className="p-1 bg-red-500 border-2 border-black text-white"><Trash2 className="w-3 h-3" /></button>
+                          <p className="text-sm leading-relaxed flex-1 min-w-0 break-words">{clause}</p>
+                          <div className="flex flex-col gap-1">
+                            <button onClick={() => setEditingClause(index)} className="crm-button" aria-label="Editar cláusula"><Edit3 className="w-3 h-3" /></button>
+                            <button onClick={() => setClauses(clauses.filter((_, i) => i !== index))} className="crm-button crm-danger" aria-label="Remover cláusula"><Trash2 className="w-3 h-3" /></button>
                           </div>
                         </div>
                       )}
@@ -255,14 +248,14 @@ export default function Contratos() {
               <button 
                 onClick={handlePrint}
                 disabled={!selectedAluno}
-                className="w-full bg-[#ff6b00] text-white py-4 border-4 border-black font-black uppercase shadow-[8px_8px_0_#000] active:translate-y-1 active:shadow-none transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+                className="crm-button crm-button-primary w-full disabled:opacity-50"
               >
-                <Printer className="w-5 h-5" /> VISUALIZAR_E_IMPRIMIR_PDF
+                <Printer className="w-5 h-5" /> Visualizar e imprimir PDF
               </button>
             </div>
 
             {/* Preview do Contrato */}
-            <div className="bg-white border-2 border-slate-200 rounded-3xl p-12 shadow-inner overflow-y-auto print:hidden">
+            <div className="bg-white text-slate-800 border-2 border-slate-200 rounded-xl p-4 sm:p-8 shadow-inner overflow-auto print:hidden">
                <div id="contract-preview" className="font-serif text-slate-800 space-y-8">
                   <div className="text-center border-b-2 border-slate-900 pb-8">
                     <h1 className="text-2xl font-bold uppercase tracking-widest">Contrato de Prestação de Serviços Musicais</h1>
@@ -327,7 +320,7 @@ export default function Contratos() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
-              className="bg-[#fff8f6] border-8 border-black p-8 relative overflow-hidden shadow-[12px_12px_0_#000] w-full max-w-xl"
+              className="crm-card contrato-form p-4 sm:p-6 relative w-full max-w-xl"
             >
               <div className="absolute top-0 right-0 p-4">
                  <button onClick={() => setIsModalOpen(false)} className="bg-black text-white p-2 border-2 border-white shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all">
@@ -336,14 +329,14 @@ export default function Contratos() {
               </div>
 
               <div className="mb-8 border-b-4 border-black pb-4">
-                <h2 className="text-xl font-black text-black uppercase italic italic flex items-center gap-2">
-                   <Package className="w-6 h-6 text-[#ff6b00]" /> NOVO_PLANO_DE_ENSINO
+                <h2 className="crm-section-title flex items-center gap-2 pr-12">
+                   <Package className="w-6 h-6 text-[#ff6b00]" /> Novo plano de ensino
                 </h2>
               </div>
 
               <form onSubmit={handleCreatePacote} className="space-y-6">
                   <div>
-                    <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">NOME_DO_PLANO</label>
+                    <label className="text-sm font-bold crm-ink mb-1 block">Nome do plano</label>
                     <input 
                       required
                       placeholder="EX: PIANO INDIVIDUAL GOLD"
@@ -354,7 +347,7 @@ export default function Contratos() {
                   </div>
                   
                   <div className="space-y-3">
-                    <label className="text-[10px] font-black text-black uppercase tracking-widest block">CURSOS_INCLUSOS</label>
+                    <label className="text-sm font-bold crm-ink block">Cursos inclusos</label>
                     <div className="grid grid-cols-2 gap-2 max-h-[120px] overflow-y-auto pr-2 custom-scrollbar p-2 bg-black/5 border-2 border-black">
                       {cursos.map(curso => {
                         const isSelected = newPacote.curso_ids.includes(curso.id);
@@ -383,7 +376,7 @@ export default function Contratos() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div className="space-y-4">
                       <div>
-                        <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">TOTAL_DE_AULAS</label>
+                        <label className="text-sm font-bold crm-ink mb-1 block">TOTAL_DE_AULAS</label>
                         <input 
                           type="number"
                           className="w-full px-4 py-3 bg-white border-4 border-black text-sm font-black focus:ring-0 outline-none"
@@ -392,7 +385,7 @@ export default function Contratos() {
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">AULAS_/_SEMANA</label>
+                        <label className="text-sm font-bold crm-ink mb-1 block">AULAS_/_SEMANA</label>
                         <input 
                           type="number"
                           className="w-full px-4 py-3 bg-white border-4 border-black text-sm font-black focus:ring-0 outline-none"
@@ -403,7 +396,7 @@ export default function Contratos() {
                     </div>
                     <div className="space-y-4">
                       <div>
-                        <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">DURAÇÃO_(MIN)</label>
+                        <label className="text-sm font-bold crm-ink mb-1 block">DURAÇÃO_(MIN)</label>
                         <input 
                           type="number"
                           className="w-full px-4 py-3 bg-white border-4 border-black text-sm font-black focus:ring-0 outline-none"
@@ -412,7 +405,7 @@ export default function Contratos() {
                         />
                       </div>
                       <div>
-                        <label className="text-[10px] font-black text-black uppercase tracking-widest mb-1 block">VALOR_MENSAL_(R$)</label>
+                        <label className="text-sm font-bold crm-ink mb-1 block">VALOR_MENSAL_(R$)</label>
                         <input 
                           type="number"
                           className="w-full px-4 py-3 bg-white border-4 border-black text-sm font-black focus:ring-0 outline-none"

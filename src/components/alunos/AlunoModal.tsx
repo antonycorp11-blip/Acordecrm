@@ -6,11 +6,12 @@ interface AlunoModalProps {
   isOpen: boolean;
   onClose: () => void;
   onSuccess: () => void;
+  dadosIniciais?: { nome?: string; telefone?: string; curso_id?: string | number };
 }
 
 const HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00'];
 
-export function AlunoModal({ isOpen, onClose, onSuccess }: AlunoModalProps) {
+export function AlunoModal({ isOpen, onClose, onSuccess, dadosIniciais }: AlunoModalProps) {
   const [loading, setLoading] = useState(false);
   const [cursos, setCursos] = useState<any[]>([]);
   const [professores, setProfessores] = useState<any[]>([]);
@@ -20,9 +21,9 @@ export function AlunoModal({ isOpen, onClose, onSuccess }: AlunoModalProps) {
   const [agendaLoading, setAgendaLoading] = useState(false);
   
   const [formData, setFormData] = useState({
-    nome: '',
+    nome: dadosIniciais?.nome || '',
     email: '',
-    telefone: '',
+    telefone: dadosIniciais?.telefone || '',
     cpf: '',
     data_nascimento: '',
     responsavel_nome: '',
@@ -30,7 +31,7 @@ export function AlunoModal({ isOpen, onClose, onSuccess }: AlunoModalProps) {
     responsavel_cpf: '',
     endereco: '',
     status: 'ativo',
-    curso_id: '',
+    curso_id: dadosIniciais?.curso_id ?? '',
     professor_id: '',
     dia_semana: '',
     horario: '',
@@ -334,7 +335,7 @@ export function AlunoModal({ isOpen, onClose, onSuccess }: AlunoModalProps) {
                       type="button"
                       onClick={() => setFormData({ ...formData, curso_id: curso.id })}
                       className={`font-bold py-1.5 border-2 border-black shadow-hard transition-all text-[10px] ${
-                        formData.curso_id === curso.id 
+                        String(formData.curso_id) === String(curso.id)
                           ? 'bg-[#FF8A00] text-black translate-x-0.5 translate-y-0.5 shadow-none' 
                           : 'bg-white text-black hover:bg-[#FF8A00]/20'
                       }`}

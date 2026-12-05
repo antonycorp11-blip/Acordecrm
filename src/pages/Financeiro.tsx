@@ -11,6 +11,9 @@ import { toPng } from 'html-to-image';
 import jsPDF from 'jspdf';
 import { toast } from 'sonner';
 
+import '../styles/crm-pages.css';
+import './Financeiro.css';
+
 const TIPOS_EXTRA = [
   { value: 'ensaio', label: 'Ensaio' },
   { value: 'aluguel_sala', label: 'Aluguel de Sala' },
@@ -523,7 +526,7 @@ export default function Financeiro() {
   };
 
   return (
-    <div className="flex flex-col flex-1 p-4 sm:p-6 md:p-10 bg-[#0A0A0A] retro-font text-white overflow-y-auto w-full max-w-full">
+    <div className="crm-page finance-page">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap');
         .retro-font { font-family: 'Space Mono', monospace; }
@@ -533,121 +536,108 @@ export default function Financeiro() {
         .sticker-card { border: 3px solid black; box-shadow: 6px 6px 0px 0px rgba(0,0,0,1); }
       `}</style>
 
-      {/* Header */}
-      <header className="flex flex-col xl:flex-row justify-between items-start xl:items-center mb-6 sm:mb-10 gap-4 sm:gap-6">
-        <div>
-          <div className="flex items-center gap-3 mb-1 sm:mb-2">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 bg-[#FF8A00] border-4 border-white flex items-center justify-center text-lg sm:text-xl shadow-hard shrink-0">💰</div>
-            <h1 className="text-2xl sm:text-3xl font-black uppercase tracking-tighter">Contas a Receber</h1>
-          </div>
-          <p className="text-[#FF8A00] text-[10px] sm:text-xs font-bold uppercase tracking-[0.15em] sm:tracking-[0.2em]">&gt;&gt; FLUXO DE CAIXA E CONTROLE DE PAGAMENTOS</p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 sm:gap-4 w-full xl:w-auto">
-          <div className="flex bg-[#1A1A1A] border-2 border-white overflow-x-auto max-w-full">
-            <button onClick={() => setActiveTab('receitas')} className={`px-3 sm:px-4 py-2 text-[10px] font-bold uppercase transition-all whitespace-nowrap ${activeTab === 'receitas' ? 'bg-[#00FF41] text-black' : 'text-white hover:bg-white/10'}`}>Receitas</button>
-            <button onClick={() => setActiveTab('despesas')} className={`px-3 sm:px-4 py-2 text-[10px] font-bold uppercase transition-all whitespace-nowrap ${activeTab === 'despesas' ? 'bg-[#FF0000] text-white' : 'text-white hover:bg-white/10'}`}>Despesas</button>
-            <button onClick={() => setActiveTab('professores')} className={`px-3 sm:px-4 py-2 text-[10px] font-bold uppercase transition-all whitespace-nowrap ${activeTab === 'professores' ? 'bg-[#FF8A00] text-black' : 'text-white hover:bg-white/10'}`}>Professores</button>
-          </div>
-
-          <div className="flex bg-[#1A1A1A] border-2 border-white overflow-hidden">
-            <button onClick={() => setMonthByDate(prevMonthDate)} className="px-2.5 sm:px-4 py-2 text-[9px] sm:text-[10px] font-bold border-r border-white/20 hover:bg-white hover:text-black transition-colors">{formatMonthBtn(prevMonthDate)}</button>
-            <button className="px-3 sm:px-4 py-2 text-[9px] sm:text-[10px] font-black bg-white text-black border-r border-white/20">{formatMonthBtn(currentMonthDate)}</button>
-            <button onClick={() => setMonthByDate(nextMonthDate)} className="px-2.5 sm:px-4 py-2 text-[9px] sm:text-[10px] font-bold hover:bg-white hover:text-black transition-colors">{formatMonthBtn(nextMonthDate)}</button>
-          </div>
-
-          <button onClick={() => setDescontoDia10(!descontoDia10)} className={`p-2 sm:p-3 border-2 sm:border-4 font-bold uppercase text-[9px] sm:text-[10px] transition-all flex items-center gap-1.5 sm:gap-2 ${descontoDia10 ? 'bg-[#00FF41] text-black border-black shadow-hard-black' : 'bg-black text-white border-white/20 shadow-hard'}`}>
-            {descontoDia10 ? <CheckCircle2 className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" /> : <div className="w-3.5 h-3.5 sm:w-4 sm:h-4 border-2 border-current rounded-full shrink-0" />} Desconto Dia 10
-          </button>
+      <header className="crm-page-header">
+        <h1 className="crm-page-title">Financeiro</h1>
+        <div className="crm-actions">
+          <button className="crm-filter" aria-pressed={activeTab === 'receitas'} onClick={() => setActiveTab('receitas')}>Receitas</button>
+          <button className="crm-filter" aria-pressed={activeTab === 'despesas'} onClick={() => setActiveTab('despesas')}>Despesas</button>
+          <button className="crm-filter" aria-pressed={activeTab === 'professores'} onClick={() => setActiveTab('professores')}>Professores</button>
         </div>
       </header>
 
-      
+      <div className="crm-page-body finance-content">
+        <div className="finance-periodo">
+          <div className="crm-actions" aria-label="Mês das transações">
+            <button className="crm-button" onClick={() => setMonthByDate(prevMonthDate)}>{formatMonthBtn(prevMonthDate)}</button>
+            <button className="crm-filter" aria-current="date">{formatMonthBtn(currentMonthDate)}</button>
+            <button className="crm-button" onClick={() => setMonthByDate(nextMonthDate)}>{formatMonthBtn(nextMonthDate)}</button>
+          </div>
+          <button className="crm-filter" aria-pressed={descontoDia10} onClick={() => setDescontoDia10(!descontoDia10)}>
+            {descontoDia10 && <CheckCircle2 size={17} />} Desconto dia 10
+          </button>
+        </div>
+
       {/* NOVO DASHBOARD DRE FINANCEIRO */}
       <div className="flex flex-col gap-4 mb-6">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-          <div className="bg-[#00FF41] border-3 sm:border-4 border-black p-3.5 sm:p-4 shadow-hard-black relative overflow-hidden group text-black flex flex-col justify-between min-h-[120px] sm:min-h-[140px]">
-            <div className="absolute top-0 right-0 w-24 h-24 sm:w-32 sm:h-32 bg-black/5 rotate-12 translate-x-6 sm:translate-x-10 -translate-y-6 sm:-translate-y-10 group-hover:scale-110 transition-transform"></div>
-            <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest opacity-80 mb-1 z-10">Previsão Receitas</p>
+        <div className="finance-numeros">
+          <div className="crm-card finance-kpi" data-tone="ok">
+            <p className="finance-kpi-label">Receitas previstas</p>
             <div className="z-10">
-              <h3 className="text-2xl sm:text-3xl font-black">R$ {(resumo?.faturamentoPrevisto || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
+              <h3 className="finance-value">R$ {(resumo?.faturamentoPrevisto || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
               <p className="text-[11px] sm:text-xs font-bold mt-1 opacity-80">Realizado: R$ {(resumo?.receitaMes || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })} | Pendente: R$ {(resumo?.pendentes || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
             </div>
           </div>
 
-          <div className="bg-[#FF0000] border-3 sm:border-4 border-black p-3.5 sm:p-4 shadow-hard-black relative overflow-hidden group text-white flex flex-col justify-between min-h-[120px] sm:min-h-[140px]">
-            <div className="absolute top-0 right-0 w-24 h-24 sm:w-32 sm:h-32 bg-white/10 rotate-12 translate-x-6 sm:translate-x-10 -translate-y-6 sm:-translate-y-10 group-hover:scale-110 transition-transform"></div>
-            <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest opacity-80 mb-1 z-10">Previsão Despesas</p>
+          <div className="crm-card finance-kpi" data-tone="alerta">
+            <p className="finance-kpi-label">Despesas previstas</p>
             <div className="z-10">
-              <h3 className="text-2xl sm:text-3xl font-black">R$ {(resumo?.despesasTotalPrevistas || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
+              <h3 className="finance-value">R$ {(resumo?.despesasTotalPrevistas || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
               <p className="text-[11px] sm:text-xs font-bold mt-1 opacity-80">Pagas: R$ {(resumo?.despesasPagas || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</p>
             </div>
           </div>
 
-          <div onClick={() => setActiveTab('professores')} className="bg-[#FF8A00] border-3 sm:border-4 border-black p-3.5 sm:p-4 shadow-hard-black relative overflow-hidden group text-black flex flex-col justify-between min-h-[120px] sm:min-h-[140px] cursor-pointer hover:bg-[#FF9900] transition-colors">
-            <div className="absolute top-0 right-0 w-24 h-24 sm:w-32 sm:h-32 bg-white/20 rotate-12 translate-x-6 sm:translate-x-10 -translate-y-6 sm:-translate-y-10 group-hover:scale-110 transition-transform"></div>
-            <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest opacity-80 mb-1 z-10">Salários Previstos <span className="opacity-50 ml-1">(Ver Detalhes)</span></p>
+          <button type="button" onClick={() => setActiveTab('professores')} className="crm-card finance-kpi" data-tone="marca">
+            <p className="finance-kpi-label">Salários previstos <span className="opacity-50 ml-1">(Ver Detalhes)</span></p>
             <div className="z-10">
-              <h3 className="text-2xl sm:text-3xl font-black">R$ {(resumo?.salariosPrevistos || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
+              <h3 className="finance-value">R$ {(resumo?.salariosPrevistos || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
               <p className="text-[11px] sm:text-xs font-bold mt-1 opacity-80">
                 Representa {(resumo?.faturamentoPrevisto > 0 ? ((resumo.salariosPrevistos / resumo.faturamentoPrevisto) * 100) : 0).toFixed(1)}% das Receitas
               </p>
             </div>
-          </div>
+          </button>
 
-          <div className="bg-white border-3 sm:border-4 border-black p-3.5 sm:p-4 shadow-hard-black relative overflow-hidden group text-black flex flex-col justify-between min-h-[120px] sm:min-h-[140px]">
-            <div className="absolute top-0 right-0 w-24 h-24 sm:w-32 sm:h-32 bg-black/5 -rotate-12 translate-x-6 sm:translate-x-10 -translate-y-6 sm:-translate-y-10 group-hover:scale-110 transition-transform"></div>
-            <p className="text-[9px] sm:text-[10px] font-black uppercase tracking-widest text-slate-500 mb-1 z-10">Saldo Líquido (Previsto)</p>
+          <div className="crm-card finance-kpi">
+            <p className="finance-kpi-label">Saldo previsto</p>
             <div className="z-10">
-              <h3 className="text-2xl sm:text-3xl font-black">R$ {(resumo?.lucroPrevisto || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
-              <p className="text-[11px] sm:text-xs font-bold mt-1 text-slate-600">Margem: {(resumo?.margemLucroPrevisto || 0).toFixed(1)}%</p>
+              <h3 className="finance-value">R$ {(resumo?.lucroPrevisto || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h3>
+              <p className="text-[11px] sm:text-xs font-bold mt-1 crm-muted">Margem: {(resumo?.margemLucroPrevisto || 0).toFixed(1)}%</p>
             </div>
           </div>
         </div>
 
         {/* CUSTOS GRID */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 sm:gap-4 mt-1 sm:mt-2">
-          <div className="border-2 border-white/20 p-2.5 sm:p-3 bg-white/5 relative">
-             <p className="text-[8px] sm:text-[9px] font-black uppercase text-[#FF8A00] mb-0.5 sm:mb-1">Custo Estrutural</p>
-             <p className="text-[10px] sm:text-xs text-white opacity-60">Despesas Fixas</p>
-             <h4 className="text-sm sm:text-lg font-bold text-white mt-1 sm:mt-2">R$ {(resumo?.custos?.estrutural || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
+        <div className="finance-numeros finance-custos">
+          <div className="crm-card finance-custo">
+             <p className="text-[8px] sm:text-[9px] font-black uppercase crm-accent mb-0.5 sm:mb-1">Custo Estrutural</p>
+             <p className="text-[10px] sm:text-xs crm-muted">Despesas Fixas</p>
+             <h4 className="text-sm sm:text-lg font-bold mt-1 sm:mt-2">R$ {(resumo?.custos?.estrutural || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
           </div>
-          <div className="border-2 border-white/20 p-2.5 sm:p-3 bg-white/5 relative">
-             <p className="text-[8px] sm:text-[9px] font-black uppercase text-[#FF8A00] mb-0.5 sm:mb-1">Custo Variável</p>
-             <p className="text-[10px] sm:text-xs text-white opacity-60">Parcelas/Dívidas</p>
-             <h4 className="text-sm sm:text-lg font-bold text-white mt-1 sm:mt-2">R$ {(resumo?.custos?.variavel || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
+          <div className="crm-card finance-custo">
+             <p className="text-[8px] sm:text-[9px] font-black uppercase crm-accent mb-0.5 sm:mb-1">Custo Variável</p>
+             <p className="text-[10px] sm:text-xs crm-muted">Parcelas/Dívidas</p>
+             <h4 className="text-sm sm:text-lg font-bold mt-1 sm:mt-2">R$ {(resumo?.custos?.variavel || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
           </div>
-          <div className="border-2 border-white/20 p-2.5 sm:p-3 bg-white/5 relative">
-             <p className="text-[8px] sm:text-[9px] font-black uppercase text-[#FF8A00] mb-0.5 sm:mb-1">Custo Operacional</p>
-             <p className="text-[10px] sm:text-xs text-white opacity-60">Salários</p>
-             <h4 className="text-sm sm:text-lg font-bold text-white mt-1 sm:mt-2">R$ {(resumo?.custos?.operacional || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
+          <div className="crm-card finance-custo">
+             <p className="text-[8px] sm:text-[9px] font-black uppercase crm-accent mb-0.5 sm:mb-1">Custo Operacional</p>
+             <p className="text-[10px] sm:text-xs crm-muted">Salários</p>
+             <h4 className="text-sm sm:text-lg font-bold mt-1 sm:mt-2">R$ {(resumo?.custos?.operacional || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
           </div>
-          <div className="border-2 border-white/20 p-2.5 sm:p-3 bg-white/5 relative">
-             <p className="text-[8px] sm:text-[9px] font-black uppercase text-[#FF8A00] mb-0.5 sm:mb-1">Custo Fiscal</p>
-             <p className="text-[10px] sm:text-xs text-white opacity-60">Impostos</p>
-             <h4 className="text-sm sm:text-lg font-bold text-white mt-1 sm:mt-2">R$ {(resumo?.custos?.fiscal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
+          <div className="crm-card finance-custo">
+             <p className="text-[8px] sm:text-[9px] font-black uppercase crm-accent mb-0.5 sm:mb-1">Custo Fiscal</p>
+             <p className="text-[10px] sm:text-xs crm-muted">Impostos</p>
+             <h4 className="text-sm sm:text-lg font-bold mt-1 sm:mt-2">R$ {(resumo?.custos?.fiscal || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</h4>
           </div>
         </div>
       </div>
 
       {activeTab === 'receitas' ? (
-        <div className="bg-[#1A1A1A] border-3 sm:border-4 border-white p-4 sm:p-6 shadow-hard flex flex-col gap-4 sm:gap-6">
+        <div className="crm-card finance-section">
           {/* Action & Filter Bar Emusys Style */}
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-black border-2 border-white/20 p-2">
+          <div className="finance-actions">
              {/* Emusys Table Top Controls */}
              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
-               <span className="text-[9px] font-black uppercase text-slate-400 mr-1 hidden sm:inline">Situação</span>
+               <span className="text-xs font-black uppercase crm-muted mr-1 hidden sm:inline">Situação</span>
                
-               <button onClick={() => setStatusFilter('recebidos')} className={`px-2.5 sm:px-3 py-1.5 text-[8.5px] sm:text-[9px] font-bold uppercase transition-all border-2 ${statusFilter === 'recebidos' ? 'bg-white text-black border-white' : 'border-white/20 text-white hover:border-white'}`}>Recebidos</button>
-               <button onClick={() => setStatusFilter('pendentes')} className={`px-2.5 sm:px-3 py-1.5 text-[8.5px] sm:text-[9px] font-bold uppercase transition-all border-2 ${statusFilter === 'pendentes' ? 'bg-white text-black border-white' : 'border-white/20 text-white hover:border-white'}`}>A Receber</button>
-               <button onClick={() => setStatusFilter('atrasados')} className={`px-2.5 sm:px-3 py-1.5 text-[8.5px] sm:text-[9px] font-bold uppercase transition-all border-2 ${statusFilter === 'atrasados' ? 'bg-white text-black border-white' : 'border-white/20 text-white hover:border-white'}`}>Atrasado</button>
-               <button onClick={() => setStatusFilter('todos')} className={`px-2.5 sm:px-3 py-1.5 text-[8.5px] sm:text-[9px] font-bold uppercase transition-all border-2 ${statusFilter === 'todos' ? 'bg-white text-black border-white' : 'border-white/20 text-white hover:border-white'}`}>Todos</button>
+               <button onClick={() => setStatusFilter('recebidos')} className="crm-filter" aria-pressed={statusFilter === 'recebidos'}>Recebidos</button>
+               <button onClick={() => setStatusFilter('pendentes')} className="crm-filter" aria-pressed={statusFilter === 'pendentes'}>A Receber</button>
+               <button onClick={() => setStatusFilter('atrasados')} className="crm-filter" aria-pressed={statusFilter === 'atrasados'}>Atrasado</button>
+               <button onClick={() => setStatusFilter('todos')} className="crm-filter" aria-pressed={statusFilter === 'todos'}>Todos</button>
                
-               <div className="px-2.5 sm:px-3 py-1.5 bg-[#FF0000]/20 border-2 border-[#FF0000]/50 text-[#FF0000] text-[8.5px] sm:text-[9px] font-black uppercase flex items-center gap-1.5">
-                 A Receber <span>R$ {totalAReceberGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
+               <div className="px-2.5 sm:px-3 py-1.5 bg-[#FF0000]/20 border-2 border-[#FF0000]/50 crm-danger text-xs sm:text-xs font-black uppercase flex items-center gap-1.5">
+                 A receber <span>R$ {totalAReceberGeral.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</span>
                </div>
                
-               <button onClick={() => setMuralVergonhaOpen(true)} className="px-2.5 sm:px-3 py-1.5 bg-[#8B0000] border-2 border-[#8B0000] text-white text-[8.5px] sm:text-[9px] font-black uppercase flex items-center gap-1.5 hover:bg-[#5A0000] transition-colors">
+               <button onClick={() => setMuralVergonhaOpen(true)} className="crm-button crm-danger">
                  <ShieldAlert className="w-3 h-3" /> Mural da Vergonha
                </button>
 
@@ -656,58 +646,56 @@ export default function Financeiro() {
                    setEditMensagemForm({ ...mensagemConfig });
                    setShowMensagemConfigModal(true);
                  }} 
-                 className="px-2.5 sm:px-3 py-1.5 bg-[#1A1A1A] border-2 border-[#00FF41] text-[#00FF41] text-[8.5px] sm:text-[9px] font-black uppercase flex items-center gap-1.5 hover:bg-[#00FF41] hover:text-black transition-colors"
+                 className="crm-button"
                  title="Personalizar Mensagens de Cobrança do WhatsApp"
                >
-                 <MessageSquareText className="w-3 h-3" /> Personalizar Cobrança
+                 <MessageSquareText className="w-3 h-3" /> Personalizar cobrança
                </button>
              </div>
 
              <div className="flex flex-wrap items-center gap-2">
-               <div className="relative group w-full sm:w-40">
-                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400 w-3 h-3" />
-                  <input type="text" placeholder="BUSCAR..." value={search} onChange={e => setSearch(e.target.value)} className="w-full pl-7 pr-2 py-1.5 bg-black border-2 border-white/20 text-white text-[9px] font-bold uppercase focus:border-[#FF8A00] outline-none" />
+               <div className="crm-search finance-search">
+                  <Search className="w-4 h-4 crm-muted shrink-0" />
+                  <input type="text" placeholder="Buscar transação" aria-label="Buscar transação" value={search} onChange={e => setSearch(e.target.value)} />
                </div>
 
-               <div className="relative group">
-                 <button className="bg-white text-black border-2 border-black px-2 py-1.5 shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex items-center gap-1.5 text-[9px] font-bold uppercase">
-                   <MessageCircle className="w-3 h-3" /> Lista
-                 </button>
-                 <div className="absolute top-full mt-2 right-0 bg-black border-2 border-white p-1.5 shadow-hard-black hidden group-hover:block z-20 min-w-[120px]">
-                   <button onClick={() => setWhatsappModal('recebidos')} className="block w-full text-left px-2 py-1.5 text-[9px] font-black uppercase text-white hover:bg-[#00FF41] hover:text-black transition-colors">Recebidos</button>
-                   <button onClick={() => setWhatsappModal('pendentes')} className="block w-full text-left px-2 py-1.5 text-[9px] font-black uppercase text-white hover:bg-[#FF0000] hover:text-black transition-colors">Pendentes</button>
-                   <button onClick={() => setWhatsappModal('geral')} className="block w-full text-left px-2 py-1.5 text-[9px] font-black uppercase text-white hover:bg-white hover:text-black transition-colors">Geral</button>
+               <details className="finance-lista">
+                 <summary className="crm-button"><MessageCircle size={17} /> Lista</summary>
+                 <div className="crm-card finance-lista-opcoes">
+                   <button onClick={() => setWhatsappModal('recebidos')} className="crm-button">Recebidos</button>
+                   <button onClick={() => setWhatsappModal('pendentes')} className="crm-button">Pendentes</button>
+                   <button onClick={() => setWhatsappModal('geral')} className="crm-button">Geral</button>
                  </div>
-               </div>
+               </details>
 
-               <button onClick={handleDownloadCSV} className="bg-white text-black border-2 border-black p-1.5 shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95" title="Baixar CSV">
+               <button onClick={handleDownloadCSV} className="crm-button" aria-label="Baixar CSV" title="Baixar CSV">
                  <Download className="w-3 h-3" />
                </button>
 
-               <button onClick={() => setShowExtraModal(true)} className="bg-[#FF8A00] text-black border-2 border-black px-2.5 py-1.5 shadow-hard-black hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex items-center gap-1.5 text-[9px] font-bold uppercase">
-                 <Plus className="w-3 h-3" /> Lançar Extra
+               <button onClick={() => setShowExtraModal(true)} className="crm-button crm-button-primary">
+                 <Plus className="w-3 h-3" /> Lançar extra
                </button>
              </div>
           </div>
 
           {/* Visualização para Desktop (Tabela) */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="finance-table w-full text-left border-collapse">
               <thead>
                 <tr className="border-b-4 border-white/20 bg-white/5">
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Vencimento</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Situação</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Dados do Aluno</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Forma / Tipo</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00] text-right">Valor Total</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Vencimento</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Situação</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Dados do Aluno</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Forma / Tipo</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent text-right">Valor Total</th>
                   <th className="px-4 py-4"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
                 {loading ? (
-                  <tr><td colSpan={6} className="py-20 text-center text-[10px] font-black uppercase animate-pulse">Carregando Transações...</td></tr>
+                  <tr><td colSpan={6} className="py-20 text-center text-xs font-black uppercase animate-pulse">Carregando Transações...</td></tr>
                 ) : pagamentosFiltrados.length === 0 ? (
-                  <tr><td colSpan={6} className="py-20 text-center text-[10px] font-black uppercase opacity-50">Nenhuma transação encontrada</td></tr>
+                  <tr><td colSpan={6} className="py-20 text-center text-xs font-black uppercase opacity-50">Nenhuma transação encontrada</td></tr>
                 ) : pagamentosFiltrados.map((p, idx) => {
                   const isAtraso = isAtrasado(p);
                   const dtVenc = p.data_vencimento ? new Date(p.data_vencimento + 'T12:00:00') : null;
@@ -715,27 +703,27 @@ export default function Financeiro() {
                   
                   return (
                     <tr key={`${p.id}-${idx}`} className={`${p.is_ultima_parcela ? 'bg-[#FF0000]/20 hover:bg-[#FF0000]/30 border-2 border-[#FF0000]' : 'hover:bg-white/5'} transition-colors group`}>
-                      <td className="px-4 py-5 text-[11px] font-black">
+                      <td className="px-4 py-5 text-sm font-black">
                         {dtVenc ? format(dtVenc, 'dd/MM/yyyy') : '---'}
                       </td>
                       <td className="px-4 py-5">
                         <div className="flex flex-col items-start gap-1">
-                          {p.is_ultima_parcela && <div className="text-[9px] font-black text-[#FF0000] bg-[#FF0000]/10 px-2 py-0.5 border border-[#FF0000] uppercase inline-block">Última Parcela</div>}
+                          {p.is_ultima_parcela && <div className="text-xs font-black crm-danger bg-[#FF0000]/10 px-2 py-0.5 border border-[#FF0000] uppercase inline-block">Última Parcela</div>}
                           {p.status === 'pago' ? (
-                            <span className="inline-flex items-center gap-1.5 text-[#00FF41] text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1.5 finance-ok text-xs font-black uppercase">
                               <CheckCircle2 className="w-3.5 h-3.5" /> Recebido
                             </span>
                           ) : isAtraso ? (
-                            <span className="inline-flex items-center gap-1.5 text-[#FF0000] text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1.5 crm-danger text-xs font-black uppercase">
                               <AlertCircle className="w-3.5 h-3.5" /> Atrasado ({daysDiff} dias)
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1.5 text-[#FF8A00] text-[10px] font-black uppercase">
+                            <span className="inline-flex items-center gap-1.5 crm-accent text-xs font-black uppercase">
                               <Clock className="w-3.5 h-3.5" /> Vence em {-daysDiff} dias
                             </span>
                           )}
                           {p.ultima_cobranca_em && p.status !== 'pago' && (
-                            <span className="text-[9px] font-black uppercase text-[#FF8A00] border border-[#FF8A00] px-1 mt-1 opacity-80" title={`Cobrado ${p.cobranca_contador || 1} vezes`}>
+                            <span className="text-xs font-black uppercase crm-accent border border-[#FF8A00] px-1 mt-1 opacity-80" title={`Cobrado ${p.cobranca_contador || 1} vezes`}>
                               COBRADO EM {new Date(p.ultima_cobranca_em).toLocaleDateString('pt-BR')} ({p.cobranca_contador || 1}x)
                             </span>
                           )}
@@ -744,19 +732,19 @@ export default function Financeiro() {
                       <td className="px-4 py-5">
                         <div className="flex flex-col">
                           <span 
-                            className={`text-[12px] font-black uppercase tracking-tight flex items-center gap-1.5 ${p.aluno_id ? 'cursor-pointer hover:text-[#FF8A00] underline decoration-1 underline-offset-4 transition-colors' : ''}`}
+                            className={`text-[12px] font-black uppercase tracking-tight flex items-center gap-1.5 ${p.aluno_id ? 'cursor-pointer hover:text-[var(--crm-accent-text)] underline decoration-1 underline-offset-4 transition-colors' : ''}`}
                             onClick={() => { if (p.aluno_id) navigate(`/alunos/${p.aluno_id}`); }}
                           >
                             {p.aluno_nome || p.descricao || '---'}
-                            {p.aluno_id && <ExternalLink className="w-3 h-3 text-[#FF8A00]" />}
+                            {p.aluno_id && <ExternalLink className="w-3 h-3 crm-accent" />}
                           </span>
-                          <span className="text-[9px] text-white/50 font-bold uppercase mt-1">
+                          <span className="text-xs crm-muted font-bold uppercase mt-1">
                              Referência: {p.referencia_mes_ano || '---'}
                           </span>
                         </div>
                       </td>
                       <td className="px-4 py-5">
-                        <span className="text-[10px] font-black uppercase text-white/80">{p.tipo_receita || 'Mensalidade'}</span>
+                        <span className="text-xs font-black uppercase crm-ink">{p.tipo_receita || 'Mensalidade'}</span>
                       </td>
                       <td className="px-4 py-5 text-right">
                         <span className="text-[13px] font-black">R$ {Number(p.status === 'pago' ? (p.valor_pago != null ? p.valor_pago : p.valor) : p.valor).toFixed(2).replace('.', ',')}</span>
@@ -808,7 +796,7 @@ export default function Financeiro() {
                                 e.stopPropagation();
                                 setCobrancaModal({ open: true, p });
                               }}
-                              className="bg-transparent border-2 border-[#FF8A00] text-[#FF8A00] px-4 py-2 text-[9px] font-black uppercase shadow-hard hover:bg-[#FF8A00] hover:text-black transition-all active:scale-95"
+                              className="bg-transparent border-2 border-[#FF8A00] crm-accent px-4 py-2 text-xs font-black uppercase shadow-hard hover:bg-[#FF8A00] hover:text-black transition-all active:scale-95"
                             >
                               COBRAR
                             </button>
@@ -818,13 +806,13 @@ export default function Financeiro() {
                                 setBaixaModal({ id: p.id, open: true, valorSugerido: Number(p.valor) });
                                 setValorPago(Number(p.valor).toFixed(2));
                               }}
-                              className="bg-white text-black px-4 py-2 text-[9px] font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95"
+                              className="bg-white text-black px-4 py-2 text-xs font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95"
                             >
                               DAR BAIXA
                             </button>
                           </>
                         ) : (
-                          <span className="text-[9px] font-black uppercase opacity-20">QUITADO</span>
+                          <span className="text-xs font-black uppercase opacity-20">QUITADO</span>
                         )}
                         <button 
                           onClick={async (e) => {
@@ -835,7 +823,7 @@ export default function Financeiro() {
                               fetchData(true);
                             }
                           }}
-                          className="text-[#FF0000] p-2 hover:bg-[#FF0000]/20 transition-all opacity-0 group-hover:opacity-100"
+                          className="crm-danger p-2 hover:bg-[#FF0000]/20 transition-all "
                           title="Excluir Fatura"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -850,9 +838,9 @@ export default function Financeiro() {
           {/* Visualização para Mobile (Cards) */}
           <div className="block md:hidden space-y-3">
             {loading ? (
-              <div className="py-20 text-center text-[10px] font-black uppercase animate-pulse">Carregando Transações...</div>
+              <div className="py-20 text-center text-xs font-black uppercase animate-pulse">Carregando Transações...</div>
             ) : pagamentosFiltrados.length === 0 ? (
-              <div className="py-20 text-center text-[10px] font-black uppercase opacity-50">Nenhuma transação encontrada</div>
+              <div className="py-20 text-center text-xs font-black uppercase opacity-50">Nenhuma transação encontrada</div>
             ) : (
               pagamentosFiltrados.map((p, idx) => {
                 const isAtraso = isAtrasado(p);
@@ -866,49 +854,49 @@ export default function Financeiro() {
                 return (
                   <div 
                     key={`card-${p.id}-${idx}`} 
-                    className={`bg-black/40 border-2 ${p.is_ultima_parcela ? 'border-[#FF0000]' : 'border-white/10'} p-3.5 shadow-hard flex flex-col gap-2.5 relative`}
+                    className="finance-row-card flex flex-col gap-2.5 relative" data-ultima={p.is_ultima_parcela}
                   >
                     {/* Linha Superior: Data e Status */}
                     <div className="flex justify-between items-start border-b border-white/5 pb-2">
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-white/50 font-bold uppercase">Vencimento</span>
-                        <span className="text-[11px] font-black text-white">
+                        <span className="text-xs crm-muted font-bold uppercase">Vencimento</span>
+                        <span className="text-sm font-black crm-ink">
                           {dtVenc ? format(dtVenc, 'dd/MM/yyyy') : '---'}
                         </span>
                       </div>
                       <div className="flex flex-col items-end gap-1">
                         {p.status === 'pago' ? (
-                          <span className="inline-flex items-center gap-1 text-[#00FF41] text-[9px] font-black uppercase">
+                          <span className="inline-flex items-center gap-1 finance-ok text-xs font-black uppercase">
                             <CheckCircle2 className="w-3 h-3" /> Recebido
                           </span>
                         ) : isAtraso ? (
-                          <span className="inline-flex items-center gap-1 text-[#FF0000] text-[9px] font-black uppercase">
+                          <span className="inline-flex items-center gap-1 crm-danger text-xs font-black uppercase">
                             <AlertCircle className="w-3 h-3" /> Atrasado ({daysDiff} d)
                           </span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[#FF8A00] text-[9px] font-black uppercase">
+                          <span className="inline-flex items-center gap-1 crm-accent text-xs font-black uppercase">
                             <Clock className="w-3 h-3" /> Vence em {-daysDiff} d
                           </span>
                         )}
-                        {p.is_ultima_parcela && <span className="text-[8px] font-black text-[#FF0000] bg-[#FF0000]/10 px-1 border border-[#FF0000] uppercase">Última Parcela</span>}
+                        {p.is_ultima_parcela && <span className="text-xs font-black crm-danger bg-[#FF0000]/10 px-1 border border-[#FF0000] uppercase">Última Parcela</span>}
                       </div>
                     </div>
 
                     {/* Dados do Aluno */}
                     <div className="flex flex-col">
-                      <span className="text-[8px] text-white/50 font-bold uppercase">Aluno / Descrição</span>
+                      <span className="text-xs crm-muted font-bold uppercase">Aluno / Descrição</span>
                       <span 
-                        className={`text-[12px] font-black uppercase tracking-tight flex items-center gap-1.5 ${p.aluno_id ? 'underline decoration-1 underline-offset-4 cursor-pointer hover:text-[#FF8A00]' : ''}`}
+                        className={`text-[12px] font-black uppercase tracking-tight flex items-center gap-1.5 ${p.aluno_id ? 'underline decoration-1 underline-offset-4 cursor-pointer hover:text-[var(--crm-accent-text)]' : ''}`}
                         onClick={() => { if (p.aluno_id) navigate(`/alunos/${p.aluno_id}`); }}
                       >
                         {p.aluno_nome || p.descricao || '---'}
-                        {p.aluno_id && <ExternalLink className="w-3 h-3 text-[#FF8A00]" />}
+                        {p.aluno_id && <ExternalLink className="w-3 h-3 crm-accent" />}
                       </span>
                       <div className="flex gap-4 mt-1">
-                        <span className="text-[8px] text-white/40 font-bold uppercase">
+                        <span className="text-xs crm-muted font-bold uppercase">
                           Ref: {p.referencia_mes_ano || '---'}
                         </span>
-                        <span className="text-[8px] text-white/40 font-bold uppercase">
+                        <span className="text-xs crm-muted font-bold uppercase">
                           Tipo: {p.tipo_receita || 'Mensalidade'}
                         </span>
                       </div>
@@ -917,15 +905,15 @@ export default function Financeiro() {
                     {/* Valor e Histórico de Cobrança */}
                     <div className="flex justify-between items-center bg-white/5 p-2 border border-white/10">
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-white/50 font-bold uppercase">Valor</span>
-                        <span className="text-[13px] font-black text-white">
+                        <span className="text-xs crm-muted font-bold uppercase">Valor</span>
+                        <span className="text-[13px] font-black crm-ink">
                           R$ {Number(p.status === 'pago' ? (p.valor_pago != null ? p.valor_pago : p.valor) : p.valor).toFixed(2).replace('.', ',')}
                         </span>
                       </div>
                       
                       {p.ultima_cobranca_em && p.status !== 'pago' && (
                         <div className="text-right">
-                          <span className="text-[8px] font-black uppercase text-[#FF8A00] border border-[#FF8A00] px-1 inline-block" title={`Cobrado ${p.cobranca_contador || 1} vezes`}>
+                          <span className="text-xs font-black uppercase crm-accent border border-[#FF8A00] px-1 inline-block" title={`Cobrado ${p.cobranca_contador || 1} vezes`}>
                             Cobrado {p.cobranca_contador || 1}x ({new Date(p.ultima_cobranca_em).toLocaleDateString('pt-BR')})
                           </span>
                         </div>
@@ -933,8 +921,8 @@ export default function Financeiro() {
                     </div>
 
                     {/* Ações Mobile */}
-                    <div className="flex gap-2 mt-1 pt-2 border-t border-white/5 justify-between items-center">
-                      <div className="flex gap-2 flex-1">
+                    <div className="flex flex-wrap gap-2 mt-1 pt-2 border-t crm-line justify-between items-center">
+                      <div className="flex flex-wrap gap-2 flex-1">
                         {p.status !== 'pago' ? (
                           <>
                             {telefone && (
@@ -964,7 +952,7 @@ export default function Financeiro() {
                                   });
                                 }}
                                 title="Enviar WhatsApp"
-                                className="bg-[#00FF41] text-black border-2 border-black px-2.5 py-1.5 text-[9px] font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex items-center justify-center gap-1 shrink-0"
+                                className="bg-[#00FF41] text-black border-2 border-black px-2.5 py-1.5 text-xs font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex items-center justify-center gap-1 shrink-0"
                               >
                                 <MessageCircle className="w-3.5 h-3.5" /> Whats
                               </button>
@@ -974,7 +962,7 @@ export default function Financeiro() {
                                 e.stopPropagation();
                                 setCobrancaModal({ open: true, p });
                               }}
-                              className="bg-transparent border-2 border-[#FF8A00] text-[#FF8A00] px-2 py-1.5 text-[9px] font-black uppercase shadow-hard hover:bg-[#FF8A00] hover:text-black transition-all active:scale-95 flex-1 text-center"
+                              className="bg-transparent border-2 border-[#FF8A00] crm-accent px-2 py-1.5 text-xs font-black uppercase shadow-hard hover:bg-[#FF8A00] hover:text-black transition-all active:scale-95 flex-1 text-center"
                             >
                               Cobrar
                             </button>
@@ -984,13 +972,13 @@ export default function Financeiro() {
                                 setBaixaModal({ id: p.id, open: true, valorSugerido: Number(p.valor) });
                                 setValorPago(Number(p.valor).toFixed(2));
                               }}
-                              className="bg-white text-black px-2 py-1.5 text-[9px] font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex-1 text-center"
+                              className="bg-white text-black px-2 py-1.5 text-xs font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex-1 text-center"
                             >
                               Baixa
                             </button>
                           </>
                         ) : (
-                          <span className="text-[9px] font-black uppercase opacity-30 px-2 py-1">Quitado</span>
+                          <span className="text-xs font-black uppercase opacity-30 px-2 py-1">Quitado</span>
                         )}
                       </div>
 
@@ -1003,7 +991,7 @@ export default function Financeiro() {
                             fetchData(true);
                           }
                         }}
-                        className="text-[#FF0000] p-1.5 hover:bg-[#FF0000]/20 transition-all border border-[#FF0000]/20 rounded"
+                        className="crm-danger p-1.5 hover:bg-[#FF0000]/20 transition-all border border-[#FF0000]/20 rounded"
                         title="Excluir Fatura"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1016,52 +1004,52 @@ export default function Financeiro() {
           </div>
         </div>
       ) : activeTab === 'despesas' ? (
-        <div className="bg-[#1A1A1A] border-3 sm:border-4 border-white p-4 sm:p-6 shadow-hard flex flex-col gap-4 sm:gap-6">
-          <div className="flex flex-wrap items-center justify-between gap-3 bg-black border-2 border-white/20 p-2">
+        <div className="crm-card finance-section">
+          <div className="finance-actions">
              <div className="flex flex-wrap items-center gap-2">
-               <button onClick={() => setShowDespesaModal(true)} className="bg-[#FF0000] text-white border-2 border-black px-3 py-1.5 shadow-hard-black hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 flex items-center gap-1.5 text-[9px] font-bold uppercase">
-                 <Plus className="w-3 h-3" /> Nova Despesa
+               <button onClick={() => setShowDespesaModal(true)} className="crm-button crm-button-primary">
+                 <Plus className="w-3 h-3" /> Nova despesa
                </button>
              </div>
           </div>
 
           {/* Desktop Table */}
           <div className="hidden md:block overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="finance-table w-full text-left border-collapse">
               <thead>
                 <tr className="border-b-4 border-white/20 bg-white/5">
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF0000]">Vencimento</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF0000]">Situação</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF0000]">Descrição</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF0000]">Categoria</th>
-                  <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF0000] text-right">Valor Total</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-danger">Vencimento</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-danger">Situação</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-danger">Descrição</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-danger">Categoria</th>
+                  <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-danger text-right">Valor Total</th>
                   <th className="px-4 py-4"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/5">
                 {loading ? (
-                  <tr><td colSpan={6} className="py-20 text-center text-[10px] font-black uppercase animate-pulse">Carregando Despesas...</td></tr>
+                  <tr><td colSpan={6} className="py-20 text-center text-xs font-black uppercase animate-pulse">Carregando Despesas...</td></tr>
                 ) : despesas.length === 0 ? (
-                  <tr><td colSpan={6} className="py-20 text-center text-[10px] font-black uppercase opacity-50">Nenhuma despesa encontrada neste mês</td></tr>
+                  <tr><td colSpan={6} className="py-20 text-center text-xs font-black uppercase opacity-50">Nenhuma despesa encontrada neste mês</td></tr>
                 ) : despesas.map((d, idx) => {
                   const isAtraso = d.status !== 'pago' && d.data_vencimento && isBefore(startOfDay(new Date(d.data_vencimento + 'T12:00:00')), startOfDay(new Date()));
                   const dtVenc = d.data_vencimento ? new Date(d.data_vencimento + 'T12:00:00') : null;
                   
                   return (
                   <tr key={`desp-${d.id}-${idx}`} className="hover:bg-white/5 transition-colors group">
-                    <td className="px-4 py-5 text-[11px] font-black">{dtVenc ? format(dtVenc, 'dd/MM/yyyy') : '---'}</td>
+                    <td className="px-4 py-5 text-sm font-black">{dtVenc ? format(dtVenc, 'dd/MM/yyyy') : '---'}</td>
                     <td className="px-4 py-5">
                       {d.status === 'pago' ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#00FF41] text-[10px] font-black uppercase"><CheckCircle2 className="w-3.5 h-3.5" /> Pago</span>
+                        <span className="inline-flex items-center gap-1.5 finance-ok text-xs font-black uppercase"><CheckCircle2 className="w-3.5 h-3.5" /> Pago</span>
                       ) : isAtraso ? (
-                        <span className="inline-flex items-center gap-1.5 text-[#FF0000] text-[10px] font-black uppercase"><AlertCircle className="w-3.5 h-3.5" /> Atrasada</span>
+                        <span className="inline-flex items-center gap-1.5 crm-danger text-xs font-black uppercase"><AlertCircle className="w-3.5 h-3.5" /> Atrasada</span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 text-[#FF8A00] text-[10px] font-black uppercase"><Clock className="w-3.5 h-3.5" /> Pendente</span>
+                        <span className="inline-flex items-center gap-1.5 crm-accent text-xs font-black uppercase"><Clock className="w-3.5 h-3.5" /> Pendente</span>
                       )}
                     </td>
                     <td className="px-4 py-5 text-[12px] font-black uppercase">{d.descricao} {d.parcela_atual ? `(${d.parcela_atual}/${d.total_parcelas})` : ''}</td>
-                    <td className="px-4 py-5 text-[10px] font-black uppercase text-white/80">{d.categoria}</td>
-                    <td className="px-4 py-5 text-right"><span className="text-[13px] font-black text-[#FF0000]">R$ {Number(d.valor).toFixed(2).replace('.', ',')}</span></td>
+                    <td className="px-4 py-5 text-xs font-black uppercase crm-ink">{d.categoria}</td>
+                    <td className="px-4 py-5 text-right"><span className="text-[13px] font-black crm-danger">R$ {Number(d.valor).toFixed(2).replace('.', ',')}</span></td>
                     <td className="px-4 py-5 text-right flex items-center justify-end gap-2">
                       {d.status !== 'pago' ? (
                         <button onClick={async () => {
@@ -1070,8 +1058,8 @@ export default function Financeiro() {
                              await fetch(`/api/despesas/${d.id}/baixa`, { method: 'PATCH', headers: { 'Authorization': `Bearer ${token}` } });
                              fetchData();
                            }
-                        }} className="bg-white text-black px-4 py-2 text-[9px] font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all">PAGAR</button>
-                      ) : <span className="text-[9px] font-black uppercase opacity-20">PAGO</span>}
+                        }} className="bg-white text-black px-4 py-2 text-xs font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all">PAGAR</button>
+                      ) : <span className="text-xs font-black uppercase opacity-20">PAGO</span>}
                       <button onClick={async (e) => {
                           e.stopPropagation();
                           if(window.confirm('Excluir esta despesa definitivamente?')) {
@@ -1079,7 +1067,7 @@ export default function Financeiro() {
                             await fetch(`/api/despesas/${d.id}`, { method: 'DELETE', headers: { 'Authorization': `Bearer ${token}` } });
                             fetchData();
                           }
-                      }} className="text-[#FF0000] p-2 hover:bg-[#FF0000]/20 transition-all opacity-0 group-hover:opacity-100"><Trash2 className="w-4 h-4" /></button>
+                      }} className="crm-danger p-2 hover:bg-[#FF0000]/20 transition-all "><Trash2 className="w-4 h-4" /></button>
                     </td>
                   </tr>
                 )})}
@@ -1090,47 +1078,47 @@ export default function Financeiro() {
           {/* Visualização para Mobile de Despesas (Cards) */}
           <div className="block md:hidden space-y-3">
             {loading ? (
-              <div className="py-20 text-center text-[10px] font-black uppercase animate-pulse">Carregando Despesas...</div>
+              <div className="py-20 text-center text-xs font-black uppercase animate-pulse">Carregando Despesas...</div>
             ) : despesas.length === 0 ? (
-              <div className="py-20 text-center text-[10px] font-black uppercase opacity-50">Nenhuma despesa encontrada neste mês</div>
+              <div className="py-20 text-center text-xs font-black uppercase opacity-50">Nenhuma despesa encontrada neste mês</div>
             ) : (
               despesas.map((d, idx) => {
                 const isAtraso = d.status !== 'pago' && d.data_vencimento && isBefore(startOfDay(new Date(d.data_vencimento + 'T12:00:00')), startOfDay(new Date()));
                 const dtVenc = d.data_vencimento ? new Date(d.data_vencimento + 'T12:00:00') : null;
 
                 return (
-                  <div key={`card-desp-${d.id}-${idx}`} className="bg-black/40 border-2 border-white/10 p-3.5 shadow-hard flex flex-col gap-2.5">
+                  <div key={`card-desp-${d.id}-${idx}`} className="finance-row-card flex flex-col gap-2.5">
                     <div className="flex justify-between items-start border-b border-white/5 pb-2">
                       <div className="flex flex-col">
-                        <span className="text-[8px] text-white/50 font-bold uppercase">Vencimento</span>
-                        <span className="text-[11px] font-black text-white">
+                        <span className="text-xs crm-muted font-bold uppercase">Vencimento</span>
+                        <span className="text-sm font-black crm-ink">
                           {dtVenc ? format(dtVenc, 'dd/MM/yyyy') : '---'}
                         </span>
                       </div>
                       <div>
                         {d.status === 'pago' ? (
-                          <span className="inline-flex items-center gap-1 text-[#00FF41] text-[9px] font-black uppercase"><CheckCircle2 className="w-3 h-3" /> Pago</span>
+                          <span className="inline-flex items-center gap-1 finance-ok text-xs font-black uppercase"><CheckCircle2 className="w-3 h-3" /> Pago</span>
                         ) : isAtraso ? (
-                          <span className="inline-flex items-center gap-1 text-[#FF0000] text-[9px] font-black uppercase"><AlertCircle className="w-3 h-3" /> Atrasada</span>
+                          <span className="inline-flex items-center gap-1 crm-danger text-xs font-black uppercase"><AlertCircle className="w-3 h-3" /> Atrasada</span>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-[#FF8A00] text-[9px] font-black uppercase"><Clock className="w-3 h-3" /> Pendente</span>
+                          <span className="inline-flex items-center gap-1 crm-accent text-xs font-black uppercase"><Clock className="w-3 h-3" /> Pendente</span>
                         )}
                       </div>
                     </div>
 
                     <div className="flex flex-col">
-                      <span className="text-[8px] text-white/50 font-bold uppercase">Descrição</span>
+                      <span className="text-xs crm-muted font-bold uppercase">Descrição</span>
                       <span className="text-[12px] font-black uppercase text-white">
                         {d.descricao} {d.parcela_atual ? `(${d.parcela_atual}/${d.total_parcelas})` : ''}
                       </span>
-                      <span className="text-[8px] text-white/40 font-bold uppercase mt-0.5">
+                      <span className="text-xs crm-muted font-bold uppercase mt-0.5">
                         Categoria: {d.categoria}
                       </span>
                     </div>
 
                     <div className="flex justify-between items-center bg-white/5 p-2 border border-white/10">
-                      <span className="text-[8px] text-white/50 font-bold uppercase">Valor</span>
-                      <span className="text-[13px] font-black text-[#FF0000]">
+                      <span className="text-xs crm-muted font-bold uppercase">Valor</span>
+                      <span className="text-[13px] font-black crm-danger">
                         R$ {Number(d.valor).toFixed(2).replace('.', ',')}
                       </span>
                     </div>
@@ -1145,12 +1133,12 @@ export default function Financeiro() {
                               fetchData();
                             }
                           }}
-                          className="flex-1 bg-white text-black py-2 text-[9px] font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 text-center"
+                          className="flex-1 bg-white text-black py-2 text-xs font-black uppercase shadow-hard hover:translate-x-1 hover:translate-y-1 hover:shadow-none transition-all active:scale-95 text-center"
                         >
                           PAGAR
                         </button>
                       ) : (
-                        <span className="text-[9px] font-black uppercase opacity-30 px-2 py-1">PAGO</span>
+                        <span className="text-xs font-black uppercase opacity-30 px-2 py-1">PAGO</span>
                       )}
 
                       <button
@@ -1162,7 +1150,7 @@ export default function Financeiro() {
                             fetchData();
                           }
                         }}
-                        className="text-[#FF0000] p-2 hover:bg-[#FF0000]/20 transition-all border border-[#FF0000]/20 rounded"
+                        className="crm-danger p-2 hover:bg-[#FF0000]/20 transition-all border border-[#FF0000]/20 rounded"
                         title="Excluir Despesa"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1175,38 +1163,38 @@ export default function Financeiro() {
           </div>
         </div>
       ) : (
-        <div className="bg-[#1A1A1A] border-3 sm:border-4 border-white p-4 sm:p-6 shadow-hard">
+        <div className="crm-card finance-section">
            <div className="mb-6 sm:mb-8">
               <h2 className="text-lg sm:text-xl font-black uppercase tracking-tighter flex items-center gap-3">
-                 <Users className="w-5 h-5 sm:w-6 sm:h-6 text-[#FF8A00]" />
-                 Folha de Repasse (Estimada)
+                 <Users className="w-5 h-5 sm:w-6 sm:h-6 crm-accent" />
+                 Repasse previsto aos professores
               </h2>
            </div>
 
            {/* Desktop Table */}
            <div className="hidden md:block overflow-x-auto">
-             <table className="w-full text-left">
+             <table className="finance-table w-full text-left">
                <thead>
                  <tr className="border-b-2 border-white/10">
-                   <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Professor</th>
-                   <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Aulas Ministradas</th>
-                   <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00]">Valor Repasse</th>
-                   <th className="px-4 py-4 text-[10px] font-black uppercase tracking-widest text-[#FF8A00] text-right">Status</th>
+                   <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Professor</th>
+                   <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Aulas Ministradas</th>
+                   <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent">Valor Repasse</th>
+                   <th className="px-4 py-4 text-xs font-black uppercase tracking-widest crm-accent text-right">Status</th>
                  </tr>
                </thead>
                <tbody className="divide-y divide-white/5">
                   {remuneracao.length === 0 ? (
-                    <tr><td colSpan={4} className="py-20 text-center text-[10px] font-black uppercase opacity-50">Sem registros para o período</td></tr>
+                    <tr><td colSpan={4} className="py-20 text-center text-xs font-black uppercase opacity-50">Sem registros para o período</td></tr>
                   ) : remuneracao.map((r, i) => (
                     <tr 
                       key={`prof-${r.professor_id}-${i}`} 
                       className="hover:bg-white/5 transition-colors cursor-pointer group"
                       onClick={() => abrirFolha(r.professor_id, r.professor_nome)}
                     >
-                      <td className="px-4 py-5 font-bold uppercase text-[11px] group-hover:text-[#FF8A00] transition-colors">{r.professor_nome}</td>
-                      <td className="px-4 py-5 text-[10px] font-bold text-slate-400 uppercase tracking-widest">{r.total_aulas} AULAS</td>
-                      <td className="px-4 py-5 text-[12px] font-black text-[#00FF41]">R$ {r.valor_estimado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-5 text-right font-black uppercase text-[9px] text-[#FF8A00] animate-pulse">GERENCIAR <ChevronRight className="inline w-3 h-3"/></td>
+                      <td className="px-4 py-5 font-bold uppercase text-sm group-hover:text-[var(--crm-accent-text)] transition-colors">{r.professor_nome}</td>
+                      <td className="px-4 py-5 text-xs font-bold crm-muted uppercase tracking-widest">{r.total_aulas} AULAS</td>
+                      <td className="px-4 py-5 text-[12px] font-black finance-ok">R$ {r.valor_estimado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</td>
+                      <td className="px-4 py-5 text-right font-black uppercase text-xs crm-accent animate-pulse">GERENCIAR <ChevronRight className="inline w-3 h-3"/></td>
                     </tr>
                   ))}
                </tbody>
@@ -1216,29 +1204,29 @@ export default function Financeiro() {
            {/* Mobile Cards para Professores */}
            <div className="block md:hidden space-y-3">
              {remuneracao.length === 0 ? (
-               <div className="py-20 text-center text-[10px] font-black uppercase opacity-50">Sem registros para o período</div>
+               <div className="py-20 text-center text-xs font-black uppercase opacity-50">Sem registros para o período</div>
              ) : (
                remuneracao.map((r, i) => (
                  <div
                    key={`card-prof-${r.professor_id}-${i}`}
                    onClick={() => abrirFolha(r.professor_id, r.professor_nome)}
-                   className="bg-black/40 border-2 border-white/10 p-3.5 shadow-hard flex flex-col gap-2.5 active:bg-white/5 transition-colors cursor-pointer"
+                   className="finance-row-card flex flex-col gap-2.5 active:bg-white/5 transition-colors cursor-pointer"
                  >
                    <div className="flex justify-between items-center">
-                     <span className="font-bold uppercase text-xs text-white">{r.professor_nome}</span>
-                     <span className="text-[9px] font-black text-[#FF8A00] flex items-center gap-1">
+                     <span className="font-bold uppercase text-xs crm-ink">{r.professor_nome}</span>
+                     <span className="text-xs font-black crm-accent flex items-center gap-1">
                        GERENCIAR <ChevronRight className="w-3 h-3" />
                      </span>
                    </div>
 
                    <div className="flex justify-between items-center bg-white/5 p-2 border border-white/10">
                      <div className="flex flex-col">
-                       <span className="text-[8px] text-white/50 font-bold uppercase">Aulas Realizadas</span>
-                       <span className="text-[11px] font-bold text-slate-300 uppercase tracking-wider">{r.total_aulas} AULAS</span>
+                       <span className="text-xs crm-muted font-bold uppercase">Aulas Realizadas</span>
+                       <span className="text-sm font-bold crm-ink uppercase tracking-wider">{r.total_aulas} AULAS</span>
                      </div>
                      <div className="flex flex-col items-end">
-                       <span className="text-[8px] text-white/50 font-bold uppercase">Valor Estimado</span>
-                       <span className="text-[13px] font-black text-[#00FF41]">R$ {r.valor_estimado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
+                       <span className="text-xs crm-muted font-bold uppercase">Valor Estimado</span>
+                       <span className="text-[13px] font-black finance-ok">R$ {r.valor_estimado.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</span>
                      </div>
                    </div>
                  </div>
@@ -1247,13 +1235,14 @@ export default function Financeiro() {
            </div>
         </div>
       )}
+      </div>
 
       {/* WhatsApp Modal */}
       <AnimatePresence>
         {whatsappModal && (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#1A1A1A] border-4 border-white p-6 md:p-8 w-full max-w-lg shadow-hard relative">
-              <button onClick={() => setWhatsappModal(null)} className="absolute -top-6 -right-6 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="finance-dialog p-6 md:p-8 w-full max-w-lg relative">
+              <button onClick={() => setWhatsappModal(null)} className="absolute top-2 right-2 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
                  <X className="w-6 h-6 text-white" />
               </button>
               
@@ -1290,8 +1279,8 @@ export default function Financeiro() {
       <AnimatePresence>
         {showDespesaModal && (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#1A1A1A] border-4 border-white p-8 w-full max-w-md shadow-hard relative">
-              <button onClick={() => setShowDespesaModal(false)} className="absolute -top-6 -right-6 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="finance-dialog p-8 w-full max-w-md relative">
+              <button onClick={() => setShowDespesaModal(false)} className="absolute top-2 right-2 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
                  <X className="w-6 h-6 text-white" />
               </button>
               
@@ -1351,7 +1340,7 @@ export default function Financeiro() {
       <AnimatePresence>
         {baixaModal.open && (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#1A1A1A] border-4 border-white p-8 w-full max-w-sm shadow-hard">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="finance-dialog p-8 w-full max-w-sm">
                <h2 className="text-xl font-black uppercase mb-8 border-b-4 border-white pb-4 tracking-tighter">Baixa de Pagamento</h2>
                <div className="space-y-6">
                  <div>
@@ -1388,8 +1377,8 @@ export default function Financeiro() {
       <AnimatePresence>
         {cobrancaModal.open && cobrancaModal.p && (
           <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setCobrancaModal({ open: false, p: null })}>
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onClick={e => e.stopPropagation()} className="bg-[#1A1A1A] border-4 border-white p-6 w-full max-w-sm shadow-hard relative">
-              <button onClick={() => setCobrancaModal({ open: false, p: null })} className="absolute -top-4 -right-4 bg-[#FF0000] p-1 border-2 border-black shadow-hard-black hover:translate-x-1 hover:translate-y-1 transition-all">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} onClick={e => e.stopPropagation()} className="finance-dialog p-6 w-full max-w-sm relative">
+              <button onClick={() => setCobrancaModal({ open: false, p: null })} className="absolute top-2 right-2 bg-[#FF0000] p-1 border-2 border-black shadow-hard-black hover:translate-x-1 hover:translate-y-1 transition-all">
                  <X className="w-5 h-5 text-white" />
               </button>
               <h3 className="text-[#FF8A00] font-black uppercase mb-4 text-lg border-b-4 border-white/20 pb-2 tracking-tighter">Cobrança</h3>
@@ -1482,8 +1471,8 @@ export default function Financeiro() {
       <AnimatePresence>
         {showExtraModal && (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#1A1A1A] border-4 border-white p-8 w-full max-w-md shadow-hard relative">
-              <button onClick={() => setShowExtraModal(false)} className="absolute -top-6 -right-6 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="finance-dialog p-8 w-full max-w-md relative">
+              <button onClick={() => setShowExtraModal(false)} className="absolute top-2 right-2 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
                  <X className="w-6 h-6 text-white" />
               </button>
               
@@ -1531,8 +1520,8 @@ export default function Financeiro() {
       <AnimatePresence>
         {folhaModal.open && (
           <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-md flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="bg-[#1A1A1A] border-4 border-white p-6 md:p-8 w-full max-w-2xl shadow-hard relative max-h-[90vh] overflow-y-auto">
-              <button onClick={() => setFolhaModal({ ...folhaModal, open: false })} className="absolute -top-6 -right-6 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
+            <motion.div initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="finance-dialog p-6 md:p-8 w-full max-w-2xl relative max-h-[90vh] overflow-y-auto">
+              <button onClick={() => setFolhaModal({ ...folhaModal, open: false })} className="absolute top-2 right-2 bg-[#FF0000] border-4 border-black p-2 shadow-hard-black transition-all hover:translate-x-1 hover:translate-y-1 hover:shadow-none">
                  <X className="w-6 h-6 text-white" />
               </button>
               
@@ -1751,11 +1740,11 @@ export default function Financeiro() {
               animate={{ scale: 1, opacity: 1 }} 
               exit={{ scale: 0.95, opacity: 0 }} 
               onClick={e => e.stopPropagation()} 
-              className="bg-[#1A1A1A] border-4 border-white p-4 sm:p-7 w-full max-w-4xl shadow-hard relative max-h-[92vh] flex flex-col"
+              className="finance-dialog p-4 sm:p-7 w-full max-w-4xl relative max-h-[92vh] flex flex-col"
             >
               <button 
                 onClick={() => setShowMensagemConfigModal(false)} 
-                className="absolute -top-4 -right-4 bg-[#FF0000] border-2 border-black p-1.5 shadow-hard-black hover:translate-x-1 hover:translate-y-1 transition-all z-10"
+                className="absolute top-2 right-2 bg-[#FF0000] border-2 border-black p-1.5 shadow-hard-black hover:translate-x-1 hover:translate-y-1 transition-all z-10"
               >
                  <X className="w-5 h-5 text-white" />
               </button>

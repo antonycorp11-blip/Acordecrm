@@ -1,4 +1,4 @@
-.area-app {
+.area-app, .crm-shell {
   --ink: #1a0f0a;
   --brown: #261812;
   --orange: #ff6b00;
@@ -28,7 +28,7 @@
   font-family: 'DM Sans', Arial, sans-serif;
   max-width: 100vw;
 }
-.area-app[data-theme='dark'] {
+.area-app[data-theme='dark'], .crm-shell[data-theme='dark'] {
   --screen-bg: #1a0f0a;
   --screen-text: #fff8f6;
   --card-bg: #261812;

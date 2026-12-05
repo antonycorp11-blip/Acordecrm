@@ -16,6 +16,9 @@ import {
 import { motion, AnimatePresence } from 'motion/react';
 import { DisponibilidadeModal } from './DisponibilidadeModal';
 
+import '../styles/crm-pages.css';
+import './Professores.css';
+
 export default function Professores() {
   const [professores, setProfessores] = useState<any[]>([]);
   const [cursos, setCursos] = useState<any[]>([]);
@@ -168,108 +171,93 @@ export default function Professores() {
   );
 
   return (
-    <div className="flex flex-col flex-1 animate-in fade-in duration-500 bg-[#1a0f0a] h-screen overflow-hidden">
-      <header className="h-24 px-8 bg-[#feccba] border-b-4 border-black flex items-center justify-between shrink-0">
-        <div>
-          <h1 className="text-2xl font-black text-black uppercase italic italic tracking-tighter">Mestres & Professores</h1>
-          <p className="text-[10px] font-black text-[#8e7164] uppercase tracking-widest">Gestão do corpo docente e especialidades.</p>
-        </div>
-        <button 
-          onClick={() => setIsModalOpen(true)}
-          className="bg-[#ff6b00] text-white px-6 py-3 border-4 border-black font-black uppercase text-xs shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none flex items-center gap-2 transition-all"
-        >
-          <Plus className="w-4 h-4" /> NOVO_PROFESSOR
+    <div className="crm-page professores-page">
+      <header className="crm-page-header">
+        <h1 className="crm-page-title">Professores</h1>
+        <button className="crm-button crm-button-primary" onClick={() => setIsModalOpen(true)}>
+          <Plus size={18} /> Novo professor
         </button>
       </header>
 
-      <div className="p-8 flex-1 overflow-auto">
-        <div className="mb-8 flex items-center gap-4">
-          <div className="relative flex-1 group">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-black/40 w-5 h-5 z-10" />
-            <input 
-              type="text" 
-              placeholder="BUSCAR_PROFESSOR..."
-              className="w-full pl-12 pr-4 py-4 bg-[#fff8f6] text-black border-4 border-black font-black text-xs uppercase focus:outline-none shadow-[4px_4px_0_#000] placeholder:text-black/20"
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-            />
-          </div>
+      <div className="crm-page-body professores-body">
+        <div className="crm-search professores-search">
+          <Search size={20} aria-hidden="true" />
+          <input type="search" placeholder="Buscar professor" aria-label="Buscar professor" value={searchTerm}
+            onChange={e => setSearchTerm(e.target.value)} />
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-8">
+        <div className="professores-cards">
           {loading ? (
-            <div className="col-span-full text-center p-20 text-white font-black uppercase italic italic">CARREGANDO_MESTRES...</div>
+            <div className="crm-card col-span-full text-center p-6 crm-muted" role="status">Carregando professores…</div>
           ) : filtered.length === 0 ? (
-            <div className="col-span-full border-4 border-dashed border-white/10 rounded-xl p-20 text-center flex flex-col items-center justify-center gap-4">
-              <Briefcase className="w-12 h-12 text-white/10" />
-              <p className="text-white/20 font-black uppercase">NENHUM_PROFESSOR_ENCONTRADO</p>
+            <div className="crm-card col-span-full p-6 text-center flex flex-col items-center justify-center gap-3 crm-muted">
+              <Briefcase className="w-7 h-7" />
+              <p className="font-bold">Nenhum professor encontrado</p>
             </div>
           ) : filtered.map((p) => (
             <motion.div 
               layout
               key={p.id} 
-              className="bg-[#fff8f6] border-4 border-black p-6 group shadow-[6px_6px_0_#000] relative overflow-hidden flex flex-col"
+              className="crm-card professor-card"
             >
-              <div className="flex justify-between items-start mb-6">
+              <div className="flex justify-between items-start gap-2 mb-3">
                 <div 
-                  className="w-14 h-14 border-4 border-black flex items-center justify-center text-white font-black text-xl shadow-[4px_4px_0_#000]"
+                  className="professor-avatar"
                   style={{ backgroundColor: p.cor_agenda || '#ff6b00' }}
                 >
-                  {p.nome.charAt(0)}
+                  <span>{p.nome.charAt(0)}</span>
                 </div>
                 <div className="flex gap-2">
                   <button 
                     onClick={() => { setSelectedProfForDisp(p); setDispModalOpen(true); }}
-                    className="p-2 border-2 border-black bg-white shadow-[2px_2px_0_#000] hover:translate-y-[-2px] active:translate-y-0 active:shadow-none transition-all"
+                    className="crm-button" title="Disponibilidade" aria-label="Disponibilidade"
                   >
                     <CalendarDays className="w-4 h-4 text-[#ff6b00]" />
                   </button>
                   <button 
                     onClick={() => handleDelete(p.id)}
-                    className="p-2 border-2 border-black bg-white shadow-[2px_2px_0_#000] hover:translate-y-[-2px] active:translate-y-0 active:shadow-none transition-all hover:bg-red-50 text-red-500"
+                    className="crm-button crm-danger" title="Excluir professor" aria-label="Excluir professor"
                   >
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>
 
-              <h3 className="text-lg font-black text-black uppercase italic italic mb-1 truncate">{p.nome}</h3>
-              <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest mb-4 truncate">{p.email || 'SEM_EMAIL'}</p>
+              <h3 className="crm-section-title break-words">{p.nome}</h3>
+              <p className="crm-muted text-sm mb-3 break-words">{p.email || 'Sem e-mail'}</p>
               
               <div className="flex-1 space-y-4">
                 <div>
-                   <p className="text-[8px] font-black text-[#8e7164] uppercase tracking-widest mb-1">ESPECIALIDADES</p>
+                   <p className="text-sm crm-muted font-bold mb-1">Especialidades</p>
                    <div className="flex flex-wrap gap-1">
                      {(Array.isArray(p.especialidades) ? p.especialidades : (typeof p.especialidades === 'string' ? p.especialidades.split(',') : [])).filter(Boolean).map((esp: string, i: number) => (
-                       <span key={i} className="px-2 py-0.5 bg-[#feccba] text-black border-2 border-black text-[8px] font-black uppercase">
+                       <span key={i} className="crm-badge">
                          {esp.trim()}
                        </span>
                      ))}
                    </div>
                 </div>
                 
-                <div className="grid grid-cols-2 gap-2 pt-2 border-t-2 border-black/10">
+                <div className="grid grid-cols-2 gap-2 pt-2 border-t crm-line">
                   <div>
-                    <p className="text-[7px] font-black text-[#8e7164] uppercase tracking-widest">VALOR/AULA</p>
-                    <p className="text-xs font-black text-black">R$ {Number(p.valor_aula || 0).toFixed(2)}</p>
+                    <p className="text-sm crm-muted">Valor por aula</p>
+                    <p className="text-base font-bold">R$ {Number(p.valor_aula || 0).toFixed(2)}</p>
                   </div>
                   <div>
-                    <p className="text-[7px] font-black text-[#8e7164] uppercase tracking-widest">SALDO</p>
-                    <p className="text-xs font-black text-[#ff6b00]">R$ {Number(p.saldo || 0).toFixed(2)}</p>
+                    <p className="text-sm crm-muted">Saldo</p>
+                    <p className="text-base font-bold crm-accent">R$ {Number(p.saldo || 0).toFixed(2)}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="mt-6 pt-4 border-t-2 border-black/5 flex items-center justify-between">
+              <div className="professor-footer">
                  <button 
                    onClick={() => handleEdit(p)}
-                   className="text-[9px] font-black text-black bg-[#ff6b00] px-3 py-1.5 border-2 border-black shadow-[2px_2px_0_#000] uppercase italic italic hover:translate-y-[-1px] active:translate-y-0 active:shadow-none"
+                   className="crm-button"
                  >
-                   EDITAR_PERFIL
+                   Editar perfil
                  </button>
-                 <div className="flex gap-1">
-                    <span className={`w-2 h-2 border border-black ${p.status === 'ativo' ? 'bg-[#25d366]' : 'bg-black/20'}`}></span>
-                 </div>
+                 <span className="crm-badge professor-status" data-status={p.status}>{p.status || 'Sem status'}</span>
               </div>
             </motion.div>
           ))}

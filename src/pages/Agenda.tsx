@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Bell, HelpCircle, Search, ChevronLeft, ChevronRight, Zap, Users, AlertTriangle, Trash2, RefreshCcw, LogOut } from 'lucide-react';
+import { Bell, HelpCircle, Search, ChevronLeft, ChevronRight, Zap, Users, AlertTriangle, Trash2, RefreshCcw, LogOut, CalendarDays } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
+import '../styles/crm-pages.css';
+import './Agenda.css';
 
 const HOURS = ['08:00','09:00','10:00','11:00','12:00','13:00','14:00','15:00','16:00','17:00','18:00','19:00','20:00','21:00','22:00'];
 
@@ -126,11 +128,9 @@ export default function Agenda() {
 
   const handleAulaClick = (e: React.MouseEvent, aula: any) => {
     e.stopPropagation();
-    const x = e.clientX;
-    let y = e.clientY;
-    if (y > window.innerHeight - 250) {
-      y = window.innerHeight - 250;
-    }
+    const anchor = e.currentTarget.getBoundingClientRect();
+    const x = Math.max(8, Math.min(e.clientX || anchor.left, window.innerWidth - 256));
+    const y = Math.max(8, Math.min(e.clientY || anchor.bottom, window.innerHeight - 390));
     setMenuPos({ x, y });
     setSelectedAula(aula);
   };
@@ -188,24 +188,21 @@ export default function Agenda() {
   }, []);
 
   return (
-    <div className="flex flex-col flex-1 h-screen overflow-hidden" style={{ background: '#1a0f0a', fontFamily: "'Space Mono', monospace" }}>
+    <div className="crm-page agenda-page">
 
       {/* TOP BAR */}
-      <header className="flex items-center gap-4 px-6 pt-12 pb-4 md:pt-4 border-b-4 border-[#3d2d26] shrink-0" style={{ background: '#1a0f0a' }}>
-        <div className="flex items-center gap-3 flex-1">
-          <h1 className="text-white font-black text-lg tracking-widest uppercase truncate max-w-[120px] md:max-w-none">STUDIO CRM</h1>
-          <span className="text-[#ff6b00] font-black text-lg tracking-widest uppercase ml-2 hidden md:inline">| AGENDA</span>
-        </div>
-        <div className="hidden md:flex items-center gap-2 bg-[#261812] border-2 border-[#5a4136] rounded px-3 py-2 flex-1 max-w-sm">
+      <header className="crm-page-header">
+        <h1 className="crm-page-title">Agenda</h1>
+        <div className="crm-search agenda-search hidden md:flex">
           <Search className="w-4 h-4 text-[#8e7164]" />
-          <input placeholder="Buscar aluno ou professor..." className="bg-transparent text-sm text-[#fff8f6] placeholder:text-[#8e7164] outline-none flex-1" style={{ fontFamily: "'Space Mono', monospace" }} />
+          <input placeholder="Buscar aluno ou professor..." aria-label="Buscar aluno ou professor" />
         </div>
         <div className="flex items-center gap-3">
-          <button className="hidden md:block text-[#8e7164] hover:text-white"><Bell className="w-5 h-5" /></button>
-          <button className="hidden md:block text-[#8e7164] hover:text-white"><HelpCircle className="w-5 h-5" /></button>
+          <button className="crm-button agenda-desktop-tool" aria-label="Notificações"><Bell className="w-5 h-5" /></button>
+          <button className="crm-button agenda-desktop-tool" aria-label="Ajuda"><HelpCircle className="w-5 h-5" /></button>
           <button 
             onClick={() => { logout(); navigate('/login'); }}
-            className="md:hidden flex items-center gap-1.5 px-3 py-1.5 bg-red-600 text-white rounded border-2 border-red-800 text-[10px] font-black uppercase tracking-wider hover:bg-red-700 active:translate-y-0.5"
+            className="crm-button crm-danger agenda-mobile-tool"
           >
             <LogOut className="w-3.5 h-3.5" /> Sair
           </button>
@@ -216,14 +213,14 @@ export default function Agenda() {
       </header>
 
       {/* CALENDAR CONTAINER */}
-      <div className="flex-1 overflow-hidden p-4">
-        <div className="h-full rounded-lg overflow-hidden flex flex-col" style={{ border: '4px solid #261812', boxShadow: '6px 6px 0 #000' }}>
+      <div className="crm-page-body">
+        <div className="crm-card agenda-board">
 
           {/* Calendar Header */}
-          <div className="flex items-center justify-between px-5 py-3 shrink-0" style={{ background: '#ff6b00', borderBottom: '3px solid #261812' }}>
+          <div className="agenda-board-header">
             <div className="flex items-center gap-2">
-              <span className="text-white text-[10px] font-black">📅</span>
-              <span className="text-white font-black text-sm uppercase tracking-widest">QUADRO DE HORÁRIOS - {diaOffset === 0 ? 'HOJE' : getDisplayDate(0).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</span>
+              <CalendarDays size={19} className="crm-accent shrink-0" aria-hidden="true" />
+              <span className="crm-section-title">Horários · {diaOffset === 0 ? 'Hoje' : getDisplayDate(0).toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })}</span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-4 h-4 bg-red-500 rounded-sm"></div>
@@ -233,19 +230,19 @@ export default function Agenda() {
           </div>
 
           {/* Nav + Legend */}
-          <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 px-5 py-3 shrink-0" style={{ background: '#fff8f6', borderBottom: '3px solid #261812' }}>
+          <div className="agenda-controls">
             <div className="flex flex-wrap items-center gap-2 w-full md:w-auto">
               {/* DIA / SEMANA TOGGLE */}
-              <div className="flex bg-[#261812] border-2 border-black p-0.5 rounded shadow-[3px_3px_0_#000] mr-4">
+              <div className="crm-actions">
                 <button 
                   onClick={() => setNavType('dia')}
-                  className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${navType === 'dia' ? 'bg-[#ff6b00] text-white shadow-[1px_1px_0_#000]' : 'text-[#8e7164] hover:text-white'}`}
+                  className="crm-filter" aria-pressed={navType === 'dia'}
                 >
                   Dia
                 </button>
                 <button 
                   onClick={() => setNavType('semana')}
-                  className={`px-3 py-1 rounded text-[9px] font-black uppercase transition-all ${navType === 'semana' ? 'bg-[#ff6b00] text-white shadow-[1px_1px_0_#000]' : 'text-[#8e7164] hover:text-white'}`}
+                  className="crm-filter" aria-pressed={navType === 'semana'}
                 >
                   Semana
                 </button>
@@ -253,34 +250,32 @@ export default function Agenda() {
 
               <button
                 onClick={() => setDiaOffset(o => o - (navType === 'semana' ? 7 : 1))}
-                className="px-4 py-2 rounded font-black text-xs uppercase text-[#261812] border-2 border-[#7b5647] hover:bg-[#feccba] transition-all"
+                className="crm-button"
               >
                 Anterior
               </button>
               <button
                 onClick={() => setDiaOffset(0)}
-                className="px-5 py-2 rounded font-black text-xs uppercase text-white"
-                style={{ background: '#261812', border: '2px solid #261812' }}
+                className="crm-button crm-button-primary"
               >
                 Hoje
               </button>
               <button
                 onClick={() => setDiaOffset(o => o + (navType === 'semana' ? 7 : 1))}
-                className="px-4 py-2 rounded font-black text-xs uppercase text-[#261812] border-2 border-[#7b5647] hover:bg-[#feccba] transition-all"
+                className="crm-button"
               >
                 Próximo
               </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-4 w-full md:w-auto">
-              <span className="border-2 border-[#261812] rounded px-3 py-1 font-black text-xs text-[#261812] uppercase">{mesAno}</span>
-              <div className="flex items-center gap-4 ml-4 overflow-x-auto pb-2 md:pb-0 hide-scrollbar">
+              <span className="crm-badge">{mesAno}</span>
+              <div className="crm-actions">
                 <button
                   onClick={() => setSelectedProfessor('todos')}
-                  className="flex items-center gap-2 text-xs font-black uppercase tracking-wider whitespace-nowrap"
+                  className="crm-filter" aria-pressed={selectedProfessor === 'todos'}
                 >
-                  <div className={`w-4 h-4 rounded-full border-2 ${selectedProfessor === 'todos' ? 'bg-[#ff6b00] border-[#ff6b00]' : 'border-[#7b5647]'}`}></div>
-                  <span className="text-[#261812]">TODOS</span>
+                  Todos os professores
                 </button>
                 {professores.map(p => {
                   const hasClassesToday = aulas.some(a => a.professor_id === p.id);
@@ -289,10 +284,9 @@ export default function Agenda() {
                     <button
                       key={p.id}
                       onClick={() => setSelectedProfessor(p.id.toString())}
-                      className="flex items-center gap-2 text-xs font-black uppercase tracking-wider whitespace-nowrap"
+                      className="crm-filter" aria-pressed={selectedProfessor === p.id.toString()}
                     >
-                      <div className={`w-4 h-4 rounded-full border-2 ${selectedProfessor === p.id.toString() ? 'bg-[#ff6b00] border-[#ff6b00]' : 'border-[#7b5647]'}`}></div>
-                      <span className="text-[#261812]">{p.nome.split(' ')[0]}</span>
+                      {p.nome.split(' ')[0]}
                     </button>
                   );
                 })}
@@ -301,10 +295,10 @@ export default function Agenda() {
           </div>
 
           {/* Grid */}
-          <div className="flex-1 overflow-auto" style={{ background: '#ffeae1' }}>
+          <div className="agenda-grid">
             {loading ? (
               <div className="flex items-center justify-center h-full">
-                <span className="text-[#7b5647] font-black uppercase text-sm animate-pulse">Carregando agenda...</span>
+                <span className="crm-muted p-6">Carregando agenda...</span>
               </div>
             ) : (
               <>
@@ -322,7 +316,9 @@ export default function Agenda() {
                     return (
                       <div 
                         key={aula.id} 
-                        className={`p-5 border-4 border-black shadow-[6px_6px_0_#000] cursor-pointer hover:bg-[#ffeae1] active:translate-y-1 active:shadow-[2px_2px_0_#000] transition-all ${isCancelada ? 'bg-red-50 border-red-900' : isMsgSent ? 'bg-yellow-300' : 'bg-white'}`}
+                        className="crm-card agenda-lesson"
+                        data-cancelada={isCancelada}
+                        data-enviada={isMsgSent}
                         onClick={(e) => {
                            e.stopPropagation();
                            if (selectedAula?.id === aula.id) {
@@ -333,9 +329,9 @@ export default function Agenda() {
                         }}
                       >
                         <div className="flex justify-between items-center mb-3">
-                           <span className={`font-black text-2xl uppercase ${isCancelada ? 'text-red-700 line-through' : 'text-black'}`}>{aula.horario ? aula.horario.substring(0, 5) : '--:--'}</span>
-                           <span 
-                             className={`text-[10px] uppercase font-black px-2 py-1 border-2 border-black shadow-[2px_2px_0_#000] ${aula.status !== 'confirmada' && !isCancelada ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : ''}`}
+                           <span className={`font-black text-2xl uppercase ${isCancelada ? 'crm-danger line-through' : 'crm-ink'}`}>{aula.horario ? aula.horario.substring(0, 5) : '--:--'}</span>
+                           <button type="button"
+                             className={`crm-badge text-center ${aula.status !== 'confirmada' && !isCancelada ? 'cursor-pointer hover:scale-105 active:scale-95 transition-transform' : ''}`}
                              style={{ background: c.bg, color: c.text }}
                              onClick={(e) => {
                                e.stopPropagation();
@@ -358,10 +354,10 @@ export default function Agenda() {
                              title={isCancelada ? 'Aula Cancelada / Falta' : aula.status !== 'confirmada' ? 'Clique para confirmar aula' : 'Aula confirmada'}
                            >
                              {isCancelada ? (aula.status === 'cancelada' ? 'CANCELADA' : 'FALTA') : (aula.status || 'PENDENTE')}
-                           </span>
+                           </button>
                         </div>
-                        <h3 className={`font-black text-xl uppercase mb-1 truncate ${isCancelada ? 'text-red-800 line-through' : 'text-black'}`}>{aula.aluno_nome || 'ALUNO SEM NOME'}</h3>
-                        <p className="text-[#ff6b00] font-black uppercase text-xs">PROF. {prof ? prof.nome.split(' ')[0] : 'DESCONHECIDO'}</p>
+                        <h3 className={`font-black text-xl uppercase mb-1 truncate ${isCancelada ? 'crm-danger line-through' : 'crm-ink'}`}>{aula.aluno_nome || 'ALUNO SEM NOME'}</h3>
+                        <p className="crm-accent font-bold text-sm">Prof. {prof ? prof.nome.split(' ')[0] : 'DESCONHECIDO'}</p>
 
                         {/* ACÕES EXPOSTAS DO CARD */}
                         {selectedAula?.id === aula.id && (
@@ -483,19 +479,19 @@ export default function Agenda() {
                     )
                   })
                 ) : (
-                  <p className="text-center font-black uppercase text-xs opacity-50 mt-10 text-[#261812]">Nenhuma aula programada</p>
+                  <p className="text-center font-black uppercase text-xs opacity-50 mt-10 crm-muted">Nenhuma aula programada</p>
                 )}
               </div>
 
               {/* VISÃO DESKTOP (Tabela) */}
-              <table className="min-w-full h-full hidden md:table" style={{ borderCollapse: 'separate', borderSpacing: '0' }}>
+              <table className="agenda-table min-w-full hidden md:table">
                 <thead>
                   <tr>
-                    <th className="sticky left-0 z-10 px-4 py-3 text-[#261812] font-black text-[10px] uppercase tracking-widest text-left min-w-[150px]" style={{ background: '#feccba', borderRight: '3px solid #261812', borderBottom: '3px solid #261812' }}>
-                      PROFESSORES
+                    <th className="agenda-prof-col">
+                      Professores
                     </th>
                     {HOURS.map(h => (
-                      <th key={h} className="px-2 py-3 text-[#261812] font-black text-[10px] uppercase tracking-widest text-center min-w-[100px]" style={{ background: '#feccba', borderRight: '2px solid #e2bfb0', borderBottom: '3px solid #261812' }}>
+                      <th key={h} className="agenda-hour">
                         {h}
                       </th>
                     ))}
@@ -507,11 +503,11 @@ export default function Agenda() {
                     const currentDayName = dayNames[currentBaseDate.getDay()];
                     
                     return (
-                    <tr key={prof.id} style={{ borderBottom: '4px solid #261812' }}>
-                      <td className="sticky left-0 z-10 px-2 py-1 align-top" style={{ background: '#fff8f6', borderRight: '4px solid #261812' }}>
+                    <tr key={prof.id}>
+                      <td className="agenda-prof-col">
                         <div className="flex items-center gap-1 mt-0.5">
                           <div className="w-4 h-4 rounded-sm shrink-0 shadow-sm" style={{ background: prof.cor_agenda || '#feccba', border: '1.5px solid #261812' }}></div>
-                          <span className="text-[#261812] font-black text-[9px] truncate max-w-[120px] leading-tight uppercase">{prof.nome.split(' ')[0]}</span>
+                          <span className="font-bold text-sm break-words">{prof.nome.split(' ')[0]}</span>
                         </div>
                       </td>
                       {HOURS.map(h => {
@@ -519,8 +515,7 @@ export default function Agenda() {
                         return (
                           <td 
                             key={h} 
-                            className={`px-1 py-1 text-center align-top min-h-[60px] transition-colors ${reschedulingAula ? 'hover:bg-[#feccba]/50 cursor-crosshair' : (isDragging ? 'bg-[#feccba]/30' : '')}`} 
-                            style={{ borderRight: '1px solid #e2bfb0' }}
+                            className={`px-1 py-1 text-center align-top min-h-[60px] transition-colors ${reschedulingAula ? 'hover:bg-[#feccba]/50 cursor-crosshair' : (isDragging ? 'bg-[#feccba]/30' : '')}`}
                             onDragOver={(e) => e.preventDefault()}
                             onDrop={(e) => handleDrop(e, prof.id, h)}
                             onClick={(e) => handleSlotClick(e, prof.id, h)}
@@ -531,7 +526,7 @@ export default function Agenda() {
                                 const isMsgSent = confirmedMsgIds.has(aula.id);
                                 const isCancelada = aula.status === 'cancelada' || aula.status === 'falta' || aula.status === 'falta_aluno';
                                 return (
-                                  <div
+                                  <button type="button"
                                     key={aula.id}
                                     draggable={!reschedulingAula && !isCancelada}
                                     onDragStart={(e) => handleDragStart(e, aula)}
@@ -543,8 +538,8 @@ export default function Agenda() {
                                         handleAulaClick(e, aula);
                                       }
                                     }}
-                                    className={`px-2 py-1 rounded text-[10px] font-black uppercase truncate w-full cursor-pointer transition-all hover:scale-105 active:scale-95 z-0 relative ${isMsgSent ? 'bg-yellow-300' : ''}`}
-                                    style={{ background: isMsgSent ? '#fde047' : c.bg, border: `2px solid ${c.border}`, color: c.text, boxShadow: `3px 3px 0 ${c.border}`, opacity: reschedulingAula ? 0.5 : 1 }}
+                                    className={`agenda-slot relative w-full ${isMsgSent ? 'bg-yellow-300' : ''}`}
+                                    style={{ background: isMsgSent ? '#fde047' : c.bg, border: `2px solid ${c.border}`, color: c.text, opacity: reschedulingAula ? 0.5 : 1 }}
                                     title={`${aula.horario ? aula.horario.substring(0, 5) : ''} - ${aula.aluno_nome || (aula.type === 'experimental' ? 'Aula Experimental' : 'Aula')} (${aula.status || 'Pendente'})`}
                                   >
                                     {(aula.type === 'experimental' || aula.tipo === 'experimental') && (
@@ -565,7 +560,7 @@ export default function Agenda() {
                                         ❌ CANC
                                       </span>
                                     )}
-                                    <div className="flex items-center gap-1 justify-between">
+                                    <span className="flex items-center gap-1 justify-between">
                                       <span className="text-[8px] opacity-80 font-mono shrink-0">
                                         {aula.horario ? aula.horario.substring(0, 5) : ''}
                                       </span>
@@ -577,8 +572,8 @@ export default function Agenda() {
                                           : (aula.aluno_nome || 'ALUNO').split(' ')[0].substring(0, 10)
                                         }
                                       </span>
-                                    </div>
-                                  </div>
+                                    </span>
+                                  </button>
                                 );
                               })}
                               {aulasDaHora.length === 0 && prof.disponibilidade && prof.disponibilidade.includes(`${currentDayName}-${h}`) && (
@@ -607,21 +602,21 @@ export default function Agenda() {
           </div>
 
           {/* Status Bar */}
-          <div className="flex items-center gap-8 px-5 py-3 shrink-0" style={{ background: '#261812', borderTop: '3px solid #000' }}>
+          <div className="agenda-board-footer">
             <div className="flex items-center gap-2">
               <Zap className="w-4 h-4 text-[#ff6b00]" />
-              <span className="text-white font-black text-[10px] uppercase tracking-widest">{aulas.length} AULAS HOJE</span>
+              <span className="crm-ink text-sm font-bold">{aulas.length} aulas listadas</span>
             </div>
             <div className="flex items-center gap-2">
               <Users className="w-4 h-4 text-[#8e7164]" />
-              <span className="text-white font-black text-[10px] uppercase tracking-widest">{professores.length} PROFESSORES ATIVOS</span>
+              <span className="crm-ink text-sm font-bold">{professores.length} professores ativos</span>
             </div>
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-[#ff6b00]" />
-              <span className="text-white font-black text-[10px] uppercase tracking-widest">SISTEMA SINCRONIZADO</span>
+              <span className="crm-ink text-sm font-bold">Sistema sincronizado</span>
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <span className="text-[#8e7164] font-black text-[10px] uppercase tracking-widest">QUADRO_HORARIO_V1.0</span>
+              <span className="text-[#8e7164] font-black text-[10px] uppercase tracking-widest">Quadro de horários</span>
             </div>
           </div>
         </div>
@@ -629,7 +624,7 @@ export default function Agenda() {
       {/* MINI MENU DESKTOP */}
       {selectedAula && menuPos && (
         <div 
-          className="hidden md:flex fixed z-[100] bg-white border-4 border-black shadow-[6px_6px_0_#000] p-2 flex-col gap-1 animate-in zoom-in-95 duration-200 font-['Space_Mono']"
+          className="crm-card agenda-menu hidden md:flex fixed z-[100] p-2 flex-col gap-1"
           style={{ top: menuPos.y, left: menuPos.x }}
           onClick={e => e.stopPropagation()}
         >
@@ -655,7 +650,7 @@ export default function Agenda() {
                  toast.info('Esta aula já está confirmada.');
                }
              }}
-            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[#ffeae1] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[var(--app-alt)] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
           >
             <Zap className="w-3.5 h-3.5" /> Confirmar Aula
           </button>
@@ -669,7 +664,7 @@ export default function Agenda() {
                 navigate(`/alunos/${selectedAula.aluno_id}`);
               }
             }}
-            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[#ffeae1] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[var(--app-alt)] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
           >
             <Users className="w-3.5 h-3.5" /> {selectedAula?.type === 'experimental' ? 'Editar Lead' : 'Ver Perfil'}
           </button>
@@ -679,7 +674,7 @@ export default function Agenda() {
               setReschedulingAula(selectedAula);
               setSelectedAula(null);
             }}
-            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[#ffeae1] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[var(--app-alt)] transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
           >
             <RefreshCcw className="w-3.5 h-3.5" /> Reagendar
           </button>
@@ -729,7 +724,7 @@ export default function Agenda() {
               }
               setSelectedAula(null);
             }}
-            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-green-500 hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-green-500 hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
           >
             <span className="text-sm -mt-0.5 w-3.5 h-3.5 flex items-center justify-center">💬</span> Confirmar no WhatsApp
           </button>
@@ -749,7 +744,7 @@ export default function Agenda() {
                   }
                 });
               }}
-              className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[#ff6b00] hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+              className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-[#ff6b00] hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
             >
               <Bell className="w-3.5 h-3.5" /> Solicitar Confirmação
             </button>
@@ -760,7 +755,7 @@ export default function Agenda() {
               setCancelModalAula(selectedAula);
               setSelectedAula(null);
             }}
-            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-red-500 hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black text-black"
+            className="px-4 py-2 text-[10px] font-black uppercase text-left hover:bg-red-500 hover:text-white transition-colors flex items-center gap-2 border-2 border-transparent hover:border-black crm-ink"
           >
             <Trash2 className="w-3.5 h-3.5" /> Cancelar Aula
           </button>
@@ -774,7 +769,7 @@ export default function Agenda() {
         >
           <div className="bg-[#feccba] border-4 border-black p-3 shadow-[6px_6px_0_#000]">
              <p className="text-[10px] font-black uppercase tracking-wider text-[#ff6b00]">Movendo aula:</p>
-             <p className="text-sm font-black uppercase text-black">{reschedulingAula.aluno_nome?.split(' ')[0]}</p>
+             <p className="text-sm font-black uppercase crm-ink">{reschedulingAula.aluno_nome?.split(' ')[0]}</p>
              <p className="text-[9px] font-black mt-2 text-black/60 italic">Navegue pelas datas se desejar e clique num horário vazio para soltar</p>
              <p className="text-[9px] text-red-600 font-black mt-1">Aperte ESC para cancelar</p>
           </div>

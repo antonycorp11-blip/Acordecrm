@@ -1,0 +1,37 @@
+.lead-workspace { display: grid; gap: 16px; }
+.lead-kpis { display: grid; gap: 10px; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.lead-kpis > div { display: grid; gap: 2px; padding: 10px 14px; }
+.lead-kpis strong { font-size: 1.55rem; line-height: 1.1; }
+.lead-kpis span { color: var(--app-muted); font-size: .875rem; }
+.lead-filters { display: flex; flex-wrap: wrap; gap: 8px; }
+.lead-filters .crm-search { flex: 1 1 220px; }
+.lead-view { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.lead-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 345px), 1fr)); gap: 12px; }
+.lead-card { padding: 14px; display: grid; gap: 10px; align-content: start; }
+.lead-card[data-overlay='true'] { opacity: .92; pointer-events: none; }
+.lead-card-top { display: flex; justify-content: space-between; gap: 8px; min-width: 0; }
+.lead-card-top h3 { font-weight: 800; font-size: 1.12rem; overflow-wrap: anywhere; }
+.lead-card-top p, .lead-badges { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.lead-card-top p { font-size: .9rem; }
+.lead-detail { background: var(--app-soft); color: var(--app-text); }
+.lead-status[data-status='aula_marcada'] { background: #dfebff; color: #214879; }
+.lead-status[data-status='matriculado'] { background: #d9f2e4; color: #145638; }
+.lead-status[data-status='nao_responde'] { background: #fff0c5; color: #644900; }
+.lead-status[data-status='sem_interesse'] { background: #ffe2df; color: #8c2d28; }
+.lead-status[data-status='finalizado'] { background: #eee4df; color: #52392d; }
+.lead-whatsapp { color: var(--crm-ok); }
+.lead-expanded { display: grid; gap: 8px; border-top: 1px solid var(--crm-line); padding-top: 10px; overflow-wrap: anywhere; }
+.lead-expanded label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; font-weight: 700; font-size: .9rem; }
+.lead-drag { touch-action: none !important; cursor: grab; align-self: start; }
+.lead-board { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(260px, 1fr); align-items: start; gap: 12px; overflow-x: auto; padding: 4px 4px 12px; }
+.lead-column { display: grid; gap: 10px; padding: 10px; background: var(--app-soft); min-height: 200px; align-content: start; }
+.lead-column[data-over='true'] { border-color: var(--crm-brand); }
+.lead-column h2 { display: flex; align-items: center; justify-content: space-between; font-weight: 800; }
+.lead-column > p { text-align: center; padding: 20px 6px; }
+.lead-dialog { max-height: 92dvh; overflow-y: auto; }
+.lead-dialog form :is(label, h2).text-black, .lead-dialog h2.text-black { color: var(--app-text); }
+.lead-dialog form :is(input, textarea, select) { font-size: 1rem; }
+@media (max-width: 560px) {
+  .lead-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lead-filters select { flex: 1 1 auto; }
+}

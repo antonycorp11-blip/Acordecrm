@@ -1,0 +1,24 @@
+.agenda-search { flex: 1; max-width: 380px; }
+.agenda-board { overflow: hidden; }
+.agenda-board-header, .agenda-board-footer {
+  display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  padding: 12px 16px; background: var(--app-soft);
+}
+.agenda-board-header { border-bottom: 1px solid var(--crm-line); }
+.agenda-board-footer { border-top: 1px solid var(--crm-line); }
+.agenda-controls { display: grid; gap: 10px; padding: 12px; border-bottom: 1px solid var(--crm-line); }
+.agenda-grid { overflow: auto; background: var(--app-bg); min-height: 120px; }
+.agenda-table { border-collapse: separate; border-spacing: 0; font-size: .875rem; }
+.agenda-table :is(th, td) { border-right: 1px solid var(--crm-line); border-bottom: 1px solid var(--crm-line); }
+.agenda-table th { background: var(--app-soft); font-size: .875rem; }
+.agenda-prof-col { position: sticky; left: 0; z-index: 2; min-width: 128px; padding: 10px; text-align: left; background: var(--app-card); }
+.agenda-hour { min-width: 132px; padding: 10px 8px; text-align: center; }
+.agenda-slot { border-radius: 8px; padding: 5px 6px; font-size: .78rem; font-weight: 800; }
+.agenda-slot:hover { filter: brightness(.95); }
+.agenda-lesson { padding: 14px; cursor: pointer; }
+.agenda-lesson[data-cancelada='true'] { border-left: 4px solid var(--crm-danger); }
+.agenda-lesson[data-enviada='true'] { border-left: 4px solid var(--crm-brand); }
+.agenda-menu button { min-width: 148px; }
+@media (min-width: 768px) { .agenda-page .agenda-mobile-tool { display: none; } }
+@media (max-width: 767px) { .agenda-page :is(.agenda-desktop-tool, .agenda-search) { display: none; } }
+.agenda-menu { width: 244px; max-height: calc(100dvh - 16px); overflow: auto; }

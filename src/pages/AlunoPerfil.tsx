@@ -35,6 +35,8 @@ import { ptBR } from 'date-fns/locale';
 import GeradorContrato from '../components/GeradorContrato';
 import { toast } from 'sonner';
 import { ChordVisualizer } from '../components/musiclass/ChordVisualizers';
+import '../styles/crm-pages.css';
+import './AlunoPerfil.css';
 
 // --- STITCH COMPONENTS ---
 
@@ -233,9 +235,9 @@ function MonthlyCalendar({ monthStr, aulas, onUpdateAttendance }: { monthStr: st
   };
 
   return (
-    <Card className="p-4 flex flex-col gap-4">
+    <Card className="p-4 flex flex-col gap-4 min-w-0">
       <h3 className="font-black text-black uppercase text-sm border-b-2 border-black pb-2">{monthName}</h3>
-      <div className="grid grid-cols-7 gap-1 text-[8px] font-black text-center text-[#8e7164]">
+      <div className="perfil-mes-scroll"><div className="perfil-mes"><div className="grid grid-cols-7 gap-1 text-xs font-black text-center text-[#8e7164]">
         <div>D</div><div>S</div><div>T</div><div>Q</div><div>Q</div><div>S</div><div>S</div>
       </div>
       <div className="grid grid-cols-7 gap-1">
@@ -256,12 +258,13 @@ function MonthlyCalendar({ monthStr, aulas, onUpdateAttendance }: { monthStr: st
           
           return (
             <div key={i} className="relative group">
-              <div 
-                className={`aspect-square flex items-center justify-center font-black text-[10px] cursor-pointer hover:scale-110 transition-transform ${bgClass}`}
-                onClick={() => hasAula && setSelectedDay(selectedDay === d ? null : d)}
+              <button type="button"
+                className={`perfil-dia font-bold text-sm ${bgClass}`} disabled={!hasAula}
+                aria-expanded={hasAula ? selectedDay === d : undefined}
+                onClick={() => setSelectedDay(selectedDay === d ? null : d)}
               >
                 {d}
-              </div>
+              </button>
               {hasAula && selectedDay !== d && (
                 <div className="absolute bottom-full left-1/2 -translate-x-1/2 mb-1 w-32 p-2 bg-black text-white text-[8px] text-left opacity-0 group-hover:opacity-100 z-10 pointer-events-none transition-opacity shadow-[2px_2px_0_#ff6b00]">
                   {dayAulas.map((da: any, idx: number) => (
@@ -277,6 +280,7 @@ function MonthlyCalendar({ monthStr, aulas, onUpdateAttendance }: { monthStr: st
         })}
       </div>
       
+      </div></div>
       {selectedDay && getDayClasses(selectedDay).length > 0 && (
         <div className="mt-2 p-2 bg-[#ffeae1] border-2 border-black flex flex-col gap-2 animate-in fade-in zoom-in duration-200">
           <p className="text-[10px] font-black uppercase text-black border-b-2 border-[#e2bfb0] pb-1 flex justify-between items-center">
@@ -289,7 +293,7 @@ function MonthlyCalendar({ monthStr, aulas, onUpdateAttendance }: { monthStr: st
                  <span className="text-[#ff6b00]">{da.horario?.substring(0,5)} • {da.professor_nome?.split(' ')[0]}</span>
                  <span>{da.tipo === 'reposicao' ? 'REPOSIÇÃO' : 'REGULAR'}</span>
                </div>
-               <div className="flex gap-2">
+               <div className="flex flex-wrap gap-2">
                  <Button variant="dark" className="flex-1 py-1 px-1 text-[7px]" onClick={(e: any) => { e.stopPropagation(); onUpdateAttendance(da.id, 'realizada'); setSelectedDay(null); }}>PRESENÇA</Button>
                  <Button variant="outline" className="flex-1 py-1 px-1 text-[7px]" onClick={(e: any) => { e.stopPropagation(); onUpdateAttendance(da.id, 'falta_aluno'); setSelectedDay(null); }}>FALTA</Button>
                  {(da.status === 'falta_aluno' || da.status === 'ausente' || da.status === 'falta') && (
@@ -1093,7 +1097,7 @@ export default function AlunoPerfil() {
   };
 
   if (loading) return (
-    <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#1a0a05] text-[#ff6b00] font-['Space_Mono'] select-none">
+    <div className="crm-page perfil-empty flex flex-col items-center justify-center">
       <style>{`
         @keyframes splashLoading {
           0% { width: 0%; }
@@ -1122,10 +1126,10 @@ export default function AlunoPerfil() {
 
   if (!aluno) {
     return (
-      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#1a0a05] text-[#ff6b00] font-['Space_Mono'] p-6 text-center">
+      <div className="crm-page perfil-empty flex flex-col items-center justify-center p-6 text-center">
         <AlertCircle className="w-12 h-12 mb-4 text-[#ff6b00]" />
-        <h2 className="text-xl font-black uppercase text-white mb-2">Aluno não encontrado</h2>
-        <p className="text-xs text-[#8e7164] mb-6">O perfil solicitado não foi carregado ou não existe.</p>
+        <h2 className="crm-page-title mb-2">Aluno não encontrado</h2>
+        <p className="text-sm crm-muted mb-6">O perfil solicitado não foi carregado ou não existe.</p>
         <button 
           onClick={() => navigate('/alunos')}
           className="bg-[#ff6b00] text-white font-black uppercase px-6 py-3 border-2 border-black shadow-[3px_3px_0_#000] text-xs"
@@ -1145,58 +1149,58 @@ export default function AlunoPerfil() {
   };
 
   const tabs = [
-    { id: 'geral', label: 'INFO', icon: User },
-    { id: 'agenda', label: 'AGENDA', icon: Calendar },
-    { id: 'financeiro', label: 'MONEY', icon: CreditCard },
-    { id: 'materiais', label: 'FILES', icon: BookOpen },
+    { id: 'geral', label: 'Perfil', icon: User },
+    { id: 'agenda', label: 'Aulas', icon: Calendar },
+    { id: 'financeiro', label: 'Financeiro', icon: CreditCard },
+    { id: 'materiais', label: 'Materiais', icon: BookOpen },
   ];
 
   return (
-    <div className="flex flex-col flex-1 h-screen overflow-hidden bg-[#1a0f0a]" style={{ fontFamily: "'Space Mono', monospace" }}>
+    <div className="crm-page perfil-page">
       
       {/* HEADER SECTION */}
-      <header className="bg-[#fff8f6] border-b-4 border-black p-4 sm:p-6 shadow-[0_4px_0_rgba(0,0,0,0.1)] relative z-10 shrink-0">
+      <header className="crm-page-header perfil-header">
         <button 
           onClick={() => navigate('/alunos')}
-          className="flex items-center gap-2 text-[#8e7164] hover:text-black transition-all font-black text-[10px] uppercase tracking-widest mb-4"
+          className="crm-button"
         >
-          <ArrowLeft className="w-4 h-4" /> VOLTAR_LISTA
+          <ArrowLeft className="w-4 h-4" /> Voltar para alunos
         </button>
 
-        <div className="flex flex-col lg:flex-row lg:items-center gap-4 sm:gap-6">
-          <label className="w-20 h-20 sm:w-24 sm:h-24 bg-[#feccba] border-4 border-black shadow-[4px_4px_0_#000] flex items-center justify-center text-black text-3xl sm:text-4xl font-black relative overflow-hidden group cursor-pointer shrink-0">
+        <div className="perfil-identidade">
+          <label className="perfil-avatar">
             {uploadingAvatar && <div className="absolute inset-0 bg-black/50 z-20 flex items-center justify-center text-white text-[10px] font-bold">...</div>}
             {aluno.foto_url ? (
-               <img src={aluno.foto_url} alt="Avatar" className="w-full h-full object-cover z-10" />
+               <img src={aluno.foto_url} alt="" className="w-full h-full object-cover" />
             ) : (
                (aluno.nome || '?').charAt(0).toUpperCase()
             )}
-            <div className="absolute inset-0 bg-black/60 hidden group-hover:flex items-center justify-center text-white text-[8px] font-black z-20 text-center px-2 uppercase">
-              UPLOAD
+            <div className="perfil-avatar-label">
+              Trocar foto
             </div>
-            <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
+            <input type="file" accept="image/*" aria-label="Trocar foto do aluno" onChange={handleAvatarUpload} />
           </label>
 
           <div className="flex-1 min-w-0">
             <div className="flex flex-wrap items-center gap-3 mb-2">
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-black text-black tracking-tighter uppercase italic truncate">{aluno.nome}</h1>
-              <Badge color={aluno.status === 'ativo' ? 'green' : 'black'}>{aluno.status}</Badge>
+              <h1 className="crm-page-title break-words">{aluno.nome}</h1>
+              <span className="crm-badge capitalize">{aluno.status}</span>
             </div>
-            <div className="flex flex-wrap items-center gap-3 text-[#8e7164] text-[9px] sm:text-[10px] font-black uppercase tracking-widest">
-               <span className="flex items-center gap-1.5 whitespace-nowrap"><Mail className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-black" /> <span className="truncate max-w-[150px] sm:max-w-none">{aluno.email || 'NO_MAIL'}</span></span>
-               <span className="flex items-center gap-1.5 whitespace-nowrap"><Phone className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-black" /> {aluno.telefone || 'NO_PHONE'}</span>
-               <span className="flex items-center gap-1.5 whitespace-nowrap"><BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-black" /> {aluno.matriculas?.[0]?.cursos?.nome || 'SEM_CURSO'}</span>
-               <div className="bg-black text-white px-2 py-1 border border-black flex items-center gap-2 whitespace-nowrap">
-                  SALDO: {agenda.filter(a => a.status?.toLowerCase() === 'pendente').length} AULAS
+            <div className="perfil-contato crm-muted">
+               <span className="flex items-center gap-1.5 whitespace-nowrap"><Mail className="w-4 h-4 crm-accent" /> <span className="truncate max-w-[150px] sm:max-w-none">{aluno.email || 'Sem e-mail'}</span></span>
+               <span className="flex items-center gap-1.5 whitespace-nowrap"><Phone className="w-4 h-4 crm-accent" /> {aluno.telefone || 'Sem telefone'}</span>
+               <span className="flex items-center gap-1.5 whitespace-nowrap"><BookOpen className="w-4 h-4 crm-accent" /> {aluno.matriculas?.[0]?.cursos?.nome || 'Sem curso'}</span>
+               <div className="crm-badge">
+                  Saldo de aulas: {agenda.filter(a => a.status?.toLowerCase() === 'pendente').length}
                </div>
             </div>
           </div>
 
-          <div className="flex flex-row lg:flex-col gap-2 shrink-0 overflow-x-auto pb-1 no-scrollbar">
-            <Button variant="dark" onClick={() => setContratoModal(true)} className="whitespace-nowrap flex-1">
-              <FileText className="w-4 h-4 mr-2" /> CONTRATO
-            </Button>
-            <Button variant="secondary" onClick={() => {
+          <div className="crm-actions perfil-acoes">
+            <button onClick={() => setContratoModal(true)} className="crm-button">
+              <FileText size={18} /> Contrato
+            </button>
+            <button onClick={() => {
               const m = aluno.matriculas?.[0];
               setEditFormData({ 
                 ...aluno, 
@@ -1213,25 +1217,24 @@ export default function AlunoPerfil() {
                 horario: m?.horario ? m.horario.substring(0, 5) : ''
               });
               setIsEditModalOpen(true);
-            }} className="whitespace-nowrap flex-1">
-              <Edit className="w-4 h-4 mr-2" /> EDITAR
-            </Button>
-            <button onClick={() => setMuralModalOpen(true)} className="bg-[#8B0000] text-white px-4 py-2 font-black uppercase text-[10px] tracking-widest border-2 border-[#8B0000] shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none transition-all flex items-center justify-center gap-2 flex-1 whitespace-nowrap">
-              <ShieldAlert className="w-4 h-4" /> ENVIAR P/ MURAL
+            }} className="crm-button crm-button-primary">
+              <Edit size={18} /> Editar perfil
+            </button>
+            <button onClick={() => setMuralModalOpen(true)} className="crm-button crm-danger">
+              <ShieldAlert className="w-4 h-4" /> Enviar para o mural
             </button>
           </div>
         </div>
       </header>
 
       {/* TABS NAVIGATION */}
-      <div className="bg-[#feccba] border-b-4 border-black flex overflow-x-auto no-scrollbar">
+      <div className="crm-actions perfil-tabs" aria-label="Seções do perfil">
         {tabs.map(tab => (
           <button
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`py-4 px-8 flex items-center gap-3 text-[11px] font-black transition-all relative whitespace-nowrap border-r-2 border-black/20 ${
-              activeTab === tab.id ? 'bg-[#ff6b00] text-white shadow-[inset_0_-4px_0_rgba(0,0,0,0.2)]' : 'text-[#8e7164] hover:bg-white/50'
-            }`}
+            className="crm-filter"
+            aria-pressed={activeTab === tab.id}
           >
             <tab.icon className="w-4 h-4" />
             {tab.label}
@@ -1240,63 +1243,63 @@ export default function AlunoPerfil() {
       </div>
 
       {/* TAB CONTENT */}
-      <main className="flex-1 overflow-auto p-8 custom-scrollbar">
+      <div className="crm-page-body perfil-corpo">
         <AnimatePresence mode="wait">
           {activeTab === 'geral' && (
-            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              <div className="lg:col-span-2 space-y-8">
-                <Card>
-                   <h3 className="text-xs font-black text-[#8e7164] uppercase tracking-widest border-b-2 border-[#e2bfb0] pb-4 mb-6">DADOS_CADASTRAIS</h3>
-                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+            <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="perfil-info">
+              <div className="space-y-4 min-w-0">
+                <section className="crm-card perfil-secao">
+                   <h3 className="crm-section-title perfil-secao-titulo">Dados cadastrais</h3>
+                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                       <div className="space-y-1">
-                        <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">ALUNO_CPF</p>
-                        <p className="font-black text-black text-sm">{aluno.cpf || 'NÃO_INF'}</p>
+                        <p className="text-sm font-bold crm-muted">CPF</p>
+                        <p className="font-bold text-base">{aluno.cpf || 'Não informado'}</p>
                       </div>
                       <div className="space-y-1">
-                        <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">NASCIMENTO</p>
-                        <p className="font-black text-black text-sm">{aluno.data_nascimento ? format(new Date(aluno.data_nascimento + 'T12:00:00'), 'dd/MM/yyyy') : 'NÃO_INF'}</p>
+                        <p className="text-sm font-bold crm-muted">Nascimento</p>
+                        <p className="font-bold text-base">{aluno.data_nascimento ? format(new Date(aluno.data_nascimento + 'T12:00:00'), 'dd/MM/yyyy') : 'Não informado'}</p>
                       </div>
                       <div className="sm:col-span-2 space-y-1">
-                        <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">ENDEREÇO_COMPLETO</p>
-                        <p className="font-black text-black text-sm flex items-center gap-2"><MapPin className="w-4 h-4 text-[#ff6b00]" /> {aluno.endereco || 'NÃO_INF'}</p>
+                        <p className="text-sm font-bold crm-muted">Endereço</p>
+                        <p className="font-bold text-base flex items-center gap-2"><MapPin className="w-4 h-4 text-[#ff6b00]" /> {aluno.endereco || 'Não informado'}</p>
                       </div>
                       <div className="space-y-1">
-                        <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">VALOR_MENSALIDADE</p>
-                        <p className="font-black text-black text-sm italic">R$ {aluno.matriculas?.[0]?.valor_parcela || '0,00'}</p>
+                        <p className="text-sm font-bold crm-muted">Mensalidade</p>
+                        <p className="font-bold text-base">R$ {aluno.matriculas?.[0]?.valor_parcela || '0,00'}</p>
                       </div>
                       <div className="space-y-1">
-                        <p className="text-[9px] font-black text-[#ff6b00] uppercase tracking-widest">VALOR_PONTUALIDADE (C/ DESCONTO)</p>
-                        <p className="font-black text-black text-sm italic">R$ {aluno.matriculas?.[0]?.valor_com_desconto || '---'}</p>
+                        <p className="text-sm font-bold crm-accent">Valor com desconto</p>
+                        <p className="font-bold text-base">R$ {aluno.matriculas?.[0]?.valor_com_desconto || '---'}</p>
                       </div>
                    </div>
-                </Card>
+                </section>
 
                 {isMinor() && (
-                  <Card className="bg-[#feccba]/30">
-                     <h3 className="text-xs font-black text-[#8e7164] uppercase tracking-widest border-b-2 border-[#e2bfb0] pb-4 mb-6 flex items-center gap-2">
-                       <AlertCircle className="w-5 h-5 text-[#ff6b00]" /> RESPONSÁVEL_LEGAL
+                  <section className="crm-card perfil-secao">
+                     <h3 className="crm-section-title perfil-secao-titulo flex items-center gap-2">
+                       <AlertCircle className="w-5 h-5 text-[#ff6b00]" /> Responsável legal
                      </h3>
-                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-8">
+                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">NOME_RESP</p>
-                          <p className="font-black text-black text-sm">{aluno.responsavel_nome || '---'}</p>
+                          <p className="text-sm font-bold crm-muted">Nome</p>
+                          <p className="font-bold text-base">{aluno.responsavel_nome || '---'}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">CPF_RESP</p>
-                          <p className="font-black text-black text-sm">{aluno.responsavel_cpf || '---'}</p>
+                          <p className="text-sm font-bold crm-muted">CPF</p>
+                          <p className="font-bold text-base">{aluno.responsavel_cpf || '---'}</p>
                         </div>
                         <div className="space-y-1">
-                          <p className="text-[9px] font-black text-[#8e7164] uppercase tracking-widest">TEL_RESP</p>
-                          <p className="font-black text-black text-sm flex items-center gap-2"><Phone className="w-4 h-4 text-[#ff6b00]" /> {aluno.responsavel_telefone || '---'}</p>
+                          <p className="text-sm font-bold crm-muted">Telefone</p>
+                          <p className="font-bold text-base flex items-center gap-2"><Phone className="w-4 h-4 text-[#ff6b00]" /> {aluno.responsavel_telefone || '---'}</p>
                         </div>
                      </div>
-                  </Card>
+                  </section>
                 )}
               </div>
 
-              <div className="space-y-8">
-                 <Card className="bg-black text-white border-white">
-                    <h3 className="text-[9px] font-black uppercase tracking-widest text-[#ff6b00] mb-4">PRÓXIMA_AULA</h3>
+              <div className="space-y-4 min-w-0">
+                 <section className="crm-card perfil-secao">
+                    <h3 className="crm-section-title perfil-secao-titulo">Próxima aula</h3>
                     {(() => {
                       const todayStr = format(new Date(), 'yyyy-MM-dd');
                       const futuras = agenda.filter(a => (a.data || '') >= todayStr && !a.data?.includes('2099'));
@@ -1307,40 +1310,40 @@ export default function AlunoPerfil() {
                             <p className="text-3xl font-black italic tracking-tighter uppercase">
                               {format(new Date(prox.data + 'T12:00:00Z'), "dd/MM")}
                             </p>
-                            <p className="font-black text-[#feccba] mt-1 flex items-center gap-2">
+                            <p className="font-black crm-muted mt-1 flex items-center gap-2">
                               <Clock className="w-4 h-4" /> {prox.horario?.substring(0, 5)}
                             </p>
                           </div>
                         );
                       }
-                      return <p className="font-black text-white/40 uppercase text-xs">SEM_AGENDAMENTO</p>;
+                      return <p className="crm-muted text-sm">Sem aula agendada</p>;
                     })()}
-                 </Card>
+                 </section>
 
                   {/* CARD DE STATUS CONTRATUAL */}
                   {(() => {
                     const contratoAssinado = aluno?.contratos?.find((c: any) => c.status === 'assinado');
                     return contratoAssinado ? (
-                      <div className="bg-[#4ade80]/10 border-4 border-[#4ade80] p-4 text-left shadow-[4px_4px_0_#000] space-y-2">
+                      <div className="crm-card perfil-secao perfil-contrato-ok space-y-2">
                         <div className="flex justify-between items-center border-b border-[#4ade80]/20 pb-2">
-                          <span className="text-[10px] font-black text-[#4ade80] uppercase tracking-widest">📝 CONTRATO_ASSINADO</span>
-                          <span className="text-[8px] font-bold text-black uppercase">EM {new Date(contratoAssinado.data_assinatura).toLocaleDateString('pt-BR')}</span>
+                          <span className="crm-section-title">Contrato assinado</span>
+                          <span className="text-sm crm-muted">EM {new Date(contratoAssinado.data_assinatura).toLocaleDateString('pt-BR')}</span>
                         </div>
-                        <p className="text-[10px] font-bold text-black uppercase leading-tight">O aluno assinou eletronicamente o contrato de prestação de serviços.</p>
+                        <p className="text-sm crm-muted">O aluno assinou eletronicamente o contrato de prestação de serviços.</p>
                         <button 
                           onClick={() => {
                             setContratoAssinadoAtivo(contratoAssinado);
                             setVerContratoAssinadoModal(true);
                           }} 
-                          className="w-full text-[9px] py-2 px-3 mt-2 bg-black text-white hover:bg-stone-800 uppercase font-black border-2 border-black transition-all flex items-center justify-center gap-1.5 cursor-pointer shadow-[2px_2px_0_#000] active:translate-y-0.5 active:shadow-none"
+                          className="crm-button"
                         >
-                          👁️ VISUALIZAR CONTRATO
+                          Ver contrato
                         </button>
                       </div>
                     ) : (
-                      <div className="bg-[#ffeb3b]/10 border-4 border-[#ffeb3b] p-4 text-left shadow-[4px_4px_0_#000] space-y-2">
-                        <span className="text-[10px] font-black text-[#b49e00] uppercase tracking-widest block border-b border-[#ffeb3b]/30 pb-2">⚠️ CONTRATO_PENDENTE</span>
-                        <p className="text-[10px] font-bold text-white uppercase leading-tight">O aluno ainda não assinou o contrato eletrônico pelo portal.</p>
+                      <div className="crm-card perfil-secao perfil-contrato-pendente space-y-2">
+                        <span className="crm-section-title block">Contrato pendente</span>
+                        <p className="text-sm crm-muted">O aluno ainda não assinou o contrato eletrônico pelo portal.</p>
                         {(() => {
                           const link = `${window.location.origin}/login?abrir=contrato`;
                           const tel = String(aluno?.responsavel_telefone || aluno?.telefone || '').replace(/\D/g, '');
@@ -1348,13 +1351,13 @@ export default function AlunoPerfil() {
                           const nome = String(aluno?.responsavel_nome || aluno?.nome || '').trim().split(/\s+/)[0] || '';
                           const mensagem = `Olá${nome ? `, ${nome}` : ''}! Aqui é do Studio Acorde 🎶 Seu contrato está pronto para assinar pelo celular. Toque no link, entre com o e-mail ${aluno?.email || 'cadastrado na escola'} e crie sua senha (no primeiro acesso). O contrato já abre para você assinar: ${link}`;
                           return <div className="space-y-2 pt-1">
-                            {!aluno?.email && <p className="text-[10px] font-black text-[#ff8a8a] uppercase">Cadastre o e-mail do aluno: é com ele que o cliente entra para assinar.</p>}
-                            <div className="grid grid-cols-2 gap-2">
+                            {!aluno?.email && <p className="text-sm crm-danger">Cadastre o e-mail do aluno: é com ele que o cliente entra para assinar.</p>}
+                            <div className="crm-actions">
                               <button type="button" onClick={() => { navigator.clipboard?.writeText(mensagem).then(() => toast.success('Link e instruções copiados.')).catch(() => toast.error('Não consegui copiar.')); }}
-                                className="bg-white text-black border-2 border-black py-2 font-black text-[10px] uppercase shadow-[3px_3px_0_#000]">🔗 Copiar link</button>
+                                className="crm-button">Copiar link</button>
                               <a href={numero ? `https://wa.me/${numero}?text=${encodeURIComponent(mensagem)}` : undefined} target="_blank" rel="noopener noreferrer"
                                 onClick={e => { if (!numero) { e.preventDefault(); toast.error('Aluno sem telefone cadastrado.'); } }}
-                                className="bg-[#25D366] text-black border-2 border-black py-2 font-black text-[10px] uppercase text-center shadow-[3px_3px_0_#000]">📲 Enviar no WhatsApp</a>
+                                className="crm-button">Enviar no WhatsApp</a>
                             </div>
                           </div>;
                         })()}
@@ -1386,8 +1389,8 @@ export default function AlunoPerfil() {
                   </div>
                 </div>
               )}
-              <div className="flex justify-between items-center border-b-4 border-black pb-4 mb-4">
-                <h2 className="text-xl font-black text-white uppercase italic">Aulas do Aluno</h2>
+              <div className="perfil-secao-barra">
+                <h2 className="crm-section-title">Aulas do aluno</h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <button 
                     onClick={abrirAdicionarAulas}
@@ -1424,13 +1427,13 @@ export default function AlunoPerfil() {
                      if (sortedMonths.length === 0) {
                        return (
                          <div className="text-center py-10 opacity-50">
-                           <p className="font-black text-white uppercase italic">Nenhuma aula registrada</p>
+                           <p className="crm-muted">Nenhuma aula registrada</p>
                          </div>
                        );
                      }
                      
                      return (
-                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                       <div className="perfil-calendarios">
                          {sortedMonths.map(monthStr => (
                            <MonthlyCalendar 
                              key={monthStr} 
@@ -1504,9 +1507,9 @@ export default function AlunoPerfil() {
 
           {activeTab === 'materiais' && (
             <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="space-y-6">
-              <div className="flex justify-between items-center bg-black p-4 border-4 border-black shadow-[4px_4px_0_#000]">
-                 <h2 className="text-white font-black uppercase text-[10px] tracking-widest italic">Materiais de Estudo</h2>
-                 <Button onClick={() => setMaterialModal(true)}>ADD_MATERIAL</Button>
+              <div className="perfil-secao-barra">
+                 <h2 className="crm-section-title">Materiais de estudo</h2>
+                 <Button onClick={() => setMaterialModal(true)}>Adicionar material</Button>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1520,7 +1523,7 @@ export default function AlunoPerfil() {
                         <p className="text-[8px] font-black text-[#8e7164] uppercase mb-4 italic italic">{format(new Date(mat.created_at), 'dd/MM/yyyy')}</p>
                      </div>
                      <div className="flex gap-2">
-                        <a href={mat.url} target="_blank" rel="noreferrer" className="flex-1 bg-black text-white font-black text-[9px] uppercase py-2 border-2 border-black text-center active:translate-y-0.5">ABRIR</a>
+                        <a href={mat.url} target="_blank" rel="noreferrer" className="crm-button flex-1">Abrir</a>
                         <button onClick={() => handleDeleteMaterial(mat.id)} className="bg-white border-2 border-black p-2 hover:bg-red-500 hover:text-white transition-colors">
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -1534,8 +1537,8 @@ export default function AlunoPerfil() {
                    </div>
                  )}
               </div>
-              <div className="flex justify-between items-center bg-black p-4 border-4 border-black shadow-[4px_4px_0_#000] mt-8">
-                 <h2 className="text-white font-black uppercase text-[10px] tracking-widest italic">Fichas de Treino (Aulas)</h2>
+              <div className="perfil-secao-barra">
+                 <h2 className="crm-section-title">Fichas de treino</h2>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -1564,7 +1567,7 @@ export default function AlunoPerfil() {
             </motion.div>
           )}
         </AnimatePresence>
-      </main>
+      </div>
 
       {/* MODALS */}
       
@@ -1819,7 +1822,7 @@ export default function AlunoPerfil() {
           <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
             <Card className="w-full max-w-md">
                <div className="flex items-center justify-between border-b-4 border-black pb-4 mb-6">
-                 <h2 className="text-xl font-black text-black uppercase italic italic">ADD_MATERIAL</h2>
+                 <h2 className="text-xl font-black text-black uppercase italic italic">Adicionar material</h2>
                  <button onClick={() => setMaterialModal(false)}><X className="w-6 h-6" /></button>
                </div>
                <div className="space-y-4">
