@@ -4128,14 +4128,17 @@ async function startServer() {
             const agora = Date.now();
             const dias = (ts: any) => (ts ? Math.max(0, Math.floor((agora - new Date(ts).getTime()) / 86400000)) : null);
             let alunosAtivos: any[] = [];
+            let mensalidadesFuturas: any[] = [];
             const [{ data: leads }, { data: cursos }, { data: contatos }, { data: exAlunos }, { data: mural }] = await Promise.all([
                 supabase.from('leads').select('id, nome, telefone, status, interesse_curso_id, origem, data_criacao, data_atualizacao'),
                 supabase.from('cursos').select('id, nome'),
                 supabase.from('remarketing_contatos').select('tipo, ref_id, grupo, contatado_em').order('contatado_em', { ascending: false }),
                 supabase.from('alunos').select('id, nome, telefone, responsavel_telefone, matriculas(curso_id, status)').eq('status', 'arquivado'),
                 supabase.from('mural_vergonha').select('aluno_id, nome_cliente'),
-                supabase.from('alunos').select('id, nome, telefone, responsavel_nome, responsavel_telefone, matriculas(curso_id, status)').eq('status', 'ativo')
-            ]).then(r => { alunosAtivos = (r[5] as any).data || []; return r.slice(0, 5) as any; });
+                supabase.from('alunos').select('id, nome, telefone, responsavel_nome, responsavel_telefone, matriculas(curso_id, status)').eq('status', 'ativo'),
+                // Aviso Asaas: mensalidades ainda em aberto que vencem de hoje em diante
+                supabase.from('pagamentos').select('aluno_id, data_vencimento').eq('tipo_receita', 'mensalidade').eq('status', 'pendente').gte('data_vencimento', getDateBR()).order('data_vencimento', { ascending: true })
+            ]).then(r => { alunosAtivos = (r[5] as any).data || []; mensalidadesFuturas = (r[6] as any).data || []; return r.slice(0, 5) as any; });
             const nomeCurso = (id: any) => (cursos || []).find((c: any) => Number(c.id) === Number(id))?.nome || null;
             const ultimo: Record<string, { em: string; qtd: number }> = {};
             (contatos || []).forEach((c: any) => {
@@ -4148,7 +4151,7 @@ async function startServer() {
                 const u = ultimo[`${tipo}:${id}`];
                 return { tipo, id, nome: String(nome || '').trim() || 'Sem nome', whatsapp: fone(telefone), instrumento, dias_parado: dias(desde), ultimo_contato: u?.em || null, contatos: u?.qtd || 0, ...extra };
             };
-            const grupos: Record<string, any[]> = { aula_marcada: [], em_atendimento: [], sem_interesse: [], ex_alunos: [], campanha_indicacao: [] };
+            const grupos: Record<string, any[]> = { aula_marcada: [], em_atendimento: [], sem_interesse: [], ex_alunos: [], campanha_indicacao: [], aviso_asaas: [] };
             const doisDias = 2 * 86400000;
             (leads || []).forEach((l: any) => {
                 const st = l.status || 'em_atendimento';
@@ -4186,6 +4189,24 @@ async function startServer() {
                 it.ultimo_contato = campanha[a.id]?.em || null;
                 it.contatos = campanha[a.id]?.qtd || 0;
                 grupos.campanha_indicacao.push(it);
+            });
+            // Aviso Asaas: alunos ativos com mensalidade em aberto daqui para frente; o check é próprio do aviso
+            const proximoVenc: Record<number, string> = {};
+            mensalidadesFuturas.forEach((p: any) => { if (p.aluno_id && !proximoVenc[p.aluno_id]) proximoVenc[p.aluno_id] = p.data_vencimento; });
+            const aviso: Record<number, { em: string; qtd: number }> = {};
+            (contatos || []).filter((c: any) => c.grupo === 'aviso_asaas' && c.tipo === 'aluno').forEach((c: any) => {
+                if (!aviso[c.ref_id]) aviso[c.ref_id] = { em: c.contatado_em, qtd: 0 };
+                aviso[c.ref_id].qtd++;
+            });
+            alunosAtivos.forEach((a: any) => {
+                if (!proximoVenc[a.id] || /(teste|\[professor\]|novo aluno na escola)/i.test(a.nome || '')) return;
+                const resp = String(a.responsavel_nome || '').trim();
+                const tel = resp ? (a.responsavel_telefone || a.telefone) : (a.telefone || a.responsavel_telefone);
+                const it = item('aluno', a.id, resp || a.nome, tel, nomeCurso((a.matriculas || [])[0]?.curso_id), null, { aluno: resp ? a.nome : null, aluno_nome: a.nome, vencimento: proximoVenc[a.id] });
+                if (!it.whatsapp) return;
+                it.ultimo_contato = aviso[a.id]?.em || null;
+                it.contatos = aviso[a.id]?.qtd || 0;
+                grupos.aviso_asaas.push(it);
             });
             // nunca contatados primeiro; depois quem foi contatado há mais tempo
             Object.values(grupos).forEach((l) => l.sort((a, b) => (a.ultimo_contato ? 1 : 0) - (b.ultimo_contato ? 1 : 0) || String(a.ultimo_contato || '').localeCompare(String(b.ultimo_contato || '')) || (b.dias_parado || 0) - (a.dias_parado || 0)));

@@ -13,12 +13,13 @@ import './Remarketing.css';
 // (no celular/tablet em pé a mensagem fica em cima). Um toque no verde abre o WhatsApp
 // com a mensagem pronta; o envio é sempre manual, um por um.
 
-type Aba = 'missao' | 'campanha_indicacao' | 'aula_marcada' | 'em_atendimento' | 'ex_alunos' | 'sem_interesse';
+type Aba = 'missao' | 'aviso_asaas' | 'campanha_indicacao' | 'aula_marcada' | 'em_atendimento' | 'ex_alunos' | 'sem_interesse';
 type Grupo = Exclude<Aba, 'missao'>;
 type Modelo = { titulo: string; texto: string };
 
 const ABAS: { id: Aba; titulo: string; descricao: string }[] = [
   { id: 'missao', titulo: 'Missão do dia', descricao: 'Sem resposta, tente novamente depois de 3 dias. São até 2 tentativas por número.' },
+  { id: 'aviso_asaas', titulo: 'Aviso: cobrança Asaas', descricao: 'Alunos ativos com mensalidade em aberto daqui para frente (ou o responsável, quando há). O check vale só no mês: no mês seguinte a lista volta inteira para você avisar de novo.' },
   { id: 'campanha_indicacao', titulo: 'Campanha: Indicação', descricao: 'Só alunos ativos (ou o responsável, quando o aluno é menor). A cada indicado que se matricular, o aluno ganha R$ 15 de desconto na mensalidade. Cada um recebe uma vez: o check verde fica salvo.' },
   { id: 'aula_marcada', titulo: 'Fez aula, não fechou', descricao: 'Marcaram aula experimental e não se matricularam.' },
   { id: 'em_atendimento', titulo: 'Conversou e sumiu', descricao: 'Chamaram, mas pararam de responder há mais de 2 dias.' },
@@ -28,6 +29,11 @@ const ABAS: { id: Aba; titulo: string; descricao: string }[] = [
 
 // {saudacao} = Bom dia / Boa tarde / Boa noite · {nome} = primeiro nome · {instrumento}
 const MODELOS: Record<string, Modelo[]> = {
+  // {vencimento} = próxima mensalidade em aberto do aluno (dd/mm)
+  aviso_asaas: [
+    { titulo: 'Completa', texto: '{saudacao}, {nome}! Aqui é do Estúdio Acorde 🎶\n\nA partir de janeiro, as mensalidades serão cobradas pelo Asaas, nossa nova plataforma de pagamentos. Perto do vencimento, você vai receber uma mensagem no WhatsApp, que pode vir de um número diferente do nosso, com as opções de pagar por Pix, boleto ou cartão. Pode confiar: é o Asaas cobrando em nome da escola. Não precisa mais mandar comprovante, porque o pagamento é confirmado automaticamente.\n\nQualquer dúvida, é só chamar a gente por aqui. Obrigado pela confiança! 💙' },
+    { titulo: 'Lembrete curto', texto: '{saudacao}, {nome}! Lembrete do Estúdio Acorde 🎶 A cobrança da mensalidade agora chega pelo WhatsApp do Asaas, que pode vir de um número diferente do nosso, com Pix, boleto ou cartão. Pode confiar, é da escola. Qualquer dúvida, é só chamar aqui 💙' }
+  ],
   // {aluno} vira "você" ou o nome do filho(a) quando a mensagem vai para o responsável · {link} = cadastro já marcado como indicação
   campanha_indicacao: [
     { titulo: 'Completa', texto: '{saudacao}, {nome}! 🎶 Que alegria ter {aluno} com a gente no Studio Acorde!\n\nEstamos com uma campanha de indicação: a cada pessoa que você indicar e que se matricular, você ganha *R$ 15 de desconto* na sua mensalidade. Indicou 2? São R$ 30. E não tem limite!\n\nÉ só me mandar o nome e o WhatsApp de quem você quer indicar, ou enviar este link para a pessoa se cadastrar:\n{link}' },
@@ -236,7 +242,8 @@ export default function Remarketing() {
   const editarTexto = (txt: string) => salvarPrefs({ ...prefs, editados: { ...prefs.editados, [chaveTexto]: txt } });
   const restaurarTexto = () => { const editados = { ...prefs.editados }; delete editados[chaveTexto]; salvarPrefs({ ...prefs, editados }); };
 
-  const montarTexto = (base: string, p?: { nome?: string; instrumento?: string; aluno?: string | null; aluno_nome?: string }) => base
+  const montarTexto = (base: string, p?: { nome?: string; instrumento?: string; aluno?: string | null; aluno_nome?: string; vencimento?: string }) => base
+    .replace(/\{vencimento\}/g, p?.vencimento ? String(p.vencimento).slice(0, 10).split('-').reverse().slice(0, 2).join('/') : 'a data do seu vencimento')
     .replace(/\{link\}/g, `https://acordecrm.vercel.app/cadastro?origem=indicacao${p?.aluno_nome ? `&por=${encodeURIComponent(String(p.aluno_nome).trim())}` : ''}`)
     .replace(/\{aluno\}/g, p?.aluno ? primeiroNome(p.aluno) : 'você')
     .replace(/\{saudacao\}/g, saudacao())
@@ -296,7 +303,9 @@ export default function Remarketing() {
   // ---------- grupos ----------
   const grupo = aba === 'missao' ? null : aba;
   // na campanha o check vale para sempre; nos outros grupos, só no dia
-  const jaFeito = (g: Aba | null, p: any) => (g === 'campanha_indicacao' ? !!p.ultimo_contato : ehHoje(p.ultimo_contato));
+  // no aviso do Asaas o check vale no mês (dá para mandar de novo no mês seguinte)
+  const ehEsteMes = (iso: string | null) => !!iso && dataCuiaba(new Date(iso)).slice(3) === dataCuiaba().slice(3);
+  const jaFeito = (g: Aba | null, p: any) => (g === 'campanha_indicacao' ? !!p.ultimo_contato : g === 'aviso_asaas' ? ehEsteMes(p.ultimo_contato) : ehHoje(p.ultimo_contato));
   const lista = useMemo(() => {
     if (!grupo) return [];
     const l = (dados?.[grupo] || []).filter(p => !busca || String(p.nome).toLowerCase().includes(busca.toLowerCase()));
@@ -596,7 +605,7 @@ export default function Remarketing() {
                     <input className="rm-field" type="search" aria-label="Buscar nome" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar nome" />
                   </label>
                   <button type="button" className="app-action rm-secondary" aria-pressed={esconderHoje} onClick={() => setEsconderHoje(!esconderHoje)}>
-                    {esconderHoje ? `Ocultando ${contatadosHoje} ${grupo === 'campanha_indicacao' ? 'já enviados' : 'de hoje'}` : 'Mostrando todos'}
+                    {esconderHoje ? `Ocultando ${contatadosHoje} ${grupo === 'campanha_indicacao' ? 'já enviados' : grupo === 'aviso_asaas' ? 'avisados este mês' : 'de hoje'}` : 'Mostrando todos'}
                   </button>
                   <button type="button" className="app-action rm-secondary" onClick={copiarTelefones}><Copy size={17} /> Telefones</button>
                   <button type="button" className="app-action rm-secondary" onClick={baixarCsv}><Download size={17} /> CSV</button>
