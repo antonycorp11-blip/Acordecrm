@@ -1,0 +1,85 @@
+/* ============================================================
+   Telas de Alunos (lista, perfil e janela de matrícula) — visual novo SÓ no tablet/PC.
+   Envolva a tela com a classe .crm-ap. No celular (<768px) nada daqui vale:
+   a tela continua exatamente como era. Partes que devem ficar iguais (ex.: a ficha
+   que vira PDF, o gerador de contrato) ficam dentro de .crm-ap-keep.
+   Guia: docs/crm-design.md
+   ============================================================ */
+
+@media (min-width: 768px) {
+  .crm-ap {
+    font-family: var(--crm-body, 'DM Sans', system-ui, sans-serif) !important;
+    color: var(--crm-ink, #21160f);
+  }
+  .crm-ap :is(.retro-font, [class*="Space_Mono"]):not(.crm-ap-keep, .crm-ap-keep *) {
+    font-family: var(--crm-body, 'DM Sans', system-ui, sans-serif) !important;
+  }
+  .crm-ap :is(h1, h2, h3, h4):not(.crm-ap-keep *) { font-family: var(--crm-display, 'Manrope', sans-serif); letter-spacing: -0.02em; }
+
+  /* Bordas grossas pretas -> linha fina bege */
+  .crm-ap :is(.border-2, .border-4, .border-8):not(.crm-ap-keep, .crm-ap-keep *) { border-width: 1px; }
+  .crm-ap :is(.border-b-2, .border-b-4, .border-b-8):not(.crm-ap-keep, .crm-ap-keep *) { border-bottom-width: 1px; }
+  .crm-ap :is(.border-t-2, .border-t-4, .border-t-8):not(.crm-ap-keep, .crm-ap-keep *) { border-top-width: 1px; }
+  .crm-ap :is(.border-r-2, .border-l-2, .border-l-4, .border-r-4):not(.crm-ap-keep, .crm-ap-keep *) { border-left-width: 0; border-right-width: 0; }
+  .crm-ap :is(.border-black, .border-white, .border-\[\#261812\], .border-\[\#3d2d26\], .border-\[\#5a4136\], .border-black\/20, .border-\[\#e2bfb0\], .border-\[\#8B0000\]):not(.crm-ap-keep, .crm-ap-keep *) {
+    border-color: var(--crm-line, #e4d8c6);
+  }
+  .crm-ap :is(.divide-y-2, .divide-y):not(.crm-ap-keep *) > :not(:last-child) { border-color: var(--crm-line, #e4d8c6); border-bottom-width: 1px; }
+  .crm-ap .sticker-card:not(.crm-ap-keep *) { border: 1px solid var(--crm-line, #e4d8c6); border-radius: 14px; box-shadow: none; }
+  .crm-ap .pixel-border:not(.crm-ap-keep *) { border-width: 1px; }
+
+  /* Sombras duras -> nenhuma (os cartões têm sombra leve própria) */
+  .crm-ap :is([class*="shadow-["], .shadow-hard, .shadow-hard-white):not(.crm-ap-keep, .crm-ap-keep *) { box-shadow: none; }
+  .crm-ap [class*="active:translate-y"]:not(.crm-ap-keep *):active { transform: none; }
+
+  /* Nada de TUDO EM MAIÚSCULAS, itálico forçado ou letras minúsculas demais */
+  .crm-ap .uppercase:not(.crm-ap-keep, .crm-ap-keep *) { text-transform: none; }
+  .crm-ap .italic:not(.crm-ap-keep, .crm-ap-keep *) { font-style: normal; }
+  .crm-ap .font-black:not(.crm-ap-keep, .crm-ap-keep *) { font-weight: 700; }
+  .crm-ap :is(.tracking-widest, .tracking-tighter, .tracking-wider, [class*="tracking-["]):not(.crm-ap-keep, .crm-ap-keep *) { letter-spacing: normal; }
+  .crm-ap :is(.text-\[7px\], .text-\[8px\], .text-\[9px\], .text-\[10px\]):not(.crm-ap-keep, .crm-ap-keep *) { font-size: .8rem; line-height: 1.35; }
+  .crm-ap .text-\[11px\]:not(.crm-ap-keep, .crm-ap-keep *) { font-size: .85rem; }
+
+  /* Faixas pretas -> café escuro do menu; laranja forte -> laranja da marca */
+  .crm-ap .bg-black:not(.crm-ap-keep, .crm-ap-keep *) { background-color: var(--crm-dark, #1a130e); }
+  .crm-ap .bg-\[\#ff6b00\]:not(.crm-ap-keep, .crm-ap-keep *) { background-color: var(--crm-ember, #a84400); }
+  .crm-ap .bg-\[\#feccba\]:not(.crm-ap-keep, .crm-ap-keep *) { background-color: var(--crm-surface-2, #f1e8da); }
+  .crm-ap .bg-\[\#fff8f6\]:not(.crm-ap-keep, .crm-ap-keep *) { background-color: var(--crm-surface, #fffdf9); }
+
+  /* Fundo escuro das janelas (modais) */
+  .crm-ap :is(.bg-black\/80, .bg-black\/90):not(.crm-ap-keep, .crm-ap-keep *) { background-color: rgb(26 19 14 / 55%); backdrop-filter: blur(3px); }
+
+  /* Botões e campos arredondados */
+  .crm-ap button:not(.crm-ap-keep *, .crm-filter, .crm-btn, .crm-ap-reto) { border-radius: 999px; }
+  .crm-ap :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]), select, textarea):not(.crm-ap-keep *) {
+    border-radius: 12px; border-color: var(--crm-line, #e4d8c6); background-color: #fff; color: var(--crm-ink, #21160f); min-height: 44px;
+  }
+  .crm-ap :is(input, select, textarea):not(.crm-ap-keep *):focus { outline: none; border-color: var(--crm-orange, #c95800); box-shadow: 0 0 0 3px rgb(201 88 0 / 18%); }
+
+  /* Peças desta tela */
+  .crm-ap-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .crm-ap-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 24px; }
+  .crm-ap-dl dt { font-size: .78rem; font-weight: 700; color: var(--crm-muted, #6e5d4f); margin-bottom: 2px; }
+  .crm-ap-dl dd { font-weight: 600; color: var(--crm-ink, #21160f); overflow-wrap: anywhere; }
+
+  /* Peças antigas do perfil (Card, Button, Badge) no visual novo */
+  .crm-ap .crm-ap-card.crm-ap-card { border: 1px solid var(--crm-line, #e4d8c6); border-radius: var(--crm-radius, 18px); box-shadow: var(--crm-shadow); }
+  .crm-ap .crm-ap-btn.crm-ap-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 8px 18px; border-radius: 999px; border: 1px solid transparent;
+    font-size: .88rem; font-weight: 700; box-shadow: none;
+  }
+  .crm-ap .crm-ap-btn-primary.crm-ap-btn-primary { background: var(--crm-ember, #a84400); color: #fff; }
+  .crm-ap .crm-ap-btn-primary.crm-ap-btn-primary:hover { background: var(--crm-ink, #21160f); }
+  .crm-ap .crm-ap-btn-secondary.crm-ap-btn-secondary,
+  .crm-ap .crm-ap-btn-outline.crm-ap-btn-outline { background: transparent; color: var(--crm-ink, #21160f); border-color: var(--crm-line, #e4d8c6); }
+  .crm-ap .crm-ap-btn-outline.crm-ap-btn-outline:hover,
+  .crm-ap .crm-ap-btn-secondary.crm-ap-btn-secondary:hover { background: var(--crm-surface-2, #f1e8da); }
+  .crm-ap .crm-ap-btn-dark.crm-ap-btn-dark { background: var(--crm-ink, #21160f); color: #f9f2e6; }
+  .crm-ap .crm-ap-badge.crm-ap-badge { display: inline-flex; align-items: center; padding: 3px 10px; border: 0; border-radius: 999px; font-size: .76rem; font-weight: 700; letter-spacing: normal; text-transform: none; }
+  .crm-ap .crm-ap-badge-orange.crm-ap-badge-orange { background: var(--crm-orange-soft, #fbe3cf); color: var(--crm-ember, #a84400); }
+  .crm-ap .crm-ap-badge-bege.crm-ap-badge-bege { background: var(--crm-surface-2, #f1e8da); color: var(--crm-muted, #6e5d4f); }
+  .crm-ap .crm-ap-badge-black.crm-ap-badge-black { background: var(--crm-ink, #21160f); color: #f9f2e6; }
+  .crm-ap .crm-ap-badge-green.crm-ap-badge-green { background: var(--crm-green-soft, #dff0e3); color: var(--crm-green, #2f7d4f); }
+  .crm-ap .crm-ap-badge-red.crm-ap-badge-red { background: var(--crm-red-soft, #f9dedc); color: var(--crm-red, #b3261e); }
+}

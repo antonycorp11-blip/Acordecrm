@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .alunos-body { display: grid; gap: 16px; }
 .alunos-toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
 .alunos-toolbar .crm-search { flex: 1 1 250px; }
@@ -41,4 +43,6 @@
 @media (max-width: 465px) {
   .aluno-identidade, .aluno-contato { grid-column: 1 / -1; }
   .aluno-row { gap: 9px; }
+}
+
 }

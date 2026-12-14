@@ -1,6 +1,9 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'sonner';
+import { ArrowRight, Lock, Mail, Music2, User } from 'lucide-react';
+import '../styles/area-app.css';
+import './login-site.css';
 
 export default function Register() {
   const [nome, setNome] = useState('');
@@ -44,8 +47,39 @@ export default function Register() {
     }
   };
 
+  // Tablet/PC: visual do site (café escuro, marca branca, cartão creme). Celular: visual antigo abaixo.
+  const telaNova = (
+    <div className="hidden md:block">
+      <main className="login-page login-site">
+        <div className="login-decor login-decor-one" aria-hidden="true"><Music2 /></div>
+        <div className="login-decor login-decor-two" aria-hidden="true"><Music2 /></div>
+        <div className="login-layout">
+          <div className="login-brand"><img src="/site/marca-branca.webp" alt="Studio Acorde" /><p>Seu espaço para aprender e viver música.</p></div>
+          <section className="login-card" aria-labelledby="register-title">
+            <div className="login-card-heading"><span>Studio Acorde</span><h1 id="register-title">Criar conta</h1><p>Preencha os dados abaixo para criar seu acesso.</p></div>
+            <form onSubmit={handleRegister} className="login-form">
+              <label htmlFor="reg-nome">Nome</label>
+              <div className="login-input"><User size={20} aria-hidden="true" /><input id="reg-nome" type="text" autoComplete="name" placeholder="Seu nome" value={nome} onChange={(e) => setNome(e.target.value)} required /></div>
+              <label htmlFor="reg-email">E-mail</label>
+              <div className="login-input"><Mail size={20} aria-hidden="true" /><input id="reg-email" type="email" autoComplete="email" placeholder="seu@email.com" value={email} onChange={(e) => setEmail(e.target.value)} required /></div>
+              <label htmlFor="reg-senha">Senha</label>
+              <div className="login-input"><Lock size={20} aria-hidden="true" /><input id="reg-senha" type="password" autoComplete="new-password" placeholder="Crie uma senha" value={senha} onChange={(e) => setSenha(e.target.value)} required /></div>
+              <label htmlFor="reg-confirma">Repita a senha</label>
+              <div className="login-input"><Lock size={20} aria-hidden="true" /><input id="reg-confirma" type="password" autoComplete="new-password" placeholder="Repita a senha" value={confirmSenha} onChange={(e) => setConfirmSenha(e.target.value)} required /></div>
+              <button className="login-submit" type="submit" disabled={isLoading}>{isLoading ? 'Criando conta...' : 'Criar conta'}{!isLoading && <ArrowRight size={20} />}</button>
+            </form>
+            <div className="login-help"><span>Já tem acesso?</span><Link to="/login">Entrar <ArrowRight size={15} /></Link></div>
+          </section>
+          <p className="login-footer">© 2026 Studio Acorde</p>
+        </div>
+      </main>
+    </div>
+  );
+
   return (
-    <div className="bg-background min-h-screen font-body-md text-on-background overflow-x-hidden selection:bg-primary-container selection:text-white">
+    <>
+    {telaNova}
+    <div className="md:hidden bg-background min-h-screen font-body-md text-on-background overflow-x-hidden selection:bg-primary-container selection:text-white">
       {/* Header */}
       <header className="w-full px-gutter py-8 sticky top-0 z-50 bg-black flex justify-between items-center border-b-4 border-secondary shadow-[4px_4px_0px_0px_rgba(123,86,71,1)]">
         <h1 className="font-headline-xl text-headline-lg text-primary uppercase italic tracking-tighter">
@@ -174,5 +208,6 @@ export default function Register() {
         </div>
       </footer>
     </div>
+    </>
   );
 }

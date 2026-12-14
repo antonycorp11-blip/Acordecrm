@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, RefreshCw, TrendingUp, Users, AlertTriangle, Wallet, CalendarClock, UserX, Clock, Smartphone, Settings2, Target } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
+import { Pagina, CabecalhoPagina, Cartao, Numero, Pilula, Botao, Avatar, Progresso, Vazio } from '@/src/components/crm/ui';
+import type { CorPilula } from '@/src/components/crm/ui';
 
 const brl = (v: number) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const dataBR = (d?: string | null) => (d ? String(d).substring(0, 10).split('-').reverse().join('/') : '-');
@@ -66,11 +68,15 @@ function Kpi({ label, value, sub, tone }: { label: string; value: string; sub?: 
 }
 
 // Barras agrupadas previsto x recebido (paleta validada para daltonismo; tooltip ao passar o mouse)
-function EvolucaoChart({ dados }: { dados: { mes: string; previsto: number; recebido: number }[] }) {
+function EvolucaoChart({ dados, crm }: { dados: { mes: string; previsto: number; recebido: number }[]; crm?: boolean }) {
   const [hover, setHover] = useState<number | null>(null);
   const max = Math.max(1, ...dados.map((d) => Math.max(d.previsto, d.recebido)));
   const W = 560, H = 200, padL = 8, padB = 22, grupo = (W - padL) / Math.max(1, dados.length), barW = Math.min(28, grupo / 3);
-  const cores = { previsto: '#2563eb', recebido: '#c2410c' };
+  // crm = visual novo (tablet/PC): café claro para o previsto e laranja da marca para o recebido
+  const cores = crm ? { previsto: '#cdb79c', recebido: '#c95800' } : { previsto: '#2563eb', recebido: '#c2410c' };
+  const corTexto = crm ? '#6e5d4f' : '#8e7164';
+  const corGrade = crm ? '#ece2d3' : '#e7e1dc';
+  const corHover = crm ? '#f6efe4' : '#fdebe3';
   const y = (v: number) => (H - padB) - (v / max) * (H - padB - 10);
   const barra = (x: number, v: number, cor: string) => {
     const top = y(v), h = (H - padB) - top;
@@ -80,28 +86,28 @@ function EvolucaoChart({ dados }: { dados: { mes: string; previsto: number; rece
   };
   return (
     <div className="relative">
-      <div className="flex gap-4 mb-2 text-[10px] font-black uppercase text-[#261812]">
+      <div className={crm ? 'flex gap-5 mb-3 text-sm font-bold text-[var(--crm-muted)]' : 'flex gap-4 mb-2 text-[10px] font-black uppercase text-[#261812]'}>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm" style={{ background: cores.previsto }} /> Previsto</span>
         <span className="flex items-center gap-1"><span className="w-3 h-3 rounded-sm" style={{ background: cores.recebido }} /> Recebido</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto" role="img" aria-label="Receita prevista e recebida por mês">
-        {[0.5, 1].map((f) => <line key={f} x1={padL} x2={W} y1={y(max * f)} y2={y(max * f)} stroke="#e7e1dc" strokeWidth={1} />)}
-        <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke="#8e7164" strokeWidth={1} />
+        {[0.5, 1].map((f) => <line key={f} x1={padL} x2={W} y1={y(max * f)} y2={y(max * f)} stroke={corGrade} strokeWidth={1} />)}
+        <line x1={padL} x2={W} y1={H - padB} y2={H - padB} stroke={corTexto} strokeWidth={1} />
         {dados.map((d, i) => {
           const x0 = padL + i * grupo + (grupo - (barW * 2 + 2)) / 2;
           return (
             <g key={d.mes} onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)}>
-              <rect x={padL + i * grupo} y={0} width={grupo} height={H} fill={hover === i ? '#fdebe3' : 'transparent'} />
+              <rect x={padL + i * grupo} y={0} width={grupo} height={H} fill={hover === i ? corHover : 'transparent'} />
               {barra(x0, d.previsto, cores.previsto)}
               {barra(x0 + barW + 2, d.recebido, cores.recebido)}
-              <text x={padL + i * grupo + grupo / 2} y={H - 6} textAnchor="middle" fontSize="10" fontWeight="700" fill="#8e7164">{mesLabel(d.mes)}</text>
+              <text x={padL + i * grupo + grupo / 2} y={H - 6} textAnchor="middle" fontSize={crm ? 11 : 10} fontWeight="700" fill={corTexto}>{mesLabel(d.mes)}</text>
             </g>
           );
         })}
       </svg>
       {hover !== null && dados[hover] && (
-        <div className="absolute top-8 right-2 bg-[#261812] text-white text-[10px] font-bold px-3 py-2 rounded pointer-events-none">
-          <p className="font-black uppercase">{mesLabel(dados[hover].mes)}</p>
+        <div className={crm ? 'absolute top-9 right-2 bg-[#1a130e] text-[#f9f2e6] text-xs font-semibold px-3 py-2 rounded-xl pointer-events-none shadow-lg' : 'absolute top-8 right-2 bg-[#261812] text-white text-[10px] font-bold px-3 py-2 rounded pointer-events-none'}>
+          <p className={crm ? 'font-extrabold' : 'font-black uppercase'}>{mesLabel(dados[hover].mes)}</p>
           <p>Previsto: {brl(dados[hover].previsto)}</p>
           <p>Recebido: {brl(dados[hover].recebido)}</p>
           <p>{dados[hover].previsto > 0 ? Math.round((dados[hover].recebido / dados[hover].previsto) * 100) : 0}% recebido</p>
@@ -110,6 +116,24 @@ function EvolucaoChart({ dados }: { dados: { mes: string; previsto: number; rece
     </div>
   );
 }
+
+// Visual novo (tablet/PC)
+const valorGrande: React.CSSProperties = { fontSize: 'clamp(1.25rem, 1.9vw, 1.75rem)' };
+function Mini({ rotulo, valor, dica, cor }: { rotulo: string; valor: string; dica?: string; cor?: string }) {
+  return (
+    <div>
+      <div className="crm-stat-label">{rotulo}</div>
+      <div className="font-extrabold text-xl mt-1" style={{ fontFamily: 'var(--crm-display)', color: cor }}>{valor}</div>
+      {dica && <div className="crm-stat-hint">{dica}</div>}
+    </div>
+  );
+}
+const corStatusAula = (st: string): CorPilula => {
+  if (st === 'realizada' || st === 'confirmada') return 'green';
+  if (st === 'falta_aluno' || st === 'falta' || st === 'cancelada') return 'red';
+  if (st === 'reposicao' || st === 'a_repor') return 'blue';
+  return 'orange';
+};
 
 export default function Relatorios() {
   const navigate = useNavigate();
@@ -158,8 +182,9 @@ export default function Relatorios() {
   const statusAulas = useMemo(() => Object.entries(dados?.aulas?.por_status || {}).sort((a: any, b: any) => b[1] - a[1]), [dados]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-full" style={{ background: '#1a110d' }}>
-      <header className="flex flex-wrap items-center gap-3 px-6 py-4" style={{ background: '#261812', borderBottom: '3px solid #ff6b00' }}>
+    <div className="flex-1 flex flex-col min-h-full max-md:bg-[#1a110d]">
+      {/* ===== CELULAR: visual antigo (não mudar) ===== */}
+      <header className="flex md:hidden flex-wrap items-center gap-3 px-6 py-4" style={{ background: '#261812', borderBottom: '3px solid #ff6b00' }}>
         <h1 className="text-white font-black text-lg tracking-widest uppercase flex-1" style={{ fontFamily: "'Space Mono', monospace" }}>Relatórios</h1>
         <div className="flex items-center gap-1 bg-[#fff8f6] text-[#261812] border-2 border-black rounded">
           <button onClick={() => setMes(somarMes(mes, -1))} className="p-2" title="Mês anterior"><ChevronLeft className="w-4 h-4" /></button>
@@ -174,7 +199,7 @@ export default function Relatorios() {
         </button>
       </header>
 
-      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-5">
+      <div className="flex-1 overflow-auto p-4 md:p-6 space-y-5 md:hidden">
         {showAuto && automacoes && (
           <Card title="Automações (e-mails e rotinas diárias)" icon={Settings2} color="#261812">
             <div className="space-y-2">
@@ -437,6 +462,308 @@ export default function Relatorios() {
             )}
           </>
         )}
+      </div>
+
+      {/* ===== TABLET / PC: visual novo ===== */}
+      <div className="hidden md:block">
+        <Pagina>
+          <CabecalhoPagina
+            kicker="Relatórios"
+            titulo={<span className="capitalize">{mesExtenso(mes)}</span>}
+            subtitulo="Dinheiro, aulas, leads e alunos do mês em um só lugar."
+            acoes={
+              <>
+                <div className="flex items-center gap-1 rounded-full border border-[var(--crm-line)] bg-[var(--crm-surface)] p-1">
+                  <button type="button" onClick={() => setMes(somarMes(mes, -1))} className="crm-btn crm-btn-ghost crm-btn-icon border-0" aria-label="Mês anterior"><ChevronLeft size={20} /></button>
+                  <span className="min-w-[80px] text-center font-extrabold" style={{ fontFamily: 'var(--crm-display)' }}>{mesLabel(mes)}</span>
+                  <button type="button" onClick={() => setMes(somarMes(mes, 1))} className="crm-btn crm-btn-ghost crm-btn-icon border-0" aria-label="Próximo mês"><ChevronRight size={20} /></button>
+                </div>
+                <Botao variante="ghost" onClick={() => carregar()}><RefreshCw size={18} className={loading ? 'animate-spin' : ''} /> Atualizar</Botao>
+                <Botao variante={showAuto ? 'soft' : 'ghost'} aria-pressed={showAuto} onClick={() => setShowAuto(!showAuto)}><Settings2 size={18} /> Automações</Botao>
+              </>
+            }
+          />
+
+          {showAuto && automacoes && (
+            <Cartao titulo="Automações (e-mails e rotinas diárias)" icone={<Settings2 size={18} />}>
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-x-6">
+                {Object.entries(AUTOMACOES_LABEL).map(([k, info]) => (
+                  <label key={`d-${k}`} className="crm-row cursor-pointer" style={{ alignItems: 'flex-start' }}>
+                    <input type="checkbox" className="mt-1 w-5 h-5 shrink-0 accent-[#c95800]" checked={Boolean(automacoes[k])} onChange={(e) => toggleAutomacao(k, e.target.checked)} />
+                    <span className="flex-1">
+                      <span className="block font-bold">{info.titulo}</span>
+                      <span className="block text-sm text-[var(--crm-muted)]">{info.desc}</span>
+                    </span>
+                    <Pilula cor={automacoes[k] ? 'green' : 'neutra'}>{automacoes[k] ? 'Ligada' : 'Desligada'}</Pilula>
+                  </label>
+                ))}
+              </div>
+            </Cartao>
+          )}
+
+          {loading && !dados ? (
+            <Cartao><div className="py-10 text-center text-[var(--crm-muted)]">Carregando relatórios...</div></Cartao>
+          ) : dados && (
+            <>
+              {/* Números grandes */}
+              <div className="crm-grid crm-grid-stats">
+                <Numero rotulo="Recebido" cor="green" icone={<Wallet size={20} />}
+                  valor={<span style={valorGrande}>{brl(f.recebido)}</span>}
+                  dica={`${f.parcelas_pagas} pagas${f.previsto > 0 ? ` • ${Math.round((f.recebido / f.previsto) * 100)}% do previsto` : ''}`} />
+                <Numero rotulo="A receber" cor="orange" icone={<Clock size={20} />}
+                  valor={<span style={valorGrande}>{brl(f.a_receber)}</span>}
+                  dica={`${f.parcelas_em_aberto} em aberto • ${brl(f.a_receber_vencido)} vencido`} />
+                <Numero rotulo="Em atraso hoje" cor="red" icone={<AlertTriangle size={20} />}
+                  valor={<span style={valorGrande}>{brl(f.inadimplencia_total)}</span>}
+                  dica={`${f.inadimplentes} aluno(s), todos os meses`} />
+                <Numero rotulo="Resultado previsto" cor={f.resultado_previsto < 0 ? 'red' : 'green'} icone={<TrendingUp size={20} />}
+                  valor={<span style={valorGrande}>{brl(f.resultado_previsto)}</span>}
+                  dica="previsto − despesas − salários" />
+              </div>
+
+              <div className="crm-grid crm-grid-2">
+                <Cartao titulo="Receita dos últimos 6 meses" icone={<TrendingUp size={18} />}>
+                  <EvolucaoChart dados={dados.evolucao} crm />
+                  <table className="w-full text-sm mt-3">
+                    <thead><tr className="text-[var(--crm-muted)] text-xs"><th className="text-left font-bold py-1">Mês</th><th className="text-right font-bold">Previsto</th><th className="text-right font-bold">Recebido</th></tr></thead>
+                    <tbody>
+                      {dados.evolucao.map((e: any) => (
+                        <tr key={`d-${e.mes}`} className="border-t border-[var(--crm-line)]"><td className="py-1.5">{mesLabel(e.mes)}</td><td className="text-right">{brl(e.previsto)}</td><td className="text-right font-semibold">{brl(e.recebido)}</td></tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </Cartao>
+
+                <Cartao titulo={`Financeiro de ${mesExtenso(f.mes_referencia)}`} icone={<Wallet size={18} />}>
+                  <div className="mb-4">
+                    <div className="flex justify-between text-sm font-semibold mb-1.5">
+                      <span>Recebido do previsto</span>
+                      <span>{f.previsto > 0 ? Math.round((f.recebido / f.previsto) * 100) : 0}%</span>
+                    </div>
+                    <Progresso pct={f.previsto > 0 ? (f.recebido / f.previsto) * 100 : 0} cor="var(--crm-green)" />
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-4">
+                    <Mini rotulo="Faturamento previsto" valor={brl(f.previsto)} dica={`${f.parcelas_pagas + f.parcelas_em_aberto} parcelas`} />
+                    <Mini rotulo="Ticket médio" valor={brl(f.ticket_medio)} dica={`${f.alunos_pagantes} alunos pagantes`} />
+                    <Mini rotulo="Despesas" valor={brl(f.despesas)} dica={`${brl(f.despesas_pagas)} já pagas`} />
+                    <Mini rotulo={`Salários pagos em ${mesLabel(f.mes_referencia)}`} valor={brl(f.salarios_pagos_no_mes)} dica={`aulas de ${mesLabel(f.salarios_mes_aulas)}`} />
+                  </div>
+                  <p className="text-xs text-[var(--crm-muted)] mt-4">
+                    Considera as parcelas com referência em {mesExtenso(f.mes_referencia)} (canceladas ficam fora). Pagas contam pelo valor recebido; em aberto, pelo valor da mensalidade com desconto.
+                  </p>
+                </Cartao>
+              </div>
+
+              <div className="crm-grid crm-grid-2">
+                <Cartao titulo={`Em atraso hoje (${dados.em_atraso.length})`} icone={<AlertTriangle size={18} style={{ color: 'var(--crm-red)' }} />}
+                  extra={<Pilula cor="red">{brl(f.inadimplencia_total)}</Pilula>}>
+                  <p className="text-sm text-[var(--crm-muted)] mb-1">Mensalidades vencidas e não pagas, sem nenhum pagamento posterior do aluno.</p>
+                  <div className="crm-list max-h-96 overflow-y-auto">
+                    {dados.em_atraso.map((a: any) => (
+                      <button key={`d-${a.aluno_id}`} type="button" onClick={() => navigate(`/alunos/${a.aluno_id}`)} className="crm-row text-left w-full hover:bg-[var(--crm-surface-2)] rounded-xl">
+                        <Avatar nome={a.nome} />
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-bold truncate">{a.nome}</span>
+                          <span className="block text-xs text-[var(--crm-muted)]">{a.parcelas.map((p: any) => `${mesLabel(p.referencia)} ${brl(p.valor)}`).join(' • ')} • {a.dias_atraso} dias</span>
+                        </span>
+                        <span className="font-extrabold text-[var(--crm-red)] shrink-0">{brl(a.total)}</span>
+                      </button>
+                    ))}
+                    {dados.em_atraso.length === 0 && <Vazio titulo="Nenhum aluno em atraso" texto="Tudo em dia. 🎉" />}
+                  </div>
+                  {f.inadimplentes > 0 && (
+                    <Botao variante="danger" className="w-full mt-3" onClick={() => navigate('/')}><AlertTriangle size={18} /> Ver os {f.inadimplentes} alunos em atraso no Início</Botao>
+                  )}
+                </Cartao>
+
+                <Cartao titulo={`Para conferir (${dados.para_conferir.length})`} icone={<AlertTriangle size={18} style={{ color: 'var(--crm-yellow)' }} />}
+                  extra={<Pilula cor="yellow">{brl(f.para_conferir_total)}</Pilula>}>
+                  <p className="text-sm text-[var(--crm-muted)] mb-1">Parcelas antigas ainda em aberto, mas o aluno já pagou uma mensalidade posterior. Provável baixa esquecida: confira e dê baixa ou cancele no Financeiro.</p>
+                  <div className="crm-list max-h-96 overflow-y-auto">
+                    {dados.para_conferir.map((a: any) => (
+                      <button key={`d-${a.aluno_id}`} type="button" onClick={() => navigate(`/alunos/${a.aluno_id}`)} className="crm-row text-left w-full hover:bg-[var(--crm-surface-2)] rounded-xl">
+                        <Avatar nome={a.nome} />
+                        <span className="flex-1 min-w-0">
+                          <span className="block font-bold truncate">{a.nome}</span>
+                          <span className="block text-xs text-[var(--crm-muted)]">Em aberto: {a.parcelas.map((p: any) => mesLabel(p.referencia)).join(', ')} • último pagamento venc. {dataBR(a.ultimo_pagamento)}</span>
+                        </span>
+                        <span className="font-extrabold shrink-0">{brl(a.total)}</span>
+                      </button>
+                    ))}
+                    {dados.para_conferir.length === 0 && <Vazio titulo="Nada para conferir" />}
+                  </div>
+                </Cartao>
+              </div>
+
+              <Cartao titulo={`Salário previsto dos professores — aulas de ${mesLabel(folha.mes_aulas)}`} icone={<Users size={18} />}
+                extra={<Pilula cor="blue">{brl(folha.total_previsto)}</Pilula>}>
+                <p className="text-sm text-[var(--crm-muted)] mb-3">
+                  Considera que todas as aulas agendadas do mês acontecem (inclui reposições já remarcadas). R$ 30 por aula dada; prêmio de R$ 30 por matrícula vinda da experimental do professor (fora do teto de R$ 500 de Juan e Vitória). Pago no mês seguinte.
+                </p>
+                <div className="crm-table-wrap">
+                  <table className="crm-table">
+                    <thead>
+                      <tr>
+                        <th>Professor</th>
+                        <th className="text-right">Alunos</th>
+                        <th className="text-right">R$/aula</th>
+                        <th className="text-right">Dadas</th>
+                        <th className="text-right">A dar</th>
+                        <th className="text-right">Reposições</th>
+                        <th className="text-right">Prêmios</th>
+                        <th className="text-right">Já garantido</th>
+                        <th className="text-right">Previsto total</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {folha.professores.map((p: any) => (
+                        <tr key={`d-${p.professor_id}`}>
+                          <td><div className="flex items-center gap-2.5"><Avatar nome={p.professor_nome} tamanho={36} /><span className="font-bold">{p.professor_nome}</span></div></td>
+                          <td className="text-right">{p.alunos_no_mes}</td>
+                          <td className="text-right whitespace-nowrap">{brl(p.valor_aula)}</td>
+                          <td className="text-right">{p.aulas_realizadas}</td>
+                          <td className="text-right">{p.aulas_previstas}</td>
+                          <td className="text-right">{p.reposicoes_realizadas + p.reposicoes_previstas}</td>
+                          <td className="text-right whitespace-nowrap" title={(p.alunos_premiados || []).join(', ')}>{p.matriculas_premiadas ? `${p.matriculas_premiadas} · ${brl(p.valor_premios)}` : '-'}</td>
+                          <td className="text-right whitespace-nowrap">{brl(p.valor_realizado + (p.valor_premios || 0))}</td>
+                          <td className="text-right whitespace-nowrap font-extrabold" style={p.acima_do_teto ? { color: 'var(--crm-red)' } : undefined} title={p.teto_salario ? `Teto de ${brl(p.teto_salario)} (prêmios fora)` : ''}>
+                            {brl(p.valor_previsto_total + (p.valor_premios || 0))}{p.acima_do_teto ? ' ⚠' : ''}
+                          </td>
+                        </tr>
+                      ))}
+                      {folha.professores.length === 0 && (
+                        <tr><td colSpan={9}><Vazio titulo="Nenhuma aula neste mês" /></td></tr>
+                      )}
+                    </tbody>
+                    <tfoot>
+                      <tr style={{ background: 'var(--crm-orange-soft)' }}>
+                        <td colSpan={7} className="font-extrabold" style={{ padding: '12px 16px' }}>Total (com prêmios)</td>
+                        <td className="text-right font-extrabold whitespace-nowrap" style={{ padding: '12px 16px' }}>{brl(folha.total_realizado)}</td>
+                        <td className="text-right font-extrabold whitespace-nowrap" style={{ padding: '12px 16px' }}>{brl(folha.total_previsto)}</td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+              </Cartao>
+
+              <div className="crm-grid crm-grid-2">
+                <Cartao titulo={`Aulas de ${mesLabel(dados.mes)}`} icone={<CalendarClock size={18} />}>
+                  <div className="grid grid-cols-2 gap-x-6 gap-y-4 mb-4">
+                    <Mini rotulo="Presença (aulas registradas)" valor={dados.aulas.taxa_presenca === null ? '-' : `${dados.aulas.taxa_presenca}%`} dica={`${dados.aulas.realizadas} presenças • ${dados.aulas.faltas_aluno} faltas • ${dados.aulas.sem_registro_no_mes} sem registro`} />
+                    <Mini rotulo="Sem presença registrada" valor={String(dados.aulas.sem_registro_no_mes)} cor={dados.aulas.sem_registro_no_mes > 0 ? 'var(--crm-red)' : 'var(--crm-green)'} dica="aulas já passadas" />
+                    <Mini rotulo="Reposições sem data" valor={String(dados.aulas.reposicoes_sem_data)} dica="aguardando agendamento" />
+                    <Mini rotulo="Alunos ativos" valor={String(dados.alunos.ativos)} dica={`${dados.alunos.novos_no_mes} novos no mês • ${dados.alunos.com_app} com app`} />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {statusAulas.map(([st, n]: any) => (
+                      <Pilula key={`d-${st}`} cor={corStatusAula(st)}>{STATUS_LABEL[st] || st}: {n}</Pilula>
+                    ))}
+                  </div>
+                </Cartao>
+
+                <Cartao titulo={`Funil de leads — ${mesLabel(dados.mes)}`} icone={<Target size={18} />}>
+                  <div className="grid grid-cols-3 gap-x-6 gap-y-4 mb-4">
+                    <Mini rotulo="Leads" valor={String(dados.leads.total)} />
+                    <Mini rotulo="Experimentais" valor={String(dados.leads.experimentais_no_mes)} dica={`${dados.leads.experimentais_realizadas} realizadas`} />
+                    <Mini rotulo="Matriculados" valor={String(dados.leads.matriculados)} cor="var(--crm-green)" dica={dados.leads.taxa_conversao === null ? '' : `${dados.leads.taxa_conversao}% de conversão`} />
+                  </div>
+                  <div className="crm-stat-label mb-2">Origem dos leads</div>
+                  <div className="flex flex-col gap-2.5">
+                    {Object.entries(dados.leads.por_origem).sort((a: any, b: any) => b[1] - a[1]).map(([o, n]: any) => (
+                      <div key={`d-${o}`} className="flex items-center gap-3 text-sm">
+                        <span className="w-32 truncate font-semibold capitalize">{String(o).replace(/_/g, ' ')}</span>
+                        <div className="flex-1"><Progresso pct={(n / Math.max(1, dados.leads.total)) * 100} /></div>
+                        <span className="w-8 text-right font-bold">{n}</span>
+                      </div>
+                    ))}
+                    {Object.keys(dados.leads.por_origem).length === 0 && <p className="text-sm text-[var(--crm-muted)]">Nenhum lead no mês.</p>}
+                  </div>
+                </Cartao>
+              </div>
+
+              <div className="crm-grid crm-grid-2">
+                <Cartao titulo={`Planos terminando em 30 dias (${dados.renovacoes.length})`} icone={<Clock size={18} />}>
+                  <div className="crm-list max-h-96 overflow-y-auto">
+                    {dados.renovacoes.map((r: any) => {
+                      const link = whatsapp(r.telefone, `Olá ${String(r.nome).split(' ')[0]}! Seu plano no Studio Acorde termina em ${dataBR(r.ultima_mensalidade)}. Vamos renovar para continuar as aulas? 🎵`);
+                      return (
+                        <div key={`d-${r.aluno_id}`} className="crm-row">
+                          <button type="button" onClick={() => navigate(`/alunos/${r.aluno_id}`)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                            <Avatar nome={r.nome} />
+                            <span className="min-w-0">
+                              <span className="block font-bold truncate">{r.nome}</span>
+                              <span className="block text-xs text-[var(--crm-muted)]">Última parcela {dataBR(r.ultima_mensalidade)} • {r.dias_restantes} dias</span>
+                            </span>
+                          </button>
+                          {link && <a href={link} target="_blank" rel="noreferrer" className="crm-btn crm-btn-whatsapp crm-btn-sm shrink-0" style={{ minHeight: 44 }}>WhatsApp</a>}
+                        </div>
+                      );
+                    })}
+                    {dados.renovacoes.length === 0 && <Vazio titulo="Nenhum plano terminando" texto="Nada vence nos próximos 30 dias." />}
+                  </div>
+                </Cartao>
+
+                <Cartao titulo={`Alunos em risco de cancelar (${dados.risco_evasao.length})`} icone={<UserX size={18} style={{ color: 'var(--crm-red)' }} />}>
+                  <div className="crm-list max-h-96 overflow-y-auto">
+                    {dados.risco_evasao.map((r: any) => {
+                      const link = whatsapp(r.telefone, `Olá ${String(r.nome).split(' ')[0]}! Tudo bem? Sentimos sua falta no Studio Acorde. Podemos ajudar em algo com as aulas? 🎸`);
+                      return (
+                        <div key={`d-${r.aluno_id}`} className="crm-row">
+                          <button type="button" onClick={() => navigate(`/alunos/${r.aluno_id}`)} className="flex items-center gap-3 flex-1 min-w-0 text-left">
+                            <Avatar nome={r.nome} />
+                            <span className="min-w-0">
+                              <span className="block font-bold truncate">{r.nome}</span>
+                              <span className="block text-xs text-[var(--crm-red)]">{r.motivos.join(' • ')}</span>
+                            </span>
+                          </button>
+                          {link && <a href={link} target="_blank" rel="noreferrer" className="crm-btn crm-btn-whatsapp crm-btn-sm shrink-0" style={{ minHeight: 44 }}>WhatsApp</a>}
+                        </div>
+                      );
+                    })}
+                    {dados.risco_evasao.length === 0 && <Vazio titulo="Nenhum aluno em risco" texto="🎉" />}
+                  </div>
+                </Cartao>
+              </div>
+
+              <div className="crm-grid crm-grid-2">
+                <Cartao titulo="Horários livres nos próximos 7 dias" icone={<CalendarClock size={18} />}>
+                  <div className="flex flex-col gap-4 max-h-96 overflow-y-auto">
+                    {dados.horarios_vagos.map((p: any) => (
+                      <div key={`d-${p.professor_id}`}>
+                        <p className="font-bold">{p.professor_nome} <span className="text-sm font-semibold text-[var(--crm-muted)]">({p.total_livres} livres)</span></p>
+                        <div className="flex flex-wrap gap-1.5 mt-1.5">
+                          {p.livres.slice(0, 30).map((l: any) => (
+                            <Pilula key={`d-${l.data}-${l.horario}`} cor="blue">{dataBR(l.data).slice(0, 5)} {l.horario}</Pilula>
+                          ))}
+                          {p.livres.length === 0 && <span className="text-sm text-[var(--crm-muted)]">Agenda cheia ou sem disponibilidade cadastrada.</span>}
+                        </div>
+                      </div>
+                    ))}
+                    {dados.horarios_vagos.length === 0 && <p className="text-sm text-[var(--crm-muted)]">Cadastre a disponibilidade dos professores para ver os horários livres.</p>}
+                  </div>
+                </Cartao>
+
+                <Cartao titulo={`Alunos sem o app (${dados.sem_app.length} de ${dados.alunos.ativos})`} icone={<Smartphone size={18} />}>
+                  <p className="text-sm text-[var(--crm-muted)] mb-1">Sem o app, o aluno não recebe avisos de aula nem de cobrança. Envie o convite pelo WhatsApp.</p>
+                  <div className="crm-list max-h-96 overflow-y-auto">
+                    {dados.sem_app.map((a: any) => {
+                      const link = whatsapp(a.telefone, `Olá ${String(a.nome).split(' ')[0]}! Ative o app do Studio Acorde: acesse https://acordecrm.vercel.app, entre com seu e-mail, adicione à tela inicial e ative as notificações. Você ganha 500 XP! 🎵`);
+                      return (
+                        <div key={`d-${a.aluno_id}`} className="crm-row">
+                          <Avatar nome={a.nome} tamanho={36} />
+                          <span className="flex-1 min-w-0 font-semibold truncate">{a.nome}</span>
+                          {link ? <a href={link} target="_blank" rel="noreferrer" className="crm-btn crm-btn-whatsapp crm-btn-sm shrink-0" style={{ minHeight: 44 }}>Convidar</a>
+                            : <span className="text-sm text-[var(--crm-muted)]">sem telefone</span>}
+                        </div>
+                      );
+                    })}
+                    {dados.sem_app.length === 0 && <Vazio titulo="Todos com o app" texto="🎉" />}
+                  </div>
+                </Cartao>
+              </div>
+            </>
+          )}
+        </Pagina>
       </div>
     </div>
   );

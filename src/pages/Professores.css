@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .professores-body { display: grid; gap: 16px; }
 .professores-search { max-width: 540px; }
 .professores-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
@@ -7,3 +9,5 @@
 .professor-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--crm-line); }
 .professor-status { text-transform: capitalize; }
 .professor-status[data-status='ativo'] { background: #d9f2e4; color: #145638; }
+
+}

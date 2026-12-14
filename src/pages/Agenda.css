@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .agenda-search { flex: 1; max-width: 380px; }
 .agenda-board { overflow: hidden; }
 .agenda-board-header, .agenda-board-footer {
@@ -22,3 +24,5 @@
 @media (min-width: 768px) { .agenda-page .agenda-mobile-tool { display: none; } }
 @media (max-width: 767px) { .agenda-page :is(.agenda-desktop-tool, .agenda-search) { display: none; } }
 .agenda-menu { width: 244px; max-height: calc(100dvh - 16px); overflow: auto; }
+
+}

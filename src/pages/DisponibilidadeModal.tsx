@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
-import { X, Save, Clock } from 'lucide-react';
+import { X, Save, Clock, Check } from 'lucide-react';
 import { motion } from 'motion/react';
+import { Janela, Botao } from '../components/crm/ui';
+import { useTelaGrande } from '../components/crm/useTelaGrande';
 
 interface Props {
   prof: any;
@@ -21,6 +23,7 @@ const diasMap: Record<string, string> = {
 };
 
 export function DisponibilidadeModal({ prof, onClose, onSave }: Props) {
+  const telaGrande = useTelaGrande();
   const [disp, setDisp] = useState<Record<string, boolean>>(() => {
     const initialState: Record<string, boolean> = {};
     const dbDisp = prof.disponibilidade || {};
@@ -58,6 +61,86 @@ export function DisponibilidadeModal({ prof, onClose, onSave }: Props) {
     onSave(prof.id, dbFormat);
   };
 
+  // ---------- TABLET / PC (>= 768px): visual novo ----------
+  if (telaGrande) {
+    const totalMarcados = Object.values(disp).filter(Boolean).length;
+    const alternarDia = (dia: string) => {
+      const todosMarcados = HORARIOS.every(t => disp[`${dia}-${t}`]);
+      setDisp(prev => {
+        const novo = { ...prev };
+        HORARIOS.forEach(t => { novo[`${dia}-${t}`] = !todosMarcados; });
+        return novo;
+      });
+    };
+    return (
+      <Janela
+        aberta
+        largura={1120}
+        onFechar={onClose}
+        titulo={<span className="flex items-center gap-2"><Clock className="w-5 h-5" style={{ color: 'var(--crm-orange)' }} /> Horários livres de {prof.nome}</span>}
+        rodape={
+          <>
+            <span className="mr-auto self-center text-sm font-semibold" style={{ color: 'var(--crm-muted)' }}>{totalMarcados} horário(s) marcado(s)</span>
+            <Botao variante="ghost" onClick={onClose}>Cancelar</Botao>
+            <Botao onClick={handleSave}><Save className="w-5 h-5" /> Salvar horários</Botao>
+          </>
+        }
+      >
+        <p style={{ color: 'var(--crm-muted)' }}>
+          Toque nos quadrinhos para marcar quando o professor pode dar aula. Toque no nome do dia para marcar ou desmarcar o dia todo.
+        </p>
+        <div className="crm-table-wrap">
+          <table className="crm-table" style={{ tableLayout: 'fixed', minWidth: 110 + HORARIOS.length * 54 }}>
+            <colgroup>
+              <col style={{ width: 110 }} />
+              {HORARIOS.map(t => <col key={t} />)}
+            </colgroup>
+            <thead>
+              <tr>
+                <th style={{ padding: '10px 8px' }}>Dia</th>
+                {HORARIOS.map(t => <th key={t} style={{ padding: '10px 2px', textAlign: 'center', letterSpacing: 0 }}>{t.substring(0, 2)}h</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {DIAS.map(dia => (
+                <tr key={dia}>
+                  <td style={{ padding: 4 }}>
+                    <button type="button" onClick={() => alternarDia(dia)} className="w-full text-left rounded-xl px-2 font-bold hover:bg-[var(--crm-surface-2)]" style={{ minHeight: 44 }} title="Marcar ou desmarcar o dia todo">
+                      {dia}
+                    </button>
+                  </td>
+                  {HORARIOS.map(time => {
+                    const key = `${dia}-${time}`;
+                    const isSelected = !!disp[key];
+                    return (
+                      <td key={key} style={{ padding: 3 }}>
+                        <button
+                          type="button"
+                          onClick={() => toggle(dia, time)}
+                          aria-pressed={isSelected}
+                          aria-label={`${dia} ${time}`}
+                          className="w-full rounded-lg transition-colors grid place-items-center"
+                          style={{
+                            height: 44,
+                            background: isSelected ? 'var(--crm-green)' : 'var(--crm-surface-2)',
+                            color: isSelected ? '#fff' : 'transparent',
+                          }}
+                        >
+                          {isSelected && <Check className="w-4 h-4" />}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Janela>
+    );
+  }
+
+  // ---------- CELULAR: visual antigo ----------
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
       <motion.div

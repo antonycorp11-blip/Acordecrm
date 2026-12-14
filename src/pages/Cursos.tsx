@@ -12,12 +12,14 @@ import {
   Trash2
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { Pagina, CabecalhoPagina, Botao, Busca, Vazio, Janela } from '@/src/components/crm/ui';
 
 export default function Cursos() {
   const [cursos, setCursos] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [formData, setFormData] = useState({ nome: '', descricao: '', valor_base: '' });
+  const [busca, setBusca] = useState('');
 
   const fetchCursos = () => {
     const token = localStorage.getItem('acorde_token');
@@ -69,8 +71,17 @@ export default function Cursos() {
     }
   };
 
+  // Tablet/PC: busca por nome ou descrição
+  const termo = busca.trim().toLowerCase();
+  const cursosFiltrados = termo
+    ? cursos.filter(c => String(c.nome || '').toLowerCase().includes(termo) || String(c.descricao || '').toLowerCase().includes(termo))
+    : cursos;
+  const brl = (v: any) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
   return (
-    <div className="flex flex-col flex-1 animate-in fade-in duration-500 bg-[#1a0f0a] h-screen overflow-hidden">
+    <div className="flex flex-col flex-1 animate-in fade-in duration-500 bg-[#1a0f0a] h-screen overflow-hidden md:bg-transparent md:h-auto md:overflow-visible">
+      {/* ===== Celular: visual antigo (não mexer) ===== */}
+      <div className="contents md:hidden">
       <header className="h-24 px-8 bg-[#feccba] border-b-4 border-black flex items-center justify-between shrink-0">
         <div>
           <h1 className="text-2xl font-black text-black uppercase italic italic tracking-tighter">Cursos & Modalidades</h1>
@@ -129,7 +140,75 @@ export default function Cursos() {
           </div>
         )}
       </div>
+      </div>
 
+      {/* ===== Tablet/PC: visual novo ===== */}
+      <div className="hidden md:block">
+        <Pagina>
+          <CabecalhoPagina
+            kicker="Ajustes"
+            titulo="Cursos"
+            subtitulo={`${cursos.length} ${cursos.length === 1 ? 'curso cadastrado' : 'cursos cadastrados'} · instrumentos e valores base da escola.`}
+            acoes={<Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo curso</Botao>}
+          />
+
+          {cursos.length > 6 && <Busca valor={busca} onChange={setBusca} placeholder="Buscar curso..." />}
+
+          {loading ? (
+            <div className="crm-card"><Vazio titulo="Carregando cursos..." /></div>
+          ) : cursosFiltrados.length === 0 ? (
+            <div className="crm-card">
+              <Vazio
+                titulo={cursos.length === 0 ? 'Nenhum curso cadastrado' : 'Nenhum curso encontrado'}
+                texto={cursos.length === 0 ? 'Cadastre o primeiro curso da escola.' : 'Tente outra busca.'}
+                acao={cursos.length === 0 ? <Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo curso</Botao> : undefined}
+              />
+            </div>
+          ) : (
+            <div className="crm-table-wrap">
+              <table className="crm-table">
+                <thead>
+                  <tr>
+                    <th>Curso</th>
+                    <th>Descrição</th>
+                    <th className="!text-right">Valor base</th>
+                    <th>Aula</th>
+                    <th className="!text-right">Ações</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cursosFiltrados.map((curso) => (
+                    <tr key={curso.id}>
+                      <td>
+                        <div className="flex items-center gap-3">
+                          <span className="crm-avatar" style={{ borderRadius: 14 }}><Music size={20} /></span>
+                          <span className="font-bold">{curso.nome}</span>
+                        </div>
+                      </td>
+                      <td className="max-w-[420px]">
+                        <span className="line-clamp-2 text-sm" style={{ color: 'var(--crm-muted)' }}>{curso.descricao || '—'}</span>
+                      </td>
+                      <td className="text-right whitespace-nowrap font-bold" style={{ color: 'var(--crm-ember)' }}>{brl(curso.valor_base)}</td>
+                      <td className="whitespace-nowrap">
+                        <span className="crm-pill"><Clock size={13} /> 50 min</span>
+                      </td>
+                      <td>
+                        <div className="flex justify-end">
+                          <Botao variante="danger" pequeno className="!min-h-[44px]" onClick={() => handleDelete(curso.id, curso.nome)}>
+                            <Trash2 size={16} /> Excluir
+                          </Botao>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </Pagina>
+      </div>
+
+      <div className="md:hidden">
       <AnimatePresence>
         {isModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
@@ -197,6 +276,54 @@ export default function Cursos() {
           </div>
         )}
       </AnimatePresence>
+      </div>
+
+      {/* Tablet/PC: janela de novo curso */}
+      <div className="hidden md:block">
+        <Janela
+          aberta={isModalOpen}
+          titulo={<><Music size={20} style={{ color: 'var(--crm-orange)' }} /> Novo curso</>}
+          onFechar={() => setIsModalOpen(false)}
+          largura={560}
+          rodape={<>
+            <Botao variante="ghost" onClick={() => setIsModalOpen(false)}>Cancelar</Botao>
+            <Botao type="submit" form="form-curso-novo"><Save size={18} /> Salvar curso</Botao>
+          </>}
+        >
+          <form id="form-curso-novo" onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div>
+              <label className="crm-label">Nome do curso</label>
+              <input
+                required
+                className="crm-input"
+                placeholder="Ex.: Piano, Guitarra"
+                value={formData.nome}
+                onChange={(e) => setFormData({ ...formData, nome: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="crm-label">Descrição</label>
+              <textarea
+                className="crm-textarea !min-h-[100px]"
+                placeholder="Sobre o que é o curso..."
+                value={formData.descricao}
+                onChange={(e) => setFormData({ ...formData, descricao: e.target.value })}
+              />
+            </div>
+            <div>
+              <label className="crm-label">Valor base mensal (R$)</label>
+              <input
+                required
+                type="number"
+                className="crm-input"
+                placeholder="0,00"
+                value={formData.valor_base}
+                onChange={(e) => setFormData({ ...formData, valor_base: e.target.value })}
+              />
+            </div>
+          </form>
+        </Janela>
+      </div>
     </div>
   );
 }

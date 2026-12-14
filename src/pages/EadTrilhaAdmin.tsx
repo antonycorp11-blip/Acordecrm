@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { BookOpen, Plus, Trash2, Edit3, X, Save, Brain, HelpCircle, ArrowRight, Eye, Video } from 'lucide-react';
 import { toast } from 'sonner';
+import { Pagina, CabecalhoPagina, Botao, Pilula, Vazio, Janela, Numero } from '../components/crm/ui';
 
 import { parseTrilhaQuestions } from './AreaAluno';
 
@@ -323,10 +324,196 @@ export default function EadTrilhaAdmin() {
     }
   };
 
+  // ===== Tablet/PC: visual novo =====
+  const totalPerguntas = aulas.reduce((t, a) => t + parseTrilhaQuestions(a.questionario).length, 0)
+    + modulos.reduce((t, m) => t + parseTrilhaQuestions(m.prova_final).length, 0);
+
+  const editorQuestoes = (target: 'aula' | 'modulo') => {
+    const lista: any[] = target === 'aula' ? aulaForm.questionario : moduloForm.prova_final;
+    return (
+      <section className="crm-card crm-card-flat flex flex-col gap-4 min-w-0">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="crm-card-title"><Brain size={18} className="text-[#c95800]" /> {target === 'aula' ? 'Questionário da aula' : 'Prova final do módulo'}</h3>
+          <Pilula cor="dark">{lista.length} {lista.length === 1 ? 'pergunta' : 'perguntas'}</Pilula>
+        </div>
+        <div className="flex flex-col gap-2">
+          <label className="crm-label !mb-0">Importar perguntas de um texto (ex.: do ChatGPT). Marque as corretas com ✅</label>
+          <textarea className="crm-textarea" rows={3} placeholder="Cole aqui o texto com as perguntas e respostas..." value={rawTextIa} onChange={(e) => setRawTextIa(e.target.value)} />
+          <Botao variante="soft" pequeno disabled={loadingIa} onClick={() => handleProcessQuestionsWithIa(target)}>
+            {loadingIa ? 'Organizando perguntas...' : 'Organizar perguntas agora'}
+          </Botao>
+        </div>
+        <div className="flex flex-col gap-3 max-h-[46vh] overflow-y-auto pr-1">
+          {lista.map((q: any, idx: number) => (
+            <div key={idx} className="rounded-[14px] bg-white border border-[#e4d8c6] p-3 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[.78rem] font-extrabold text-[#6e5d4f]">Pergunta {idx + 1}</span>
+                <button type="button" onClick={() => handleRemoveQuestion(target, idx)} className="text-[.8rem] font-bold text-[#b3261e] min-h-[36px] px-2 rounded-full hover:bg-[#f9dedc]">Remover</button>
+              </div>
+              <input type="text" required className="crm-input" value={q.pergunta} onChange={(e) => handleUpdateQuestionField(target, idx, 'pergunta', e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                {q.opcoes.map((opt: string, optIdx: number) => (
+                  <label key={optIdx} className="flex items-center gap-2">
+                    <span className="w-7 h-7 shrink-0 rounded-full bg-[#f1e8da] flex items-center justify-center text-[.78rem] font-extrabold">{String.fromCharCode(65 + optIdx)}</span>
+                    <input type="text" required className="crm-input !min-h-[40px] !py-1.5" value={opt} onChange={(e) => handleUpdateOptionField(target, idx, optIdx, e.target.value)} />
+                  </label>
+                ))}
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="crm-label !mb-0 shrink-0">Resposta certa</span>
+                <select className="crm-select !min-h-[40px] !py-1.5" value={q.resposta_correta_idx !== undefined ? q.resposta_correta_idx : q.resposta_correta}
+                  onChange={(e) => handleUpdateQuestionField(target, idx, 'resposta_correta_idx', Number(e.target.value))}>
+                  {q.opcoes.map((_: any, oIdx: number) => <option key={oIdx} value={oIdx}>Alternativa {String.fromCharCode(65 + oIdx)}</option>)}
+                </select>
+              </div>
+            </div>
+          ))}
+        </div>
+        <Botao variante="ghost" pequeno onClick={() => handleAddQuestionManual(target)}><Plus size={16} /> Adicionar pergunta</Botao>
+      </section>
+    );
+  };
+
+  const telaNova = (
+    <div className="hidden md:block">
+      <Pagina>
+        <CabecalhoPagina
+          kicker="Ensino a distância"
+          titulo="Trilha EAD"
+          subtitulo="Crie módulos, coloque as videoaulas e monte os questionários."
+          acoes={<Botao onClick={() => handleOpenModuloModal()}><Plus size={18} /> Novo módulo</Botao>}
+        />
+        <div className="crm-grid crm-grid-stats">
+          <Numero rotulo="Módulos" valor={modulos.length} icone={<BookOpen size={20} />} />
+          <Numero rotulo="Videoaulas" valor={aulas.length} icone={<Video size={20} />} />
+          <Numero rotulo="Perguntas" valor={totalPerguntas} icone={<HelpCircle size={20} />} dica="Questionários + provas finais" />
+        </div>
+
+        {modulos.length === 0 ? (
+          <div className="crm-card"><Vazio titulo="Nenhum módulo criado ainda" texto="Comece criando o primeiro módulo." acao={<Botao onClick={() => handleOpenModuloModal()}><Plus size={18} /> Novo módulo</Botao>} /></div>
+        ) : modulos.map((mod) => {
+          const modAulas = aulas.filter(a => Number(a.modulo_id) === Number(mod.id));
+          const moduloConquista = conquistas.find(c => Number(c.id) === Number(mod.conquista_id));
+          const qtdProva = parseTrilhaQuestions(mod.prova_final).length;
+          return (
+            <section key={mod.id} className="crm-card">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2 mb-1">
+                    <Pilula cor="orange">Módulo {mod.ordem}</Pilula>
+                    {moduloConquista && <Pilula cor="yellow">🏆 {moduloConquista.nome}</Pilula>}
+                    {qtdProva > 0 ? <Pilula cor="green">Prova final: {qtdProva} perguntas</Pilula> : <Pilula>Sem prova final</Pilula>}
+                  </div>
+                  <h2 className="text-[1.3rem] font-extrabold leading-tight">{mod.nome}</h2>
+                  <p className="text-[.9rem] text-[#6e5d4f] mt-1">{mod.descricao || 'Sem descrição.'}</p>
+                </div>
+                <div className="flex gap-2 shrink-0">
+                  <Botao variante="soft" pequeno onClick={() => handleOpenAulaModal(undefined, mod.id)}><Plus size={16} /> Aula</Botao>
+                  <Botao variante="ghost" pequeno onClick={() => handleOpenModuloModal(mod)}><Edit3 size={16} /> Editar</Botao>
+                  <Botao variante="danger" pequeno onClick={() => handleDeleteModulo(mod.id)} aria-label="Excluir módulo" title="Excluir módulo"><Trash2 size={16} /></Botao>
+                </div>
+              </div>
+
+              {modAulas.length === 0 ? (
+                <p className="text-[.9rem] text-[#6e5d4f] mt-4 pt-4 border-t border-[#e4d8c6]">Nenhuma aula neste módulo ainda.</p>
+              ) : (
+                <div className="crm-list mt-3 border-t border-[#e4d8c6]">
+                  {modAulas.map((aula) => {
+                    const aulaConquista = conquistas.find(c => Number(c.id) === Number(aula.conquista_id));
+                    return (
+                      <div key={aula.id} className="crm-row">
+                        <span className="w-9 h-9 shrink-0 rounded-full bg-[#f1e8da] flex items-center justify-center text-[.85rem] font-extrabold">{aula.ordem}</span>
+                        <div className="flex-1 min-w-0">
+                          <div className="font-bold truncate">{aula.titulo}</div>
+                          <div className="text-[.8rem] text-[#6e5d4f] truncate flex items-center gap-1"><Video size={13} /> {aula.youtube_url || 'Sem vídeo'}</div>
+                        </div>
+                        {aulaConquista && <Pilula cor="yellow">🎖️ {aulaConquista.nome}</Pilula>}
+                        <Pilula cor={parseTrilhaQuestions(aula.questionario).length ? 'blue' : 'neutra'}><HelpCircle size={13} /> {parseTrilhaQuestions(aula.questionario).length} perguntas</Pilula>
+                        <Botao variante="ghost" pequeno onClick={() => handleOpenAulaModal(aula)} aria-label="Editar aula" title="Editar aula"><Edit3 size={16} /></Botao>
+                        <Botao variante="danger" pequeno onClick={() => handleDeleteAula(aula.id)} aria-label="Excluir aula" title="Excluir aula"><Trash2 size={16} /></Botao>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          );
+        })}
+      </Pagina>
+
+      <Janela
+        aberta={isModuloModalOpen}
+        titulo={moduloForm.id ? 'Editar módulo' : 'Novo módulo'}
+        onFechar={() => setIsModuloModalOpen(false)}
+        largura={1040}
+        rodape={<>
+          <Botao variante="ghost" onClick={() => setIsModuloModalOpen(false)}>Cancelar</Botao>
+          <Botao type="submit" form="form-modulo-novo"><Save size={18} /> Salvar módulo</Botao>
+        </>}
+      >
+        <form id="form-modulo-novo" onSubmit={handleSaveModulo} className="grid gap-5 lg:grid-cols-2 items-start">
+          <div className="flex flex-col gap-4">
+            <div><label className="crm-label" htmlFor="ead-mod-nome">Título do módulo</label><input id="ead-mod-nome" type="text" required className="crm-input" value={moduloForm.nome} onChange={(e) => setModuloForm({ ...moduloForm, nome: e.target.value })} /></div>
+            <div><label className="crm-label" htmlFor="ead-mod-desc">Descrição</label><textarea id="ead-mod-desc" rows={3} className="crm-textarea" value={moduloForm.descricao} onChange={(e) => setModuloForm({ ...moduloForm, descricao: e.target.value })} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="crm-label" htmlFor="ead-mod-ordem">Ordem</label><input id="ead-mod-ordem" type="number" required className="crm-input" value={moduloForm.ordem} onChange={(e) => setModuloForm({ ...moduloForm, ordem: Number(e.target.value) })} /></div>
+              <div><label className="crm-label" htmlFor="ead-mod-arte">Capa (número de 0 a 6)</label><input id="ead-mod-arte" type="number" required min={0} max={6} className="crm-input" value={moduloForm.arte_index} onChange={(e) => setModuloForm({ ...moduloForm, arte_index: Number(e.target.value) })} /></div>
+            </div>
+            <div>
+              <label className="crm-label" htmlFor="ead-mod-conq">Medalha ao concluir (opcional)</label>
+              <select id="ead-mod-conq" className="crm-select" value={moduloForm.conquista_id} onChange={(e) => setModuloForm({ ...moduloForm, conquista_id: e.target.value })}>
+                <option value="">Sem medalha</option>
+                {conquistas.map(c => <option key={c.id} value={c.id}>[{c.classe}] {c.nome}</option>)}
+              </select>
+            </div>
+          </div>
+          {editorQuestoes('modulo')}
+        </form>
+      </Janela>
+
+      <Janela
+        aberta={isAulaModalOpen}
+        titulo={aulaForm.id ? 'Editar aula' : 'Nova aula'}
+        onFechar={() => setIsAulaModalOpen(false)}
+        largura={1040}
+        rodape={<>
+          <Botao variante="ghost" onClick={() => setIsAulaModalOpen(false)}>Cancelar</Botao>
+          <Botao type="submit" form="form-aula-nova"><Save size={18} /> Salvar aula</Botao>
+        </>}
+      >
+        <form id="form-aula-nova" onSubmit={handleSaveAula} className="grid gap-5 lg:grid-cols-2 items-start">
+          <div className="flex flex-col gap-4">
+            <div>
+              <label className="crm-label" htmlFor="ead-aula-mod">Módulo</label>
+              <select id="ead-aula-mod" required className="crm-select" value={aulaForm.modulo_id} onChange={(e) => setAulaForm({ ...aulaForm, modulo_id: e.target.value })}>
+                {modulos.map(m => <option key={m.id} value={m.id}>Módulo {m.ordem} — {m.nome}</option>)}
+              </select>
+            </div>
+            <div><label className="crm-label" htmlFor="ead-aula-titulo">Título da aula</label><input id="ead-aula-titulo" type="text" required className="crm-input" value={aulaForm.titulo} onChange={(e) => setAulaForm({ ...aulaForm, titulo: e.target.value })} /></div>
+            <div><label className="crm-label" htmlFor="ead-aula-yt">Link do vídeo no YouTube (não listado)</label><input id="ead-aula-yt" type="url" required className="crm-input" placeholder="https://www.youtube.com/watch?v=..." value={aulaForm.youtube_url} onChange={(e) => setAulaForm({ ...aulaForm, youtube_url: e.target.value })} /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><label className="crm-label" htmlFor="ead-aula-ordem">Ordem na trilha</label><input id="ead-aula-ordem" type="number" required className="crm-input" value={aulaForm.ordem} onChange={(e) => setAulaForm({ ...aulaForm, ordem: Number(e.target.value) })} /></div>
+            </div>
+            <div>
+              <label className="crm-label" htmlFor="ead-aula-conq">Medalha ao concluir (opcional)</label>
+              <select id="ead-aula-conq" className="crm-select" value={aulaForm.conquista_id} onChange={(e) => setAulaForm({ ...aulaForm, conquista_id: e.target.value })}>
+                <option value="">Sem medalha</option>
+                {conquistas.map(c => <option key={c.id} value={c.id}>[{c.classe}] {c.nome}</option>)}
+              </select>
+            </div>
+          </div>
+          {editorQuestoes('aula')}
+        </form>
+      </Janela>
+    </div>
+  );
+
   return (
-    <div className="p-6 space-y-6 font-['Space_Mono'] bg-[#fff8f6] min-h-screen text-black">
+    <div className="p-6 space-y-6 font-['Space_Mono'] bg-[#fff8f6] min-h-screen text-black md:p-0 md:space-y-0 md:bg-transparent md:[font-family:inherit] md:text-[#21160f]">
+      {telaNova}
+
       {/* Top Header */}
-      <div className="flex justify-between items-center border-b-4 border-black pb-4">
+      <div className="md:hidden flex justify-between items-center border-b-4 border-black pb-4">
         <div>
           <h1 className="text-2xl font-black uppercase tracking-tighter flex items-center gap-2">
             <BookOpen className="w-7 h-7 text-[#ff6b00]" /> GERENCIAMENTO EAD — TRILHA
@@ -342,7 +529,7 @@ export default function EadTrilhaAdmin() {
       </div>
 
       {/* Grid de Módulos */}
-      <div className="space-y-6">
+      <div className="md:hidden space-y-6">
         {modulos.map((mod) => {
           const modAulas = aulas.filter(a => Number(a.modulo_id) === Number(mod.id));
           const moduloConquista = conquistas.find(c => Number(c.id) === Number(mod.conquista_id));
@@ -458,7 +645,7 @@ export default function EadTrilhaAdmin() {
 
       {/* ================= MODAL MÓDULO ================= */}
       {isModuloModalOpen && (
-        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 overflow-y-auto font-['Space_Mono']">
+        <div className="md:hidden fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 overflow-y-auto font-['Space_Mono']">
           <div className="bg-[#fff8f6] border-8 border-black p-6 w-full max-w-4xl relative shadow-[12px_12px_0_#000] max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-black text-sm uppercase italic tracking-widest text-[#ff6b00]">
@@ -651,7 +838,7 @@ export default function EadTrilhaAdmin() {
 
       {/* ================= MODAL AULA ================= */}
       {isAulaModalOpen && (
-        <div className="fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 overflow-y-auto font-['Space_Mono']">
+        <div className="md:hidden fixed inset-0 bg-black/80 z-[100] flex items-center justify-center p-4 overflow-y-auto font-['Space_Mono']">
           <div className="bg-[#fff8f6] border-8 border-black p-6 w-full max-w-4xl relative shadow-[12px_12px_0_#000] max-h-[90vh] overflow-y-auto">
             <div className="flex justify-between items-center mb-6">
               <h3 className="font-black text-sm uppercase italic tracking-widest text-[#ff6b00]">

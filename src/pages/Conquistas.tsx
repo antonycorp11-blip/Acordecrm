@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Trophy, Plus, Upload, Search, Settings, X, Save, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
+import { Pagina, CabecalhoPagina, Filtros, Botao, Pilula, Vazio, Janela, Numero, Busca } from '../components/crm/ui';
 
 export const resolveTrophyImage = (instrumento: string, classe: string) => {
   const normalize = (str: string) => str.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -39,6 +40,7 @@ export default function Conquistas() {
     instrumento: 'Teoria Musical'
   });
   const [uploading, setUploading] = useState(false);
+  const [buscaNova, setBuscaNova] = useState('');
 
   const classesXP: Record<string, number> = {
     'Comum': 250,
@@ -201,8 +203,8 @@ export default function Conquistas() {
   };
 
   return (
-    <div className="flex flex-col flex-1 animate-in fade-in duration-500 bg-[#1a0f0a] h-screen overflow-hidden">
-      <header className="px-8 py-6 bg-[#feccba] border-b-8 border-black flex items-center justify-between shrink-0">
+    <div className="flex flex-col flex-1 animate-in fade-in duration-500 bg-[#1a0f0a] h-screen overflow-hidden md:bg-transparent">
+      <header className="md:hidden px-8 py-6 bg-[#feccba] border-b-8 border-black flex items-center justify-between shrink-0">
         <div>
           <h1 className="text-2xl font-black text-black uppercase italic italic tracking-tighter flex items-center gap-3">
             <Trophy className="w-8 h-8 text-[#ff6b00]" />
@@ -240,7 +242,7 @@ export default function Conquistas() {
         </div>
       </header>
 
-      <div className="p-8 flex-1 overflow-auto">
+      <div className="md:hidden p-8 flex-1 overflow-auto">
         {conquistas.length === 0 ? (
           <div className="bg-[#fff8f6] border-4 border-dashed border-black/20 p-20 text-center flex flex-col items-center justify-center gap-4">
             <Trophy className="w-16 h-16 text-black/10 mb-4" />
@@ -294,9 +296,154 @@ export default function Conquistas() {
         )}
       </div>
 
+      {/* ===== Tablet/PC: visual novo ===== */}
+      <div className="hidden md:block flex-1 overflow-auto">
+        <Pagina>
+          <CabecalhoPagina
+            kicker="Gamificação"
+            titulo="Conquistas e medalhas"
+            subtitulo="Medalhas que os alunos ganham no jogo. Toque em uma para editar."
+            acoes={<Botao onClick={() => { resetForm(); setIsModalOpen(true); }}><Plus size={18} /> Nova conquista</Botao>}
+          />
+          <div className="flex flex-wrap items-center gap-3">
+            <Filtros<string>
+              opcoes={[
+                { valor: '1', rotulo: 'Temporada 1' },
+                { valor: '2', rotulo: 'Temporada 2' },
+                { valor: '3', rotulo: 'Temporada 3 (Ativa)' }
+              ]}
+              valor={String(selectedTemporada)}
+              onChange={(v) => setSelectedTemporada(Number(v))}
+            />
+            <div className="flex-1 min-w-[240px] max-w-[420px] ml-auto">
+              <Busca valor={buscaNova} onChange={setBuscaNova} placeholder="Buscar conquista" />
+            </div>
+          </div>
+          <div className="crm-grid crm-grid-stats">
+            <Numero rotulo="Conquistas" valor={conquistas.length} dica={`Temporada ${selectedTemporada}`} icone={<Trophy size={20} />} />
+            <Numero rotulo="Automáticas" valor={conquistas.filter(c => c.regra_automatica).length} dica="Ganham sozinhas" />
+            <Numero rotulo="Manuais" valor={conquistas.filter(c => !c.regra_automatica).length} dica="Você entrega" />
+            <Numero rotulo="XP total" valor={conquistas.reduce((t, c) => t + (Number(c.pontos) || 0), 0).toLocaleString('pt-BR')} cor="orange" />
+          </div>
+          {(() => {
+            const termo = buscaNova.trim().toLowerCase();
+            const lista = termo ? conquistas.filter(c => `${c.nome || ''} ${c.descricao || ''} ${c.instrumento || ''} ${c.classe || ''}`.toLowerCase().includes(termo)) : conquistas;
+            if (conquistas.length === 0) {
+              return (
+                <div className="crm-card">
+                  <Vazio titulo="Nenhuma conquista nesta temporada" texto="Crie medalhas, envie um ícone ou escolha uma regra automática."
+                    acao={<Botao onClick={() => { resetForm(); setIsModalOpen(true); }}><Plus size={18} /> Criar a primeira conquista</Botao>} />
+                </div>
+              );
+            }
+            if (lista.length === 0) return <div className="crm-card"><Vazio titulo="Nada encontrado" texto="Tente outra palavra na busca." /></div>;
+            return (
+              <div className="crm-grid" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+                {lista.map(c => (
+                  <div key={c.id} className="crm-card flex flex-col gap-3">
+                    <button type="button" onClick={() => handleEditClick(c)} className="flex items-start gap-3 text-left min-h-[44px]" title="Editar conquista">
+                      <span className="w-16 h-16 shrink-0 rounded-[14px] bg-[#f1e8da] flex items-center justify-center overflow-hidden">
+                        {c.icone_url || resolveTrophyImage(c.instrumento, c.classe)
+                          ? <img src={c.icone_url || resolveTrophyImage(c.instrumento, c.classe)} alt="" className="w-full h-full object-contain p-1.5" />
+                          : <Trophy className="w-8 h-8 text-[#c95800]" />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block font-extrabold leading-tight text-[1rem] [font-family:Manrope,sans-serif]">{c.nome}</span>
+                        <span className="block text-[.84rem] text-[#6e5d4f] mt-1 line-clamp-2">{c.descricao}</span>
+                      </span>
+                    </button>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Pilula cor="orange">{c.classe || 'Especial'}</Pilula>
+                      <Pilula cor="dark">+{c.pontos} XP</Pilula>
+                      {c.instrumento && <Pilula>{c.instrumento}</Pilula>}
+                      {c.regra_automatica && <Pilula cor="blue">{c.regra_automatica === 'presenca_perfeita' ? 'Auto: presença 100%' : c.regra_automatica === 'pagamento_em_dia' ? 'Auto: pagamento em dia' : `Auto: ${c.regra_automatica}`}</Pilula>}
+                    </div>
+                    <div className="flex gap-2 mt-auto pt-1">
+                      <Botao variante="ghost" pequeno className="flex-1" onClick={() => handleEditClick(c)}><Settings size={16} /> Editar</Botao>
+                      <Botao variante="danger" pequeno onClick={() => handleDelete(c.id)} aria-label="Excluir conquista" title="Excluir conquista"><Trash2 size={16} /></Botao>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </Pagina>
+      </div>
+
+      <div className="hidden md:block">
+        <Janela
+          aberta={isModalOpen}
+          titulo={<><Trophy size={20} className="text-[#c95800]" /> {formData.id ? 'Editar conquista' : 'Nova conquista'}</>}
+          onFechar={() => { resetForm(); setIsModalOpen(false); }}
+          largura={720}
+          rodape={<>
+            <Botao variante="ghost" onClick={() => { resetForm(); setIsModalOpen(false); }}>Cancelar</Botao>
+            <Botao type="submit" form="form-conquista-nova"><Save size={18} /> {formData.id ? 'Salvar alterações' : 'Salvar conquista'}</Botao>
+          </>}
+        >
+          <form id="form-conquista-nova" onSubmit={handleSubmit} className="grid gap-5" style={{ gridTemplateColumns: '150px 1fr' }}>
+            <div className="flex flex-col items-center gap-2">
+              <span className="crm-label">Ícone</span>
+              <div className="w-[132px] h-[132px] rounded-[18px] border border-dashed border-[#cdbca5] bg-[#f1e8da] flex flex-col items-center justify-center relative overflow-hidden cursor-pointer">
+                {formData.icone_url || resolveTrophyImage(formData.instrumento, formData.classe) ? (
+                  <img src={formData.icone_url || resolveTrophyImage(formData.instrumento, formData.classe)} alt="Ícone" className="w-full h-full object-contain p-2" />
+                ) : (
+                  <><Upload className="w-8 h-8 text-[#6e5d4f]" /><span className="text-xs text-[#6e5d4f] mt-1">Enviar imagem</span></>
+                )}
+                {uploading && <div className="absolute inset-0 bg-white/80 flex items-center justify-center text-sm font-bold text-[#a84400]">Enviando...</div>}
+                <input type="file" accept="image/*" className="absolute inset-0 opacity-0 cursor-pointer" onChange={handleFileUpload} disabled={uploading} />
+              </div>
+              <span className="text-xs text-[#6e5d4f] text-center">Toque para trocar</span>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="col-span-2">
+                <label className="crm-label" htmlFor="cq-nome">Nome da conquista</label>
+                <input id="cq-nome" required className="crm-input" value={formData.nome} onChange={(e) => setFormData({ ...formData, nome: e.target.value })} />
+              </div>
+              <div className="col-span-2">
+                <label className="crm-label" htmlFor="cq-desc">Descrição (o que o aluno precisa fazer)</label>
+                <textarea id="cq-desc" required rows={3} className="crm-textarea resize-none" value={formData.descricao} onChange={(e) => setFormData({ ...formData, descricao: e.target.value })} />
+              </div>
+              <div>
+                <label className="crm-label" htmlFor="cq-inst">Instrumento / categoria</label>
+                <select id="cq-inst" className="crm-select" value={formData.instrumento} onChange={(e) => setFormData({ ...formData, instrumento: e.target.value })}>
+                  <option value="Teoria Musical">Teoria Musical (Geral)</option>
+                  <option value="Cordas (Violão/Guitarra/Baixo)">Cordas (Violão/Guitarra/Baixo)</option>
+                  <option value="Teclado / Piano">Teclado / Piano</option>
+                  <option value="Bateria">Bateria</option>
+                  <option value="Técnica Vocal">Técnica Vocal</option>
+                </select>
+              </div>
+              <div>
+                <label className="crm-label" htmlFor="cq-classe">Classe / raridade</label>
+                <select id="cq-classe" className="crm-select" value={formData.classe} onChange={(e) => handleClasseChange(e.target.value)}>
+                  <option value="Especial">Especial (250 XP, acumula)</option>
+                  <option value="Raro">Raro (500 XP)</option>
+                  <option value="Epico">Épico (750 XP)</option>
+                  <option value="Lendario">Lendário (1.200 XP)</option>
+                  <option value="Supremo">Supremo (2.000 XP)</option>
+                </select>
+              </div>
+              <div>
+                <label className="crm-label" htmlFor="cq-xp">XP de recompensa</label>
+                <input id="cq-xp" type="number" required readOnly className="crm-input cursor-not-allowed !bg-[#f1e8da]" value={formData.pontos} />
+              </div>
+              <div>
+                <label className="crm-label" htmlFor="cq-regra">Como o aluno ganha</label>
+                <select id="cq-regra" className="crm-select" value={formData.regra_automatica} onChange={(e) => setFormData({ ...formData, regra_automatica: e.target.value })}>
+                  <option value="">Manual (você entrega)</option>
+                  <option value="presenca_perfeita">Automático: presença 100%</option>
+                  <option value="pagamento_em_dia">Automático: pagamento em dia</option>
+                </select>
+              </div>
+            </div>
+          </form>
+        </Janela>
+      </div>
+
       <AnimatePresence>
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="md:hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}

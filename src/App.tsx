@@ -4,15 +4,24 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { OneSignalService } from './services/OneSignalService';
 import { MainLayout } from './components/layout/MainLayout';
-import Dashboard from './pages/Dashboard';
-import Alunos from './pages/Alunos';
-import Professores from './pages/Professores';
-import Agenda from './pages/Agenda';
-import Financeiro from './pages/Financeiro';
-import Atendimento from './pages/Atendimento';
+import { useTelaMinima } from './components/crm/useTelaMinima';
+import DashboardAtual from './pages/Dashboard';
+import DashboardNovo from './pages/DashboardNovo';
+import AlunosAtual from './pages/Alunos';
+import AlunosNovo from './pages/AlunosNovo';
+import ProfessoresAtual from './pages/Professores';
+import ProfessoresNovo from './pages/ProfessoresNovo';
+import AgendaAtual from './pages/Agenda';
+import AgendaNovo from './pages/AgendaNovo';
+import FinanceiroAtual from './pages/Financeiro';
+import FinanceiroNovo from './pages/FinanceiroNovo';
+import AtendimentoAtual from './pages/Atendimento';
+import AtendimentoNovo from './pages/AtendimentoNovo';
 import Cursos from './pages/Cursos';
-import Contratos from './pages/Contratos';
-import AlunoPerfil from './pages/AlunoPerfil';
+import ContratosAtual from './pages/Contratos';
+import ContratosNovo from './pages/ContratosNovo';
+import AlunoPerfilAtual from './pages/AlunoPerfil';
+import AlunoPerfilNovo from './pages/AlunoPerfilNovo';
 import AreaProfessor from './pages/AreaProfessor';
 import AreaAluno from './pages/AreaAluno';
 import ProfessorVirtual from './pages/ProfessorVirtual';
@@ -57,6 +66,22 @@ const AdminOnly = ({ children }: { children: React.ReactNode }) => {
   if (user?.role === 'aluno') return <Navigate to="/area-aluno" replace />;
   return <>{children}</>;
 };
+
+// Celular (<768px) usa a tela atual; tablet/PC usa a tela nova (estilo do site).
+function porTela(Celular: React.ComponentType, Tablet: React.ComponentType) {
+  return function PaginaPorTela() {
+    const grande = useTelaMinima(768);
+    return grande ? <Tablet /> : <Celular />;
+  };
+}
+const Dashboard = porTela(DashboardAtual, DashboardNovo);
+const Alunos = porTela(AlunosAtual, AlunosNovo);
+const Professores = porTela(ProfessoresAtual, ProfessoresNovo);
+const Agenda = porTela(AgendaAtual, AgendaNovo);
+const Financeiro = porTela(FinanceiroAtual, FinanceiroNovo);
+const Atendimento = porTela(AtendimentoAtual, AtendimentoNovo);
+const Contratos = porTela(ContratosAtual, ContratosNovo);
+const AlunoPerfil = porTela(AlunoPerfilAtual, AlunoPerfilNovo);
 
 // Em teste: só a equipe entra; aluno volta para a própria área
 const StaffOnly = ({ children }: { children: React.ReactNode }) => {

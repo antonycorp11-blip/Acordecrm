@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import './crm/alunos-telas.css';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, Trophy, Trash2, Flame, ChevronRight, Award } from 'lucide-react';
 import { toast } from 'sonner';
@@ -31,6 +32,8 @@ interface PerfilEstudanteModalProps {
   onClose: () => void;
   onConquistaRemoved?: () => void;
   onOpenContrato?: (contrato: any) => void;
+  /** Visual novo do CRM no tablet/PC (cantos arredondados, sem bordas grossas). Celular não muda. */
+  visualCrm?: boolean;
 }
 
 export const getClasse = (xp: number) => {
@@ -43,7 +46,7 @@ export const getClasse = (xp: number) => {
 
 export const getInstrumento = (aluno: any) => aluno.curso || aluno.curso_ativo || aluno.instrumento || aluno.curso_nome || 'MÚSICA';
 
-export default function PerfilEstudanteModal({ selectedAluno, user, onClose, onConquistaRemoved, onOpenContrato }: PerfilEstudanteModalProps) {
+export default function PerfilEstudanteModal({ selectedAluno, user, onClose, onConquistaRemoved, onOpenContrato, visualCrm = false }: PerfilEstudanteModalProps) {
   const [selectedTrophy, setSelectedTrophy] = useState<any>(null);
   
   const handleRemoverConquistaLocal = async (alunoId: number, conquistaId: number, conquistaNome: string) => {
@@ -98,15 +101,15 @@ export default function PerfilEstudanteModal({ selectedAluno, user, onClose, onC
   if (!selectedAluno) return null;
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 overflow-y-auto">
+    <div className={`fixed inset-0 z-[60] flex items-center justify-center bg-black/90 backdrop-blur-md p-4 overflow-y-auto ${visualCrm ? 'crm-ap' : ''}`}>
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
-        className="bg-[#261812] border-8 border-[#ff6b00] w-full max-w-2xl shadow-[12px_12px_0_#ff6b00] flex flex-col relative my-8 font-mono text-white"
+        className={`bg-[#261812] border-8 border-[#ff6b00] w-full max-w-2xl shadow-[12px_12px_0_#ff6b00] flex flex-col relative my-8 font-mono text-white ${visualCrm ? 'md:!bg-[#1a130e] md:!border md:!border-[#f9f2e61a] md:rounded-[22px] md:overflow-hidden md:!shadow-[0_30px_80px_-20px_rgb(0_0_0/45%)] md:![font-family:var(--crm-body)]' : ''}`}
       >
         <header className="p-4 border-b-4 border-[#ff6b00] flex items-center justify-between bg-black shrink-0 relative">
           <h2 className="text-xl font-black text-white uppercase italic tracking-tighter flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-[#ff6b00]" /> PERFIL & MEDALHAS
+            <Trophy className="w-5 h-5 text-[#ff6b00]" /> {visualCrm ? <><span className="md:hidden">PERFIL & MEDALHAS</span><span className="hidden md:inline">Perfil e medalhas</span></> : 'PERFIL & MEDALHAS'}
           </h2>
           <button onClick={onClose} className="bg-[#ff6b00] text-black p-1 border-2 border-transparent hover:border-white transition-all active:translate-y-1"><X className="w-6 h-6" /></button>
         </header>

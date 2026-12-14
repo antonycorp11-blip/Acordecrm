@@ -6,6 +6,9 @@ import { useAppTheme } from '../../utils/useAppTheme';
 import { Sidebar, tituloDaRota } from './Sidebar';
 import '../../styles/area-app.css';
 import './crm.css';
+import '../../styles/crm.css';
+import { Sidebar as SidebarNovo } from './SidebarNovo';
+import { useTelaMinima } from '../crm/useTelaMinima';
 
 const CrmThemeContext = createContext<ReturnType<typeof useAppTheme> | null>(null);
 
@@ -34,10 +37,20 @@ export function MainLayout({ children }: { children: ReactNode }) {
     conteudo.current?.scrollTo(0, 0);
   }, [pathname]);
 
+  // Tablet/PC (>=768px): layout novo no estilo do site; celular: layout atual
+  const grande = useTelaMinima(768);
+
   const acaoTema = theme === 'dark' ? 'Ativar tema claro' : 'Ativar tema escuro';
 
   return (
     <CrmThemeContext.Provider value={tema}>
+      {grande ? (
+        <div className="crm flex h-screen overflow-hidden">
+          <SidebarNovo />
+          <main ref={conteudo} className="flex-1 overflow-auto relative flex flex-col min-w-0">{children}</main>
+          <AssistenteIA />
+        </div>
+      ) : (
       <div className="crm-shell" data-theme={theme} onKeyDown={event => {
         if (aberto && event.key === 'Escape') fechar();
       }}>
@@ -62,6 +75,7 @@ export function MainLayout({ children }: { children: ReactNode }) {
         </div>
         <AssistenteIA />
       </div>
+      )}
     </CrmThemeContext.Provider>
   );
 }

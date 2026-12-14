@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
+import { Pagina, CabecalhoPagina, Botao, Busca, Pilula, Vazio, Avatar } from '../components/crm/ui';
 
 interface ExtractedStudent {
   nome: string;
@@ -215,16 +216,219 @@ export default function Migracao() {
     }
   };
 
+  const selecionarAluno = (student: any) => {
+    setSelectedStudent(student);
+
+    // Tentar extrair valor da mensalidade dos dados originais
+    const valorOrig = student.dados_originais?.['Mensalidades'];
+    let valorNum = 0;
+    if (valorOrig) {
+        valorNum = parseFloat(valorOrig.toString().replace(',', '.'));
+    }
+
+    setFormData({
+      ...initialFormData,
+      valor_parcela: valorNum || '',
+      responsavel_nome: student.responsavel_nome || '',
+      responsavel_telefone: student.responsavel_telefone || '',
+      responsavel_cpf: student.responsavel_cpf || ''
+    });
+  };
+
   const filteredStudents = extractedStudents.filter(s => 
     s.nome.toLowerCase().includes(searchTerm.toLowerCase()) || 
     s.email.toLowerCase().includes(searchTerm.toLowerCase())
   );
 
+  // ===== Tablet/PC: visual novo (lista à esquerda, ficha + formulário à direita) =====
+  const idadeSel = selectedStudent ? calculateAge(selectedStudent.data_nascimento) : null;
+  const menorSel = (idadeSel ?? 0) < 18;
+  const set = (campo: string, valor: any) => setFormData({ ...formData, [campo]: valor });
+  const DIAS_MIG = [['segunda', 'Seg'], ['terca', 'Ter'], ['quarta', 'Qua'], ['quinta', 'Qui'], ['sexta', 'Sex'], ['sabado', 'Sáb']];
+  const botaoImportar = (
+    <label className="crm-btn cursor-pointer">
+      <input type="file" className="hidden" onChange={handleFileUpload} accept=".xlsx, .xls, .csv" />
+      {uploading ? <Loader2 size={18} className="animate-spin" /> : <Upload size={18} />}
+      {uploading ? 'Processando...' : 'Importar planilha'}
+    </label>
+  );
+  const telaNova = (
+    <div className="hidden md:block flex-1 overflow-auto">
+      <Pagina>
+        <CabecalhoPagina
+          kicker="Administração"
+          titulo="Sala de espera (migração)"
+          subtitulo="Alunos vindos da planilha do Emusys. Escolha um aluno, complete os dados e finalize a matrícula."
+          acoes={botaoImportar}
+        />
+
+        {extractedStudents.length === 0 && !uploading ? (
+          <div className="crm-card">
+            <Vazio titulo="Sala de espera vazia" texto="Importe uma planilha (.xlsx, .xls ou .csv) para começar a migração." acao={botaoImportar} />
+          </div>
+        ) : (
+          <div className="grid gap-5 items-start" style={{ gridTemplateColumns: 'minmax(260px, 340px) minmax(0, 1fr)' }}>
+            {/* lista */}
+            <section className="crm-card !p-0 overflow-hidden lg:sticky lg:top-0">
+              <div className="p-4 border-b border-[#e4d8c6] flex flex-col gap-2">
+                <Busca valor={searchTerm} onChange={setSearchTerm} placeholder="Buscar nome ou e-mail" />
+                <span className="text-[.8rem] text-[#6e5d4f]">{filteredStudents.length} de {extractedStudents.length} na espera</span>
+              </div>
+              <div className="max-h-[calc(100dvh-260px)] overflow-y-auto p-2">
+                {filteredStudents.length === 0 ? (
+                  <Vazio titulo="Nenhum aluno encontrado" />
+                ) : filteredStudents.map((student, idx) => {
+                  const idade = calculateAge(student.data_nascimento);
+                  const ativo = selectedStudent === student;
+                  return (
+                    <button key={student.cpf || student.nome + idx} type="button" onClick={() => selecionarAluno(student)}
+                      className={`w-full flex items-center gap-3 p-3 rounded-[12px] text-left min-h-[60px] transition-colors ${ativo ? 'bg-[#21160f] text-[#f9f2e6]' : 'hover:bg-[#f1e8da]'}`}>
+                      <Avatar nome={student.nome} tamanho={40} />
+                      <span className="flex-1 min-w-0">
+                        <span className="block font-bold truncate">{student.nome}</span>
+                        <span className={`block text-[.78rem] truncate ${ativo ? 'text-[#f9f2e6aa]' : 'text-[#6e5d4f]'}`}>{student.email || 'Sem e-mail'}</span>
+                      </span>
+                      {idade !== null && <Pilula cor={idade < 18 ? 'red' : 'green'}>{idade} anos</Pilula>}
+                      <ChevronRight size={18} className={ativo ? '' : 'text-[#cdbca5]'} />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* ficha + formulário */}
+            {!selectedStudent ? (
+              <div className="crm-card"><Vazio titulo="Escolha um aluno na lista" texto="A ficha e os campos da matrícula aparecem aqui." /></div>
+            ) : (
+              <div className="flex flex-col gap-5 min-w-0">
+                <section className="crm-card">
+                  <div className="flex items-start gap-4">
+                    <Avatar nome={selectedStudent.nome} tamanho={56} />
+                    <div className="flex-1 min-w-0">
+                      <h2 className="text-[1.4rem] font-extrabold leading-tight">{selectedStudent.nome}</h2>
+                      <p className="text-[.84rem] text-[#6e5d4f]">Dados da planilha (só leitura)</p>
+                    </div>
+                    {idadeSel !== null && <Pilula cor={menorSel ? 'red' : 'green'}>{menorSel ? `Menor de idade · ${idadeSel} anos` : `${idadeSel} anos`}</Pilula>}
+                  </div>
+                  <dl className="grid grid-cols-2 xl:grid-cols-4 gap-x-6 gap-y-3 mt-4 text-[.9rem]">
+                    {[
+                      ['E-mail', selectedStudent.email], ['WhatsApp', selectedStudent.telefone], ['CPF', selectedStudent.cpf], ['Nascimento', selectedStudent.data_nascimento],
+                      ['Responsável', selectedStudent.responsavel_nome || 'O próprio aluno'], ['Endereço', selectedStudent.endereco]
+                    ].map(([r, v]) => (
+                      <div key={r} className={`min-w-0 ${r === 'Endereço' ? 'col-span-2 xl:col-span-3' : ''}`}>
+                        <dt className="crm-label !mb-0.5">{r}</dt>
+                        <dd className="truncate">{v || '—'}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                  {menorSel && (
+                    <div className="mt-4 rounded-[12px] bg-[#f9dedc] text-[#b3261e] p-3 flex items-center gap-2 text-[.9rem] font-semibold">
+                      <AlertCircle size={18} /> Aluno menor de idade: confira e complete os dados do responsável abaixo.
+                    </div>
+                  )}
+                </section>
+
+                <div className="grid gap-5 xl:grid-cols-2 items-start">
+                  <section className="crm-card flex flex-col gap-4">
+                    <h3 className="crm-card-title"><Calendar size={18} className="text-[#c95800]" /> Aula e professor</h3>
+                    {menorSel && (
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="col-span-2"><label className="crm-label">Nome do responsável</label><input type="text" className="crm-input" value={formData.responsavel_nome} onChange={e => set('responsavel_nome', e.target.value)} /></div>
+                        <div><label className="crm-label">CPF do responsável</label><input type="text" className="crm-input" value={formData.responsavel_cpf} onChange={e => set('responsavel_cpf', e.target.value)} /></div>
+                        <div><label className="crm-label">WhatsApp do responsável</label><input type="text" className="crm-input" value={formData.responsavel_telefone} onChange={e => set('responsavel_telefone', e.target.value)} /></div>
+                      </div>
+                    )}
+                    <div>
+                      <label className="crm-label">Instrumento / curso *</label>
+                      <select className="crm-select" value={formData.curso_id} onChange={e => set('curso_id', e.target.value)}>
+                        <option value="">Selecione...</option>
+                        {cursos.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <span className="crm-label">Professor *</span>
+                      <div className="flex flex-wrap gap-2">
+                        {professores.map(p => {
+                          const sel = String(formData.professor_id) === String(p.id);
+                          return (
+                            <button key={p.id} type="button" onClick={() => set('professor_id', p.id)} aria-pressed={sel} className="crm-filter">
+                              <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: p.cor_agenda || '#c95800' }} />
+                              {p.nome.split(' ')[0]}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    <div>
+                      <span className="crm-label">Dia da semana</span>
+                      <div className="flex flex-wrap gap-2">
+                        {DIAS_MIG.map(([d, r]) => (
+                          <button key={d} type="button" onClick={() => set('dia_semana', d)} aria-pressed={formData.dia_semana === d} className="crm-filter">{r}</button>
+                        ))}
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div><label className="crm-label">Horário</label><input type="time" className="crm-input" value={formData.horario} onChange={e => set('horario', e.target.value)} /></div>
+                      <div><label className="crm-label">Aulas restantes</label><input type="number" className="crm-input" placeholder="0" value={formData.aulas_restantes} onChange={e => set('aulas_restantes', e.target.value)} /></div>
+                      <div><label className="crm-label">Reposições</label><input type="number" className="crm-input" placeholder="0" value={formData.reposicoes} onChange={e => set('reposicoes', e.target.value)} /></div>
+                    </div>
+                  </section>
+
+                  <section className="crm-card flex flex-col gap-4">
+                    <h3 className="crm-card-title"><CreditCard size={18} className="text-[#c95800]" /> Plano e pagamento</h3>
+                    <div>
+                      <label className="crm-label">Pacote / plano *</label>
+                      <select className="crm-select" value={formData.pacote_id} onChange={e => {
+                        const p = pacotes.find(x => x.id.toString() === e.target.value);
+                        setFormData({ ...formData, pacote_id: e.target.value, valor_parcela: p?.valor_mensal || 0 });
+                      }}>
+                        <option value="">Selecione...</option>
+                        {pacotes.map(p => <option key={p.id} value={p.id}>{p.nome} - R$ {p.valor_mensal}</option>)}
+                      </select>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div><label className="crm-label">Valor da parcela (R$)</label><input type="number" className="crm-input" placeholder="0.00" value={formData.valor_parcela} onChange={e => set('valor_parcela', e.target.value)} /></div>
+                      <div><label className="crm-label">Com desconto (R$)</label><input type="number" className="crm-input" placeholder="0.00" value={formData.valor_desconto} onChange={e => set('valor_desconto', e.target.value)} /></div>
+                      <div><label className="crm-label">Dia do vencimento</label><input type="number" className="crm-input" placeholder="10" value={formData.dia_vencimento} onChange={e => set('dia_vencimento', e.target.value)} /></div>
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <div><label className="crm-label">Parcelas restantes</label><input type="number" className="crm-input" placeholder="0" value={formData.faturas_pendentes} onChange={e => set('faturas_pendentes', e.target.value)} /><p className="text-[.75rem] text-[#6e5d4f] mt-1">A partir do mês que vem</p></div>
+                      <div><label className="crm-label">Total de parcelas</label><input type="number" className="crm-input" value={formData.total_parcelas} onChange={e => set('total_parcelas', e.target.value)} /><p className="text-[.75rem] text-[#6e5d4f] mt-1">Duração do contrato (ex.: 12)</p></div>
+                    </div>
+                    <button type="button" onClick={() => set('fatura_mes_atraso', !formData.fatura_mes_atraso)} aria-pressed={formData.fatura_mes_atraso}
+                      className={`flex items-center gap-3 p-3 rounded-[12px] border text-left min-h-[56px] transition-colors ${formData.fatura_mes_atraso ? 'bg-[#f9dedc] border-[#b3261e] text-[#b3261e]' : 'bg-white border-[#e4d8c6]'}`}>
+                      <span className={`w-6 h-6 rounded-[6px] border-2 flex items-center justify-center shrink-0 ${formData.fatura_mes_atraso ? 'bg-[#b3261e] border-[#b3261e] text-white' : 'border-[#cdbca5]'}`}>
+                        {formData.fatura_mes_atraso && <CheckCircle2 size={16} />}
+                      </span>
+                      <span>
+                        <span className="block font-bold">Fatura deste mês em atraso</span>
+                        <span className="block text-[.8rem] text-[#6e5d4f]">Marque se a mensalidade deste mês já venceu e não foi paga</span>
+                      </span>
+                    </button>
+                  </section>
+                </div>
+
+                <div className="crm-card flex items-center justify-end gap-3 sticky bottom-0">
+                  <span className="mr-auto text-[.84rem] text-[#6e5d4f]">* obrigatório: curso, professor e plano</span>
+                  <Botao variante="ghost" onClick={() => setSelectedStudent(null)}>Cancelar</Botao>
+                  <Botao disabled={loading} onClick={handleMigrate}>
+                    {loading ? <Loader2 size={18} className="animate-spin" /> : <Save size={18} />} Finalizar matrícula
+                  </Botao>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </Pagina>
+    </div>
+  );
+
   return (
-    <div className="flex flex-col flex-1 h-screen overflow-hidden bg-[#1a0f0a] font-['Space_Mono']">
-      
+    <div className="flex flex-col flex-1 h-screen overflow-hidden bg-[#1a0f0a] font-['Space_Mono'] md:bg-transparent md:[font-family:inherit]">
+      {telaNova}
+
       {/* HEADER */}
-      <header className="h-20 px-8 border-b-4 border-[#3d2d26] flex items-center justify-between shrink-0 bg-[#1a0f0a]">
+      <header className="md:hidden h-20 px-8 border-b-4 border-[#3d2d26] flex items-center justify-between shrink-0 bg-[#1a0f0a]">
         <div>
           <h1 className="text-xl font-black text-white tracking-widest uppercase flex items-center gap-2 italic">
             <UserPlus className="w-6 h-6 text-[#ff6b00]" />
@@ -243,7 +447,7 @@ export default function Migracao() {
       </header>
 
       {/* CONTENT */}
-      <div className="p-8 flex-1 overflow-auto flex flex-col gap-8">
+      <div className="md:hidden p-8 flex-1 overflow-auto flex flex-col gap-8">
         
         {extractedStudents.length === 0 && !uploading ? (
           <motion.div 
@@ -295,24 +499,7 @@ export default function Migracao() {
                       animate={{ opacity: 1, x: 0 }}
                       exit={{ opacity: 0, x: 20 }}
                       key={student.cpf || student.nome + idx}
-                      onClick={() => {
-                        setSelectedStudent(student);
-                        
-                        // Tentar extrair valor da mensalidade dos dados originais
-                        const valorOrig = student.dados_originais?.['Mensalidades'];
-                        let valorNum = 0;
-                        if (valorOrig) {
-                            valorNum = parseFloat(valorOrig.toString().replace(',', '.'));
-                        }
-
-                        setFormData({
-                          ...initialFormData,
-                          valor_parcela: valorNum || '',
-                          responsavel_nome: student.responsavel_nome || '',
-                          responsavel_telefone: student.responsavel_telefone || '',
-                          responsavel_cpf: student.responsavel_cpf || ''
-                        });
-                      }}
+                      onClick={() => selecionarAluno(student)}
                       className={`p-4 border-4 cursor-pointer transition-all flex items-center justify-between group ${
                         selectedStudent === student 
                           ? 'bg-[#ff6b00] border-black text-white shadow-[4px_4px_0_#000] translate-x-1' 

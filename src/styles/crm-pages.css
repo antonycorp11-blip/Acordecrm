@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .crm-page {
   --crm-danger: #a22220;
   --crm-ok: #16643f;
@@ -97,3 +99,5 @@
 }
 .crm-track > div { height: 100%; border-radius: inherit; background: var(--crm-brand); }
 .crm-track > div[data-complete='true'] { background: var(--crm-ok); }
+
+}

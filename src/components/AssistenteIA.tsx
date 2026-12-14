@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Bot, X, Send, Check, Ban, KeyRound, Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { apiFetch } from '../services/apiClient';
+import { useTelaMinima } from './crm/useTelaMinima';
 
 interface Mensagem { role: 'user' | 'model'; texto: string; }
 interface Acao { tipo: string; descricao: string; token: string; estado?: 'pendente' | 'feito' | 'cancelado' | 'erro'; erro?: string; }
@@ -22,6 +23,9 @@ export function AssistenteIA() {
   const [texto, setTexto] = useState('');
   const [enviando, setEnviando] = useState(false);
   const fimRef = useRef<HTMLDivElement>(null);
+  // Tablet/PC (>= 768px) usa o visual novo do CRM; no celular fica exatamente o visual antigo.
+  const novo = useTelaMinima(768);
+  const k = (antigo: string, visualNovo: string) => (novo ? visualNovo : antigo);
 
   useEffect(() => {
     if (aberto && configurado === null) {
@@ -83,7 +87,7 @@ export function AssistenteIA() {
       {!aberto && (
         <button
           onClick={() => setAberto(true)}
-          className="fixed bottom-5 right-5 z-[90] flex items-center gap-2 bg-[#ff6b00] text-white px-4 py-3 border-4 border-black shadow-[4px_4px_0_#000] font-black text-xs uppercase hover:translate-y-0.5 transition-transform"
+          className={k("fixed bottom-5 right-5 z-[90] flex items-center gap-2 bg-[#ff6b00] text-white px-4 py-3 border-4 border-black shadow-[4px_4px_0_#000] font-black text-xs uppercase hover:translate-y-0.5 transition-transform", "crm-btn fixed bottom-6 right-6 z-[90] !min-h-[52px] !px-5 shadow-[0_12px_30px_-10px_rgb(33_22_15/55%)]")}
           title="Assistente de IA"
         >
           <Bot className="w-5 h-5" /> Assistente
@@ -91,66 +95,68 @@ export function AssistenteIA() {
       )}
 
       {aberto && (
-        <div className="fixed bottom-4 right-4 left-4 md:left-auto z-[95] md:w-[400px] h-[70vh] max-h-[620px] flex flex-col bg-[#fff8f6] border-4 border-black shadow-[8px_8px_0_#000] font-['Space_Mono']">
-          <div className="flex items-center justify-between px-4 py-3 bg-[#261812] border-b-4 border-black">
+        <div className={k("fixed bottom-4 right-4 left-4 md:left-auto z-[95] md:w-[400px] h-[70vh] max-h-[620px] flex flex-col bg-[#fff8f6] border-4 border-black shadow-[8px_8px_0_#000] font-['Space_Mono']", "fixed bottom-6 right-6 z-[95] w-[420px] h-[72vh] max-h-[660px] flex flex-col overflow-hidden rounded-[22px] bg-[var(--crm-surface)] text-[var(--crm-ink)] border border-[var(--crm-line)] shadow-[0_30px_80px_-20px_rgb(0_0_0/45%)]")}>
+          <div className={k("flex items-center justify-between px-4 py-3 bg-[#261812] border-b-4 border-black", "flex items-center justify-between pl-5 pr-2 py-2 bg-[var(--crm-dark)]")}>
             <div className="flex items-center gap-2 text-white">
-              <Bot className="w-5 h-5 text-[#ff6b00]" />
-              <span className="font-black text-xs uppercase tracking-widest">Assistente Acorde</span>
+              <Bot className={k("w-5 h-5 text-[#ff6b00]", "w-5 h-5 text-[var(--crm-peach)]")} />
+              <span className={k("font-black text-xs uppercase tracking-widest", "font-extrabold text-[15px] font-[family-name:var(--crm-display)]")}>Assistente Acorde</span>
             </div>
-            <button onClick={() => setAberto(false)} className="text-white" title="Fechar"><X className="w-5 h-5" /></button>
+            <button onClick={() => setAberto(false)} className={k("text-white", "w-11 h-11 rounded-full grid place-items-center text-white hover:bg-white/10")} title="Fechar"><X className="w-5 h-5" /></button>
           </div>
 
           {configurado === false ? (
-            <div className="p-4 space-y-3 overflow-y-auto">
-              <p className="font-black text-xs uppercase">Ativar assistente (gratuito)</p>
-              <ol className="list-decimal pl-5 text-[10px] font-bold space-y-1">
+            <div className={k("p-4 space-y-3 overflow-y-auto", "p-5 space-y-3 overflow-y-auto text-sm")}>
+              <p className={k("font-black text-xs uppercase", "font-extrabold text-base")}>Ativar assistente (gratuito)</p>
+              <ol className={k("list-decimal pl-5 text-[10px] font-bold space-y-1", "list-decimal pl-5 text-sm space-y-1")}>
                 <li>Entre em <b>aistudio.google.com/apikey</b> com a conta Google da escola.</li>
                 <li>Clique em <b>Create API key</b> e copie a chave (começa com AIza).</li>
                 <li>Cole abaixo e salve.</li>
               </ol>
-              <p className="text-[9px] font-bold text-[#8e7164]">Na camada gratuita o Google pode usar as conversas para melhorar os modelos. O assistente só envia nomes, datas e valores (nunca CPF ou endereço).</p>
-              <input value={chave} onChange={(e) => setChave(e.target.value)} type="password" placeholder="AIza..." className="w-full border-2 border-black p-2 text-xs font-bold" />
-              <button onClick={salvarChave} disabled={!chave} className="w-full bg-black text-white py-2 font-black text-xs uppercase flex items-center justify-center gap-2 disabled:opacity-40">
+              <p className={k("text-[9px] font-bold text-[#8e7164]", "text-xs text-[var(--crm-muted)]")}>Na camada gratuita o Google pode usar as conversas para melhorar os modelos. O assistente só envia nomes, datas e valores (nunca CPF ou endereço).</p>
+              <input value={chave} onChange={(e) => setChave(e.target.value)} type="password" placeholder="AIza..." className={k("w-full border-2 border-black p-2 text-xs font-bold", "crm-input")} />
+              <button onClick={salvarChave} disabled={!chave} className={k("w-full bg-black text-white py-2 font-black text-xs uppercase flex items-center justify-center gap-2 disabled:opacity-40", "crm-btn w-full")}>
                 <KeyRound className="w-4 h-4" /> Salvar chave
               </button>
             </div>
           ) : (
             <>
-              <div className="flex-1 overflow-y-auto p-3 space-y-3">
+              <div className={k("flex-1 overflow-y-auto p-3 space-y-3", "flex-1 overflow-y-auto p-4 space-y-3 bg-[var(--crm-bg)]")}>
                 {mensagens.length === 0 && (
                   <div className="space-y-2">
-                    <p className="text-[10px] font-bold text-[#8e7164]">Peça em português. Toda alteração aparece para você confirmar antes.</p>
+                    <p className={k("text-[10px] font-bold text-[#8e7164]", "text-sm text-[var(--crm-muted)]")}>Peça em português. Toda alteração aparece para você confirmar antes.</p>
                     {SUGESTOES.map((s) => (
-                      <button key={s} onClick={() => setTexto(s)} className="block w-full text-left bg-white border-2 border-black p-2 text-[10px] font-bold hover:bg-[#ffeae1]">{s}</button>
+                      <button key={s} onClick={() => setTexto(s)} className={k("block w-full text-left bg-white border-2 border-black p-2 text-[10px] font-bold hover:bg-[#ffeae1]", "block w-full text-left min-h-[44px] rounded-[12px] bg-[var(--crm-surface)] border border-[var(--crm-line)] px-3 py-2 text-sm hover:border-[var(--crm-orange)] hover:bg-[var(--crm-orange-soft)]")}>{s}</button>
                     ))}
                   </div>
                 )}
                 {mensagens.map((m, idx) => (
                   <div key={idx}>
-                    <div className={`max-w-[90%] p-2 border-2 border-black text-xs whitespace-pre-line ${m.role === 'user' ? 'ml-auto bg-[#ff6b00] text-white' : 'bg-white text-black'}`}>{m.texto}</div>
+                    <div className={novo
+                      ? `max-w-[88%] px-3.5 py-2.5 text-sm whitespace-pre-line rounded-[16px] ${m.role === 'user' ? 'ml-auto bg-[var(--crm-ember)] text-white rounded-br-[6px]' : 'bg-[var(--crm-surface)] text-[var(--crm-ink)] border border-[var(--crm-line)] rounded-bl-[6px]'}`
+                      : `max-w-[90%] p-2 border-2 border-black text-xs whitespace-pre-line ${m.role === 'user' ? 'ml-auto bg-[#ff6b00] text-white' : 'bg-white text-black'}`}>{m.texto}</div>
                     {m.role === 'model' && (acoes[idx] || []).map((a, i) => (
-                      <div key={a.token} className="mt-2 border-4 border-black bg-yellow-50 p-2">
-                        <p className="text-[10px] font-black uppercase mb-1">Confirmar ação?</p>
-                        <p className="text-xs font-bold">{a.descricao}</p>
+                      <div key={a.token} className={k("mt-2 border-4 border-black bg-yellow-50 p-2", "mt-2 rounded-[14px] border border-[var(--crm-line)] bg-[var(--crm-yellow-soft)] p-3")}>
+                        <p className={k("text-[10px] font-black uppercase mb-1", "text-xs font-bold text-[var(--crm-yellow)] mb-1")}>Confirmar ação?</p>
+                        <p className={k("text-xs font-bold", "text-sm font-semibold")}>{a.descricao}</p>
                         {a.estado === 'pendente' && (
                           <div className="flex gap-2 mt-2">
-                            <button onClick={() => confirmar(idx, i)} className="flex-1 bg-emerald-600 text-white py-1.5 font-black text-[10px] uppercase border-2 border-black flex items-center justify-center gap-1"><Check className="w-3 h-3" /> Confirmar</button>
-                            <button onClick={() => atualizarAcao(idx, i, { estado: 'cancelado' })} className="flex-1 bg-white py-1.5 font-black text-[10px] uppercase border-2 border-black flex items-center justify-center gap-1"><Ban className="w-3 h-3" /> Cancelar</button>
+                            <button onClick={() => confirmar(idx, i)} className={k("flex-1 bg-emerald-600 text-white py-1.5 font-black text-[10px] uppercase border-2 border-black flex items-center justify-center gap-1", "crm-btn crm-btn-sm flex-1 !min-h-[44px] !bg-[var(--crm-green)]")}><Check className="w-3 h-3" /> Confirmar</button>
+                            <button onClick={() => atualizarAcao(idx, i, { estado: 'cancelado' })} className={k("flex-1 bg-white py-1.5 font-black text-[10px] uppercase border-2 border-black flex items-center justify-center gap-1", "crm-btn crm-btn-ghost crm-btn-sm flex-1 !min-h-[44px] bg-[var(--crm-surface)]")}><Ban className="w-3 h-3" /> Cancelar</button>
                           </div>
                         )}
-                        {a.estado === 'feito' && <p className="text-[10px] font-black text-emerald-700 mt-1">✅ Feito</p>}
-                        {a.estado === 'cancelado' && <p className="text-[10px] font-black text-[#8e7164] mt-1">Cancelado</p>}
-                        {a.estado === 'erro' && <p className="text-[10px] font-black text-red-700 mt-1">Erro: {a.erro}</p>}
+                        {a.estado === 'feito' && <p className={k("text-[10px] font-black text-emerald-700 mt-1", "text-sm font-bold text-[var(--crm-green)] mt-1")}>✅ Feito</p>}
+                        {a.estado === 'cancelado' && <p className={k("text-[10px] font-black text-[#8e7164] mt-1", "text-sm text-[var(--crm-muted)] mt-1")}>Cancelado</p>}
+                        {a.estado === 'erro' && <p className={k("text-[10px] font-black text-red-700 mt-1", "text-sm font-bold text-[var(--crm-red)] mt-1")}>Erro: {a.erro}</p>}
                       </div>
                     ))}
                   </div>
                 ))}
-                {enviando && <div className="flex items-center gap-2 text-[10px] font-black uppercase text-[#8e7164]"><Loader2 className="w-4 h-4 animate-spin" /> Pensando...</div>}
+                {enviando && <div className={k("flex items-center gap-2 text-[10px] font-black uppercase text-[#8e7164]", "flex items-center gap-2 text-sm text-[var(--crm-muted)]")}><Loader2 className="w-4 h-4 animate-spin" /> Pensando...</div>}
                 <div ref={fimRef} />
               </div>
-              <form onSubmit={(e) => { e.preventDefault(); enviar(); }} className="flex gap-2 p-3 border-t-4 border-black">
-                <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: dar baixa na mensalidade da Ana" className="flex-1 border-2 border-black p-2 text-xs font-bold outline-none focus:bg-[#ffeae1]" />
-                <button type="submit" disabled={enviando || !texto.trim()} className="bg-[#ff6b00] text-white px-3 border-2 border-black disabled:opacity-40" title="Enviar"><Send className="w-4 h-4" /></button>
+              <form onSubmit={(e) => { e.preventDefault(); enviar(); }} className={k("flex gap-2 p-3 border-t-4 border-black", "flex gap-2 p-3 border-t border-[var(--crm-line)] bg-[var(--crm-surface)]")}>
+                <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ex.: dar baixa na mensalidade da Ana" className={k("flex-1 border-2 border-black p-2 text-xs font-bold outline-none focus:bg-[#ffeae1]", "crm-input flex-1 !rounded-full")} />
+                <button type="submit" disabled={enviando || !texto.trim()} className={k("bg-[#ff6b00] text-white px-3 border-2 border-black disabled:opacity-40", "crm-btn crm-btn-icon shrink-0")} title="Enviar"><Send className="w-4 h-4" /></button>
               </form>
             </>
           )}

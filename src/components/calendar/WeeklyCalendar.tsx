@@ -47,16 +47,21 @@ import {
 import { restrictToWindowEdges, snapCenterToCursor } from '@dnd-kit/modifiers';
 import { motion, AnimatePresence } from 'motion/react';
 import { toast } from 'sonner';
+import { statusAula, estiloBlocoAula, ehExperimental } from '../crm/agendaStatus';
 
 interface WeeklyCalendarProps {
   onSelectSlot?: (data: string, horario: string, sala_id?: number) => void;
   mode?: 'view' | 'select';
   selectedSlot?: { data: string, horario: string, sala_id?: number };
+  /** Visual novo do CRM (creme/café, cantos arredondados). Passe true só no tablet/PC
+   *  (ex.: com useTelaGrande() de src/components/crm/useTelaGrande): o celular deve ficar no visual antigo. */
+  visualNovo?: boolean;
 }
 
 const HORARIOS = Array.from({ length: 15 }, (_, i) => `${(i + 8).toString().padStart(2, '0')}:00`);
 
-export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarProps) {
+export function WeeklyCalendar({ onSelectSlot, selectedSlot, visualNovo }: WeeklyCalendarProps) {
+  const n = !!visualNovo;
   const navigate = useNavigate();
   const [currentDate, setCurrentDate] = useState(new Date());
   const [agenda, setAgenda] = useState<any[]>([]);
@@ -201,31 +206,37 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
   };
 
   return (
-    <div className="flex flex-col h-full bg-[#1a0f0a] border-4 border-black overflow-hidden shadow-[8px_8px_0_#000]">
-      <div className="p-4 border-b-4 border-black bg-[#feccba] flex items-center justify-between gap-4">
+    <div className={n ? 'flex flex-col h-full overflow-hidden rounded-[18px] border border-[var(--crm-line)] bg-[var(--crm-surface)] text-[var(--crm-ink)]' : 'flex flex-col h-full bg-[#1a0f0a] border-4 border-black overflow-hidden shadow-[8px_8px_0_#000]'}>
+      <div className={n ? 'p-3 border-b border-[var(--crm-line)] bg-[var(--crm-surface)] flex flex-wrap items-center justify-between gap-3' : 'p-4 border-b-4 border-black bg-[#feccba] flex items-center justify-between gap-4'}>
         <div className="flex items-center gap-4">
-          <div className="flex bg-black/10 p-1 border-2 border-black shadow-[2px_2px_0_#000]">
-            <NavButton id="prev-day" onClick={() => setCurrentDate(filterType === 'professor' ? addDays(currentDate, -1) : subWeeks(currentDate, 1))}>
-              <ChevronLeft className="w-5 h-5 text-black" />
+          <div className={n ? 'flex items-center rounded-full border border-[var(--crm-line)] p-1' : 'flex bg-black/10 p-1 border-2 border-black shadow-[2px_2px_0_#000]'}>
+            <NavButton n={n} id="prev-day" onClick={() => setCurrentDate(filterType === 'professor' ? addDays(currentDate, -1) : subWeeks(currentDate, 1))}>
+              <ChevronLeft className={n ? 'w-5 h-5' : 'w-5 h-5 text-black'} />
             </NavButton>
             <div className="px-6 flex flex-col items-center justify-center min-w-[200px]">
-              <span className="text-xs font-black text-black uppercase italic italic tracking-tighter">
+              <span className={n ? 'text-sm font-bold capitalize' : 'text-xs font-black text-black uppercase italic italic tracking-tighter'}>
                 {filterType === 'professor' 
                   ? format(currentDate, "EEEE, dd 'de' MMM", { locale: ptBR })
                   : `${format(weekDays[0], "dd 'de' MMM", { locale: ptBR })} - ${format(weekDays[5], "dd 'de' MMM", { locale: ptBR })}`
                 }
               </span>
             </div>
-            <NavButton id="next-day" onClick={() => setCurrentDate(filterType === 'professor' ? addDays(currentDate, 1) : addWeeks(currentDate, 1))}>
-              <ChevronRight className="w-5 h-5 text-black" />
+            <NavButton n={n} id="next-day" onClick={() => setCurrentDate(filterType === 'professor' ? addDays(currentDate, 1) : addWeeks(currentDate, 1))}>
+              <ChevronRight className={n ? 'w-5 h-5' : 'w-5 h-5 text-black'} />
             </NavButton>
           </div>
-          <button onClick={() => setCurrentDate(new Date())} className="px-5 py-2.5 bg-black text-white border-2 border-white text-[10px] font-black uppercase italic italic shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all">
-            HOJE
+          <button onClick={() => setCurrentDate(new Date())} className={n ? 'crm-btn crm-btn-ghost crm-btn-sm' : 'px-5 py-2.5 bg-black text-white border-2 border-white text-[10px] font-black uppercase italic italic shadow-[4px_4px_0_#000] active:translate-y-1 active:shadow-none transition-all'}>
+            {n ? 'Hoje' : 'HOJE'}
           </button>
         </div>
 
         <div className="flex items-center gap-4">
+          {n ? (
+            <div className="crm-filters" role="group">
+              <button type="button" className="crm-filter" aria-pressed={filterType === 'professor'} onClick={() => setFilterType('professor')}><Users className="w-4 h-4" /> Por professor</button>
+              <button type="button" className="crm-filter" aria-pressed={filterType === 'sala'} onClick={() => setFilterType('sala')}><CalendarIcon className="w-4 h-4" /> Por sala (semana)</button>
+            </div>
+          ) : (
           <div className="flex bg-black/5 p-1 border-2 border-black shadow-[2px_2px_0_#000]">
              <button onClick={() => setFilterType('professor')} className={`px-4 py-2 text-[10px] font-black uppercase transition-all ${filterType === 'professor' ? 'bg-[#ff6b00] text-white shadow-inner' : 'text-[#8e7164]'}`}>
                <Users className="w-4 h-4 inline mr-2" /> PROF
@@ -234,9 +245,10 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
                <CalendarIcon className="w-4 h-4 inline mr-2" /> SALAS
              </button>
           </div>
+          )}
           {filterType === 'sala' && (
-            <select className="px-4 py-2 bg-white border-4 border-black text-[10px] font-black uppercase italic italic focus:ring-0 outline-none shadow-[4px_4px_0_#000]" value={filterId} onChange={(e) => setFilterId(e.target.value)}>
-              <option value="all">TODAS</option>
+            <select className={n ? 'crm-select' : 'px-4 py-2 bg-white border-4 border-black text-[10px] font-black uppercase italic italic focus:ring-0 outline-none shadow-[4px_4px_0_#000]'} style={n ? { width: 'auto', minWidth: 160 } : undefined} value={filterId} onChange={(e) => setFilterId(e.target.value)}>
+              <option value="all">{n ? 'Todas as salas' : 'TODAS'}</option>
               {salas.map(s => <option key={s.id} value={s.id}>{s.nome}</option>)}
             </select>
           )}
@@ -244,18 +256,18 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
       </div>
 
       <DndContext onDragStart={({active}) => setActiveId(active.id as string)} onDragEnd={handleDragEnd} onDragOver={handleDragOver} sensors={sensors} collisionDetection={pointerWithin}>
-        <div className="flex-1 overflow-auto bg-[#fff8f6] custom-scrollbar pb-32">
+        <div className={n ? 'flex-1 overflow-auto bg-[var(--crm-surface)] pb-32' : 'flex-1 overflow-auto bg-[#fff8f6] custom-scrollbar pb-32'}>
           {filterType === 'professor' ? (
             <div className="min-w-max">
-              <div className="flex sticky top-0 bg-[#feccba] z-20 border-b-4 border-black">
-                <div className="w-[140px] min-w-[140px] h-10 border-r-4 border-black sticky left-0 bg-[#feccba] z-30 flex items-center justify-center">
-                  <span className="text-[9px] font-black text-black uppercase tracking-widest italic italic">PROFESSORES</span>
+              <div className={n ? 'flex sticky top-0 bg-[var(--crm-surface-2)] z-20 border-b border-[var(--crm-line)]' : 'flex sticky top-0 bg-[#feccba] z-20 border-b-4 border-black'}>
+                <div className={n ? 'w-[140px] min-w-[140px] h-10 border-r border-[var(--crm-line)] sticky left-0 bg-[var(--crm-surface-2)] z-30 flex items-center px-3' : 'w-[140px] min-w-[140px] h-10 border-r-4 border-black sticky left-0 bg-[#feccba] z-30 flex items-center justify-center'}>
+                  <span className={n ? 'text-[11px] font-extrabold text-[var(--crm-muted)] uppercase tracking-wider' : 'text-[9px] font-black text-black uppercase tracking-widest italic italic'}>{n ? 'Professor' : 'PROFESSORES'}</span>
                 </div>
-                {HORARIOS.map(time => (<div key={time} className="flex-1 min-w-[70px] h-10 border-r-2 border-black/10 flex items-center justify-center"><span className="text-[10px] font-black text-black">{time}</span></div>))}
+                {HORARIOS.map(time => (<div key={time} className={n ? 'flex-1 min-w-[90px] h-10 border-r border-[var(--crm-line)] flex items-center justify-center' : 'flex-1 min-w-[70px] h-10 border-r-2 border-black/10 flex items-center justify-center'}><span className={n ? 'text-[12px] font-bold text-[var(--crm-muted)]' : 'text-[10px] font-black text-black'}>{time}</span></div>))}
               </div>
               {professores.map(prof => (
-                <div key={prof.id} className="flex border-b-2 border-black/5 last:border-b-0">
-                  <div className="w-[140px] min-w-[140px] h-20 border-r-4 border-black bg-[#ffeae1] sticky left-0 z-10 flex items-center px-4 shadow-[4px_0_8px_-2px_rgba(0,0,0,0.1)]"><span className="text-[10px] font-black text-black leading-tight uppercase italic italic">{prof.nome}</span></div>
+                <div key={prof.id} className={n ? 'flex border-b border-[var(--crm-line)] last:border-b-0' : 'flex border-b-2 border-black/5 last:border-b-0'}>
+                  <div className={n ? 'w-[140px] min-w-[140px] min-h-20 border-r border-[var(--crm-line)] bg-[var(--crm-surface-2)] sticky left-0 z-10 flex items-center gap-2 px-3' : 'w-[140px] min-w-[140px] h-20 border-r-4 border-black bg-[#ffeae1] sticky left-0 z-10 flex items-center px-4 shadow-[4px_0_8px_-2px_rgba(0,0,0,0.1)]'}>{n && <span className="w-3 h-3 rounded-full shrink-0" style={{ background: prof.cor_agenda || 'var(--crm-orange)' }} />}<span className={n ? 'text-[13px] font-bold leading-tight' : 'text-[10px] font-black text-black leading-tight uppercase italic italic'}>{prof.nome}</span></div>
                   {HORARIOS.map(time => {
                     const dayStr = format(currentDate, 'yyyy-MM-dd');
                     const hourPrefix = time.substring(0, 2);
@@ -266,9 +278,9 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
                       return d === dayStr && (h === time || aHourPrefix === hourPrefix) && String(a.professor_id) === String(prof.id);
                     });
                     return (
-                      <div key={`${prof.id}-${time}`} className="flex-1 min-w-[70px] border-r-2 border-black/5 relative">
-                        <CalendarSlot id={`prof|${prof.id}|${time}:00`} isOccupied={lessons.length > 0} isSelected={selectedSlot?.data === dayStr && selectedSlot?.horario?.startsWith(time)} onSelect={() => onSelectSlot?.(dayStr, `${time}:00`)}>
-                          {lessons.map(lesson => <DraggableLesson key={lesson.id} lesson={lesson} onCancel={() => handleCancel(lesson.id)} isOpen={menuLessonId === lesson.id} onOpenMenu={() => setMenuLessonId(lesson.id)} onCloseMenu={() => setMenuLessonId(null)} refresh={fetchCalendarData} />)}
+                      <div key={`${prof.id}-${time}`} className={n ? 'flex-1 min-w-[90px] border-r border-[var(--crm-line)] relative' : 'flex-1 min-w-[70px] border-r-2 border-black/5 relative'}>
+                        <CalendarSlot n={n} id={`prof|${prof.id}|${time}:00`} isOccupied={lessons.length > 0} isSelected={selectedSlot?.data === dayStr && selectedSlot?.horario?.startsWith(time)} onSelect={() => onSelectSlot?.(dayStr, `${time}:00`)}>
+                          {lessons.map(lesson => <DraggableLesson n={n} key={lesson.id} lesson={lesson} onCancel={() => handleCancel(lesson.id)} isOpen={menuLessonId === lesson.id} onOpenMenu={() => setMenuLessonId(lesson.id)} onCloseMenu={() => setMenuLessonId(null)} refresh={fetchCalendarData} />)}
                         </CalendarSlot>
                       </div>
                     );
@@ -278,16 +290,18 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
             </div>
           ) : (
             <div className="grid grid-cols-[100px_repeat(6,1fr)] min-w-[900px]">
-              <div className="h-12 border-b-4 border-r-4 border-black sticky top-0 bg-[#feccba] z-20"></div>
+              <div className={n ? 'h-12 border-b border-r border-[var(--crm-line)] sticky top-0 bg-[var(--crm-surface-2)] z-20' : 'h-12 border-b-4 border-r-4 border-black sticky top-0 bg-[#feccba] z-20'}></div>
               {weekDays.map((day, i) => (
-                <div key={i} className={`h-12 border-b-4 border-r-2 border-black/10 sticky top-0 bg-[#feccba] z-20 flex flex-col items-center justify-center ${isSameDay(day, new Date()) ? 'bg-[#ff6b00]/10' : ''}`}>
-                  <span className="text-[9px] font-black text-black uppercase tracking-widest italic italic">{format(day, 'eee', { locale: ptBR })}</span>
-                  <span className="text-sm font-black">{format(day, 'dd')}</span>
+                <div key={i} className={n
+                  ? `h-12 border-b border-r border-[var(--crm-line)] sticky top-0 z-20 flex flex-col items-center justify-center ${isSameDay(day, new Date()) ? 'bg-[var(--crm-ink)] text-[#f9f2e6]' : 'bg-[var(--crm-surface-2)]'}`
+                  : `h-12 border-b-4 border-r-2 border-black/10 sticky top-0 bg-[#feccba] z-20 flex flex-col items-center justify-center ${isSameDay(day, new Date()) ? 'bg-[#ff6b00]/10' : ''}`}>
+                  <span className={n ? 'text-[11px] font-bold capitalize opacity-80' : 'text-[9px] font-black text-black uppercase tracking-widest italic italic'}>{format(day, 'eee', { locale: ptBR })}</span>
+                  <span className={n ? 'text-sm font-extrabold' : 'text-sm font-black'}>{format(day, 'dd')}</span>
                 </div>
               ))}
               {HORARIOS.map((time) => (
                 <React.Fragment key={time}>
-                  <div className="h-[70px] border-b-2 border-r-4 border-black flex items-center justify-center bg-[#ffeae1] sticky left-0 z-10"><span className="text-[10px] font-black text-black">{time}</span></div>
+                  <div className={n ? 'h-[70px] border-b border-r border-[var(--crm-line)] flex items-center justify-center bg-[var(--crm-surface-2)] sticky left-0 z-10' : 'h-[70px] border-b-2 border-r-4 border-black flex items-center justify-center bg-[#ffeae1] sticky left-0 z-10'}><span className={n ? 'text-[12px] font-bold text-[var(--crm-muted)]' : 'text-[10px] font-black text-black'}>{time}</span></div>
                   {weekDays.map((day, i) => {
                     const dayStr = day.toISOString().split('T')[0];
                     const hourPrefix = time.substring(0, 2);
@@ -298,9 +312,9 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
                       return d === dayStr && (h === time || aHourPrefix === hourPrefix) && (filterId === 'all' || String(a.sala_id) === String(filterId));
                     });
                     return (
-                      <div key={`${i}-${time}`} className="border-b-2 border-r-2 border-black/5">
-                        <CalendarSlot key={`${i}-${time}`} id={`sala|${i}|${time}:00`} isOccupied={lessons.length > 0} isSelected={selectedSlot?.data === dayStr && selectedSlot?.horario?.startsWith(time)} onSelect={() => onSelectSlot?.(dayStr, `${time}:00`, filterId !== 'all' ? Number(filterId) : undefined)}>
-                          {lessons.map(lesson => <DraggableLesson key={lesson.id} lesson={lesson} onCancel={() => handleCancel(lesson.id)} isOpen={menuLessonId === lesson.id} onOpenMenu={() => setMenuLessonId(lesson.id)} onCloseMenu={() => setMenuLessonId(null)} refresh={fetchCalendarData} />)}
+                      <div key={`${i}-${time}`} className={n ? 'border-b border-r border-[var(--crm-line)]' : 'border-b-2 border-r-2 border-black/5'}>
+                        <CalendarSlot n={n} key={`${i}-${time}`} id={`sala|${i}|${time}:00`} isOccupied={lessons.length > 0} isSelected={selectedSlot?.data === dayStr && selectedSlot?.horario?.startsWith(time)} onSelect={() => onSelectSlot?.(dayStr, `${time}:00`, filterId !== 'all' ? Number(filterId) : undefined)}>
+                          {lessons.map(lesson => <DraggableLesson n={n} key={lesson.id} lesson={lesson} onCancel={() => handleCancel(lesson.id)} isOpen={menuLessonId === lesson.id} onOpenMenu={() => setMenuLessonId(lesson.id)} onCloseMenu={() => setMenuLessonId(null)} refresh={fetchCalendarData} />)}
                         </CalendarSlot>
                       </div>
                     );
@@ -314,12 +328,29 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
            {activeId ? (() => {
              const lesson = agenda.find(a => a.id === activeId);
              if (!lesson) return null;
+             if (n) return <div className="px-3 py-2 rounded-xl text-[13px] font-bold shadow-lg cursor-grabbing" style={estiloBlocoAula(lesson)}><p>{lesson.nome}</p></div>;
              return <div className="p-3 border-4 border-black text-[9px] font-black uppercase italic italic bg-[#ff6b00] text-white shadow-[8px_8px_0_#000] scale-110 cursor-grabbing"><p>{lesson.nome}</p></div>;
            })() : null}
         </DragOverlay>
       </DndContext>
 
-      {dragConfirmation && (
+      {dragConfirmation && n && (
+        <div className="crm-modal-backdrop" style={{ zIndex: 100 }} onClick={() => setDragConfirmation(null)}>
+          <div className="crm-modal" style={{ width: 'min(100%, 420px)' }} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
+            <div className="crm-modal-head"><h2 className="crm-card-title">Mudar a aula de horário?</h2></div>
+            <div className="crm-modal-body">
+              <p style={{ color: 'var(--crm-muted)' }}>
+                Mover para <strong style={{ color: 'var(--crm-ink)' }}>{format(parseISO(dragConfirmation.newDate), 'dd/MM/yyyy')}</strong> às <strong style={{ color: 'var(--crm-ink)' }}>{dragConfirmation.newTime.substring(0, 5)}</strong>.
+              </p>
+            </div>
+            <div className="crm-modal-foot">
+              <button type="button" className="crm-btn crm-btn-ghost" onClick={() => setDragConfirmation(null)}>Cancelar</button>
+              <button type="button" className="crm-btn" onClick={confirmDragDrop}>Confirmar</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {dragConfirmation && !n && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm">
           <div className="bg-[#fff8f6] border-8 border-black p-8 shadow-[12px_12px_0_#000] w-full max-w-sm relative" onClick={e => e.stopPropagation()}>
             <h3 className="text-xl font-black text-black mb-2 uppercase italic italic tracking-tighter">ALTERAR_SESSÃO?</h3>
@@ -338,17 +369,19 @@ export function WeeklyCalendar({ onSelectSlot, selectedSlot }: WeeklyCalendarPro
   );
 }
 
-function NavButton({ id, onClick, children }: any) {
+function NavButton({ id, onClick, children, n }: any) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  if (n) return <button ref={setNodeRef} onClick={onClick} className={`w-11 h-11 rounded-full grid place-items-center transition-colors ${isOver ? 'bg-[var(--crm-orange-soft)]' : 'hover:bg-[var(--crm-surface-2)]'}`}>{children}</button>;
   return <button ref={setNodeRef} onClick={onClick} className={`p-2 transition-all ${isOver ? 'bg-[#ff6b00] shadow-inner' : 'hover:bg-black/10'}`}>{children}</button>;
 }
 
-function CalendarSlot({ id, children, isOccupied, isSelected, onSelect }: any) {
+function CalendarSlot({ id, children, isOccupied, isSelected, onSelect, n }: any) {
   const { setNodeRef, isOver } = useDroppable({ id });
+  if (n) return <div ref={setNodeRef} onClick={onSelect} className={`min-h-[64px] relative transition-colors cursor-pointer p-1 flex flex-col gap-1 ${isOver ? 'bg-[var(--crm-orange-soft)]' : isSelected ? 'bg-[var(--crm-orange-soft)] outline outline-2 outline-[var(--crm-orange)] -outline-offset-2' : isOccupied ? '' : 'hover:bg-[var(--crm-surface-2)]'}`}>{children}</div>;
   return <div ref={setNodeRef} onClick={onSelect} className={`min-h-[64px] relative transition-all cursor-pointer p-1 ${isOver ? 'bg-[#ff6b00]/20' : isSelected ? 'bg-[#ff6b00]/10' : isOccupied ? 'bg-black/5' : ''}`}>{children}</div>;
 }
 
-function DraggableLesson({ lesson, onCancel, isOpen, onOpenMenu, onCloseMenu, refresh }: any) {
+function DraggableLesson({ lesson, onCancel, isOpen, onOpenMenu, onCloseMenu, refresh, n }: any) {
   const navigate = useNavigate();
   const { attributes, listeners, setNodeRef } = useDraggable({ id: lesson.id, disabled: isOpen });
   const [isRescheduling, setIsRescheduling] = useState(false);
@@ -420,6 +453,59 @@ function DraggableLesson({ lesson, onCancel, isOpen, onOpenMenu, onCloseMenu, re
     statusBadge = '✨ EXP';
   }
 
+  if (n) {
+    const st = statusAula(lesson);
+    return (
+      <div className={`relative w-full ${isOpen ? 'z-[60]' : 'z-10'}`}>
+        <div
+          ref={setNodeRef}
+          {...listeners}
+          {...attributes}
+          onClick={(e) => { e.stopPropagation(); onOpenMenu(); }}
+          className="w-full rounded-lg px-2 py-1.5 cursor-pointer transition-[filter] hover:brightness-95"
+          style={{ ...estiloBlocoAula(lesson), minHeight: 44 }}
+          title={`${lesson.nome || ''} · ${st.rotulo}`}
+        >
+          <div className={`text-[12px] font-bold leading-tight truncate ${isCancelada ? 'line-through opacity-70' : ''}`}>{lesson.nome}</div>
+          <div className="text-[11px] font-bold truncate" style={{ color: `var(--crm-${st.cor})` }}>{ehExperimental(lesson) && st.cor === 'orange' ? 'Experimental' : st.rotulo}</div>
+        </div>
+
+        {isOpen && (
+          <>
+            <div className="fixed inset-0 z-50" onClick={(e) => { e.stopPropagation(); onCloseMenu(); }} />
+            <div className="absolute z-[60] mt-2 w-60 rounded-2xl border border-[var(--crm-line)] bg-[var(--crm-surface)] p-1.5 shadow-xl" onClick={e => e.stopPropagation()}>
+              <p className="px-3 py-2 text-[13px] font-bold truncate">{lesson.nome}</p>
+              <MenuNovo icon={Check} label="Aula realizada" onClick={() => handleAttendance('realizada')} cor="green" />
+              <MenuNovo icon={XCircle} label="Aluno faltou" onClick={() => handleAttendance('falta_aluno')} cor="red" />
+              <MenuNovo icon={Clock} label="Mandar para reposição" onClick={() => handleAttendance('a_repor')} cor="blue" />
+              <MenuNovo icon={DollarSign} label="Registrar pagamento" onClick={handlePayment} />
+              <MenuNovo icon={User} label="Abrir perfil" onClick={() => { if (lesson.type === 'regular') navigate(`/alunos/${lesson.aluno_id}`); else navigate('/atendimento'); }} />
+              <MenuNovo icon={Edit2} label="Remarcar" onClick={() => setIsRescheduling(true)} />
+              <div className="h-px bg-[var(--crm-line)] my-1" />
+              <MenuNovo icon={Trash2} label="Excluir" onClick={() => { if (confirm('Excluir esta aula?')) onCancel(); onCloseMenu(); }} cor="red" />
+            </div>
+          </>
+        )}
+
+        {isRescheduling && (
+          <div className="crm-modal-backdrop" style={{ zIndex: 100 }} onClick={() => setIsRescheduling(false)}>
+            <div className="crm-modal" style={{ width: 'min(100%, 420px)' }} onClick={e => e.stopPropagation()} role="dialog" aria-modal="true">
+              <div className="crm-modal-head"><h2 className="crm-card-title">Remarcar aula</h2></div>
+              <div className="crm-modal-body">
+                <label><span className="crm-label">Nova data</span><input type="date" value={newDate} onChange={e => setNewDate(e.target.value)} className="crm-input" /></label>
+                <label><span className="crm-label">Novo horário</span><input type="time" value={newTime} onChange={e => setNewTime(e.target.value)} className="crm-input" /></label>
+              </div>
+              <div className="crm-modal-foot">
+                <button type="button" className="crm-btn crm-btn-ghost" onClick={() => setIsRescheduling(false)}>Cancelar</button>
+                <button type="button" className="crm-btn" onClick={handleReschedule}>Salvar</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className={`relative w-full ${isOpen ? 'z-[60]' : 'z-10'}`}>
       <div 
@@ -483,6 +569,14 @@ function MenuAction({ icon: Icon, label, onClick, color }: any) {
   return (
     <button onClick={onClick} className={`w-full flex items-center gap-3 px-4 py-3 text-[9px] font-black uppercase tracking-widest transition-all ${color}`}>
       <Icon className="w-4 h-4" /> {label}
+    </button>
+  );
+}
+
+function MenuNovo({ icon: Icon, label, onClick, cor }: { icon: React.ElementType; label: string; onClick: () => void; cor?: 'green' | 'red' | 'blue' }) {
+  return (
+    <button type="button" onClick={onClick} className="w-full flex items-center gap-3 px-3 rounded-xl text-[14px] font-semibold text-left transition-colors hover:bg-[var(--crm-surface-2)]" style={{ minHeight: 44 }}>
+      <Icon className="w-4 h-4 shrink-0" style={{ color: cor ? `var(--crm-${cor})` : 'var(--crm-muted)' }} /> {label}
     </button>
   );
 }

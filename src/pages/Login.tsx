@@ -4,6 +4,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { ArrowLeft, ArrowRight, Eye, EyeOff, LockKeyhole, Mail, Music2 } from 'lucide-react';
 import '../styles/area-app.css';
+import './login-site.css';
 
 export default function Login() {
   const [email, setEmail] = useState('');
@@ -107,11 +108,11 @@ export default function Login() {
   };
 
   return (
-    <main className="login-page">
+    <main className="login-page login-site">
       <div className="login-decor login-decor-one" aria-hidden="true"><Music2 /></div>
       <div className="login-decor login-decor-two" aria-hidden="true"><Music2 /></div>
       <div className="login-layout">
-        <div className="login-brand"><img src="/logo-studio-acorde.png" alt="Studio Acorde" /><p>Seu espaço para aprender e viver música.</p></div>
+        <div className="login-brand"><img className="md:hidden" src="/logo-studio-acorde.png" alt="Studio Acorde" /><img className="hidden md:block" src="/site/marca-branca.webp" alt="Studio Acorde" /><p>Seu espaço para aprender e viver música.</p></div>
         <section className="login-card" aria-labelledby="login-title">
           <div className="login-card-heading"><span>Studio Acorde</span><h1 id="login-title">{step === 'setup' ? 'Crie sua senha' : step === 'password' ? 'Que bom ter você de volta!' : 'Entre no seu espaço'}</h1><p>{step === 'setup' ? 'Escolha uma senha para o seu primeiro acesso.' : step === 'password' ? 'Digite sua senha para continuar.' : 'Use seu e-mail para acessar suas aulas e atividades.'}</p></div>
           {abrirContrato && <div className="login-notice"><strong>Assinatura do contrato</strong><p>Entre com seu e-mail. No primeiro acesso, você cria uma senha e o contrato abre para assinatura.</p></div>}

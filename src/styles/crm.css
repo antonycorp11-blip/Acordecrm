@@ -1,0 +1,218 @@
+/* ============================================================
+   CRM do Studio Acorde — visual baseado no site (studioacorde.com)
+   Creme + tinta café + laranja brasa. Manrope nos títulos, DM Sans no texto.
+   Use as classes .crm-* e os componentes de src/components/crm/ui.tsx.
+   Guia: docs/crm-design.md
+   ============================================================ */
+
+/* Dentro da camada 'components' do Tailwind: classes utilitárias (hidden, md:hidden, w-full...) ganham das crm-*. */
+@layer components {
+@media (min-width: 768px) {
+.crm {
+  --crm-bg: #f6efe4;          /* fundo da página (creme) */
+  --crm-surface: #fffdf9;     /* cartões */
+  --crm-surface-2: #f1e8da;   /* faixas, cabeçalho de tabela, hover */
+  --crm-ink: #21160f;         /* texto principal */
+  --crm-muted: #6e5d4f;       /* texto secundário */
+  --crm-line: #e4d8c6;        /* bordas */
+  --crm-dark: #1a130e;        /* menu lateral */
+  --crm-orange: #c95800;      /* marca */
+  --crm-ember: #a84400;       /* botões principais */
+  --crm-peach: #ff9b54;       /* destaque no escuro */
+  --crm-orange-soft: #fbe3cf; /* fundo de destaque */
+  --crm-green: #2f7d4f;  --crm-green-soft: #dff0e3;
+  --crm-red: #b3261e;    --crm-red-soft: #f9dedc;
+  --crm-blue: #2d5f8a;   --crm-blue-soft: #dde9f4;
+  --crm-yellow: #8a6100; --crm-yellow-soft: #f8ebc4;
+  --crm-radius: 18px;
+  --crm-radius-sm: 12px;
+  --crm-shadow: 0 1px 2px rgb(33 22 15 / 6%), 0 6px 20px -8px rgb(33 22 15 / 14%);
+  --crm-display: 'Manrope', 'Arial Black', system-ui, sans-serif;
+  --crm-body: 'DM Sans', system-ui, sans-serif;
+
+}
+/* Celular (<768px) fica com o visual antigo por enquanto: o fundo/fonte novos só valem no tablet/PC */
+@media (min-width: 768px) {
+  .crm { background: var(--crm-bg); color: var(--crm-ink); font-family: var(--crm-body); -webkit-font-smoothing: antialiased; }
+}
+
+.crm :is(h1, h2, h3, h4) { font-family: var(--crm-display); letter-spacing: -0.02em; }
+
+/* ---------- Página ---------- */
+.crm-page {
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: clamp(16px, 2.6vw, 36px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(16px, 2vw, 24px);
+}
+
+.crm-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.crm-kicker {
+  display: flex; align-items: center; gap: 10px;
+  font-size: .72rem; font-weight: 800; letter-spacing: .15em; text-transform: uppercase;
+  color: var(--crm-orange); margin-bottom: 8px;
+}
+.crm-kicker::before { content: ''; width: 11px; height: 2px; background: currentColor; }
+.crm-title { font-size: clamp(1.7rem, 3vw, 2.5rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.04em; }
+.crm-subtitle { color: var(--crm-muted); font-size: .95rem; margin-top: 6px; }
+.crm-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+
+/* ---------- Cartões ---------- */
+.crm-card {
+  background: var(--crm-surface);
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  box-shadow: var(--crm-shadow);
+  padding: clamp(16px, 1.8vw, 24px);
+}
+.crm-card-flat { background: var(--crm-surface-2); border: 0; box-shadow: none; }
+.crm-card-dark { background: var(--crm-dark); color: #f9f2e6; border-color: transparent; }
+.crm-card-title { font-family: var(--crm-display); font-size: 1.05rem; font-weight: 800; display: flex; align-items: center; gap: 8px; }
+.crm-card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
+
+/* Número grande */
+.crm-stat-label { font-size: .78rem; font-weight: 700; color: var(--crm-muted); text-transform: uppercase; letter-spacing: .08em; }
+.crm-stat-value { font-family: var(--crm-display); font-size: clamp(1.8rem, 3vw, 2.6rem); font-weight: 800; letter-spacing: -0.04em; line-height: 1.05; margin-top: 6px; }
+.crm-stat-hint { font-size: .82rem; color: var(--crm-muted); margin-top: 4px; }
+
+/* Grades */
+.crm-grid { display: grid; gap: clamp(12px, 1.6vw, 20px); }
+.crm-grid-stats { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.crm-grid-2 { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.crm-grid-cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+
+/* ---------- Botões ---------- */
+.crm-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 48px; padding: 10px 20px; border-radius: 999px;
+  background: var(--crm-ember); color: #fff; border: 1px solid transparent;
+  font-weight: 700; font-size: .92rem; line-height: 1.2; cursor: pointer;
+  transition: background .18s, color .18s, transform .12s;
+  white-space: nowrap;
+}
+.crm-btn:hover { background: var(--crm-ink); }
+.crm-btn:active { transform: scale(.98); }
+.crm-btn:disabled { opacity: .5; cursor: default; }
+.crm-btn-ghost { background: transparent; color: var(--crm-ink); border-color: var(--crm-line); }
+.crm-btn-ghost:hover { background: var(--crm-surface-2); color: var(--crm-ink); }
+.crm-btn-soft { background: var(--crm-orange-soft); color: var(--crm-ember); }
+.crm-btn-soft:hover { background: var(--crm-ember); color: #fff; }
+.crm-btn-whatsapp { background: #1f8f4e; }
+.crm-btn-whatsapp:hover { background: #166b3a; }
+.crm-btn-danger { background: var(--crm-red-soft); color: var(--crm-red); }
+.crm-btn-danger:hover { background: var(--crm-red); color: #fff; }
+.crm-btn-sm { min-height: 40px; padding: 6px 14px; font-size: .84rem; }
+.crm-btn-icon { width: 48px; padding: 0; }
+
+/* ---------- Pílulas (status e filtros) ---------- */
+.crm-pill {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 4px 11px; border-radius: 999px;
+  font-size: .78rem; font-weight: 700; line-height: 1.4; white-space: nowrap;
+  background: var(--crm-surface-2); color: var(--crm-muted);
+}
+.crm-pill-orange { background: var(--crm-orange-soft); color: var(--crm-ember); }
+.crm-pill-green { background: var(--crm-green-soft); color: var(--crm-green); }
+.crm-pill-red { background: var(--crm-red-soft); color: var(--crm-red); }
+.crm-pill-blue { background: var(--crm-blue-soft); color: var(--crm-blue); }
+.crm-pill-yellow { background: var(--crm-yellow-soft); color: var(--crm-yellow); }
+.crm-pill-dark { background: var(--crm-ink); color: #f9f2e6; }
+
+.crm-filters { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+.crm-filters::-webkit-scrollbar { display: none; }
+.crm-filter {
+  min-height: 44px; padding: 8px 16px; border-radius: 999px; white-space: nowrap;
+  border: 1px solid var(--crm-line); background: var(--crm-surface); color: var(--crm-ink);
+  font-weight: 700; font-size: .86rem; cursor: pointer; transition: background .15s, color .15s;
+  display: inline-flex; align-items: center; gap: 8px;
+}
+.crm-filter:hover { background: var(--crm-surface-2); }
+.crm-filter[aria-pressed='true'], .crm-filter.is-active { background: var(--crm-ink); color: #f9f2e6; border-color: var(--crm-ink); }
+.crm-filter .crm-filter-count { font-size: .75rem; opacity: .7; }
+
+/* ---------- Campos ---------- */
+.crm :is(.crm-input, .crm-select, .crm-textarea) {
+  width: 100%; min-height: 48px; padding: 10px 14px;
+  border-radius: var(--crm-radius-sm); border: 1px solid var(--crm-line);
+  background: #fff; color: var(--crm-ink); font: inherit; font-size: .95rem;
+  transition: border-color .15s, box-shadow .15s;
+}
+.crm :is(.crm-input, .crm-select, .crm-textarea):focus { outline: none; border-color: var(--crm-orange); box-shadow: 0 0 0 3px rgb(201 88 0 / 18%); }
+.crm-label { display: block; font-size: .8rem; font-weight: 700; color: var(--crm-muted); margin-bottom: 6px; }
+.crm-search { position: relative; flex: 1; min-width: 220px; }
+.crm-search svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--crm-muted); pointer-events: none; }
+.crm-search .crm-input { padding-left: 42px; border-radius: 999px; }
+
+/* ---------- Tabela / lista ---------- */
+.crm-table-wrap { overflow-x: auto; border-radius: var(--crm-radius); border: 1px solid var(--crm-line); background: var(--crm-surface); }
+.crm-table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.crm-table th { text-align: left; font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--crm-muted); background: var(--crm-surface-2); padding: 12px 16px; white-space: nowrap; }
+.crm-table td { padding: 14px 16px; border-top: 1px solid var(--crm-line); vertical-align: middle; }
+.crm-table tbody tr { transition: background .12s; }
+.crm-table tbody tr:hover { background: #fbf6ee; }
+
+.crm-list { display: flex; flex-direction: column; }
+.crm-row { display: flex; align-items: center; gap: 14px; padding: 12px 4px; border-top: 1px solid var(--crm-line); min-height: 60px; }
+.crm-row:first-child { border-top: 0; }
+
+.crm-avatar {
+  flex: none; width: 44px; height: 44px; border-radius: 50%;
+  display: grid; place-items: center; overflow: hidden;
+  background: var(--crm-orange-soft); color: var(--crm-ember);
+  font-family: var(--crm-display); font-weight: 800; font-size: .95rem;
+}
+.crm-avatar img { width: 100%; height: 100%; object-fit: cover; }
+
+.crm-progress { height: 10px; border-radius: 999px; background: var(--crm-surface-2); overflow: hidden; }
+.crm-progress > span { display: block; height: 100%; border-radius: inherit; background: var(--crm-orange); transition: width .4s; }
+
+.crm-empty { text-align: center; padding: 40px 16px; color: var(--crm-muted); }
+.crm-empty strong { display: block; font-family: var(--crm-display); color: var(--crm-ink); font-size: 1.05rem; margin-bottom: 4px; }
+
+.crm-divider { height: 1px; background: var(--crm-line); border: 0; margin: 0; }
+
+/* ---------- Modal ---------- */
+.crm-modal-backdrop { position: fixed; inset: 0; z-index: 60; background: rgb(26 19 14 / 55%); backdrop-filter: blur(3px); display: grid; place-items: center; padding: 16px; }
+.crm-modal { width: min(100%, 640px); max-height: calc(100dvh - 32px); overflow: auto; background: var(--crm-surface); color: var(--crm-ink); border-radius: 22px; box-shadow: 0 30px 80px -20px rgb(0 0 0 / 45%); }
+.crm-modal-head { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 22px; background: var(--crm-surface); border-bottom: 1px solid var(--crm-line); }
+.crm-modal-body { padding: 22px; display: flex; flex-direction: column; gap: 16px; }
+.crm-modal-foot { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 14px 22px; background: var(--crm-surface); border-top: 1px solid var(--crm-line); }
+
+/* ---------- Menu lateral (escuro, como o topo do site) ---------- */
+.crm-sidebar {
+  background: var(--crm-dark); color: #f9f2e6;
+  display: flex; flex-direction: column; height: 100%;
+  font-family: var(--crm-body);
+}
+.crm-sidebar-brand { padding: 26px 22px 20px; }
+.crm-sidebar-brand img { width: 168px; height: auto; }
+.crm-sidebar-section { padding: 18px 22px 8px; font-size: .68rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; color: #f9f2e680; }
+.crm-nav { display: flex; flex-direction: column; gap: 2px; padding: 0 12px; }
+.crm-nav-link {
+  display: flex; align-items: center; gap: 12px;
+  min-height: 46px; padding: 0 14px; border-radius: 999px;
+  color: #f9f2e6cc; font-weight: 600; font-size: .93rem;
+  transition: background .15s, color .15s;
+}
+.crm-nav-link:hover { background: #f9f2e614; color: #fff; }
+.crm-nav-link.active { background: var(--crm-ember); color: #fff; }
+.crm-nav-link svg { flex: none; width: 19px; height: 19px; }
+.crm-sidebar-foot { margin-top: auto; padding: 16px 12px 20px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid #f9f2e61a; }
+
+.crm-topbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  background: var(--crm-dark); color: #f9f2e6;
+  padding: max(env(safe-area-inset-top), 10px) 14px 10px;
+}
+.crm-topbar img { height: 22px; width: auto; }
+
+@media print {
+  .crm-sidebar, .crm-topbar { display: none !important; }
+  .crm { background: #fff; }
+}
+
+}
+}

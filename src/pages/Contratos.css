@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .contratos-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 14px; }
 .contrato-card { padding: clamp(12px, 2.5vw, 20px); }
 .contrato-preco { background: #d9f2e4; color: #145638; }
@@ -6,3 +8,5 @@
 .contrato-clausula { background: var(--app-soft); border: 1px solid var(--crm-line); border-radius: 8px; padding: 10px; }
 @media (max-width: 1000px) { .contrato-editor { grid-template-columns: 1fr; } }
 .contrato-form { max-height: calc(100dvh - 32px); overflow-y: auto; }
+
+}

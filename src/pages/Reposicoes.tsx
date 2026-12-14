@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Calendar, Check, ChevronDown, ChevronRight, ClipboardCheck, Clock, RefreshCcw, User, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
+import { Pagina, CabecalhoPagina, Cartao, Pilula, Filtros, Botao, Busca, Avatar, Vazio } from '../components/crm/ui';
+import { useTelaGrande } from '../components/crm/useTelaGrande';
 
 const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const fmtData = (d: string) => d.split('-').reverse().join('/');
@@ -22,6 +24,7 @@ function RevisaoAulas({ onCount }: { onCount: (n: number) => void }) {
   const [divergentes, setDivergentes] = useState<any[]>([]);
   const [salvandoAluno, setSalvandoAluno] = useState<number | null>(null);
   const [erroDecisao, setErroDecisao] = useState<string | null>(null);
+  const telaGrande = useTelaGrande();
 
   const carregar = async () => {
     setLoading(true);
@@ -143,6 +146,120 @@ function RevisaoAulas({ onCount }: { onCount: (n: number) => void }) {
 
   const alternar = (id: number) => setAbertos(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
+  // ---------- TABLET / PC (>= 768px): visual novo ----------
+  if (telaGrande) {
+    const situacao = (s: string) => s === 'pendente' ? 'Sem presença' : s === 'confirmada' ? 'Confirmada pelo aluno' : 'Aguardando confirmação';
+    return (
+      <div className="flex flex-col gap-5">
+        {erroDecisao && (
+          <div role="alert" className="crm-card" style={{ background: 'var(--crm-red-soft)', color: 'var(--crm-red)', borderColor: 'transparent', fontWeight: 700 }}>{erroDecisao}</div>
+        )}
+
+        <p style={{ color: 'var(--crm-muted)' }}>
+          Aulas que já passaram e ficaram sem presença marcada (só alunos ativos). Para cada uma escolha:
+          {' '}<strong style={{ color: 'var(--crm-green)' }}>Realizada</strong> (a aula aconteceu),
+          {' '}<strong style={{ color: 'var(--crm-blue)' }}>Reposição</strong> (vai para a fila) ou
+          {' '}<strong style={{ color: 'var(--crm-red)' }}>Falta</strong> (sem direito a reposição).
+        </p>
+
+        <div className="flex flex-wrap items-center gap-3">
+          <Busca valor={busca} onChange={setBusca} placeholder="Buscar aluno..." />
+          <select value={professor} onChange={e => setProfessor(e.target.value)} className="crm-select" style={{ width: 'auto', minWidth: 200 }} aria-label="Professor">
+            <option value="">Todos os professores</option>
+            {professores.map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+          <select value={statusFiltro} onChange={e => setStatusFiltro(e.target.value)} className="crm-select" style={{ width: 'auto', minWidth: 220 }} aria-label="Situação">
+            <option value="">Todas as situações</option>
+            <option value="pendente">Sem presença marcada</option>
+            <option value="confirmada">Confirmada pelo aluno (sem marcação)</option>
+            <option value="aguardando_confirmacao">Aguardando confirmação</option>
+          </select>
+          <Botao variante="ghost" pequeno onClick={() => setAbertos(new Set(grupos.map(g => g.aluno_id)))}>Abrir todos</Botao>
+          <Botao variante="ghost" pequeno onClick={() => setAbertos(new Set())}>Fechar todos</Botao>
+          <span className="ml-auto text-sm font-bold" style={{ color: 'var(--crm-muted)' }}>{filtradas.length} aula(s) · {grupos.length} aluno(s)</span>
+        </div>
+
+        {divergentes.length > 0 && (
+          <Cartao titulo={`Horário da matrícula diferente das próximas aulas (${divergentes.length})`} style={{ background: 'var(--crm-yellow-soft)', borderColor: 'transparent' }}>
+            <div className="crm-list">
+              {divergentes.map(d => (
+                <div key={d.aluno_id} className="crm-row flex-wrap" style={{ borderColor: 'rgb(138 97 0 / 20%)' }}>
+                  <div className="flex-1 min-w-[240px]">
+                    <strong>{d.nome}</strong>
+                    <p className="text-sm" style={{ color: 'var(--crm-muted)' }}>
+                      Matrícula: {DIAS[d.matricula.dia_semana] ?? '?'} {d.matricula.horario} · Próxima aula: {d.proximas_aulas[0] ? `${diaSemana(d.proximas_aulas[0].data)} ${d.proximas_aulas[0].horario}` : '-'} ({d.divergentes}/{d.total_futuras} aulas fora do padrão)
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Botao pequeno variante="ghost" disabled={salvandoAluno === d.aluno_id} onClick={() => sincronizar(d.aluno_id, 'aulas_para_matricula')} style={{ background: 'var(--crm-surface)' }}>Aulas certas: atualizar matrícula</Botao>
+                    <Botao pequeno disabled={salvandoAluno === d.aluno_id} onClick={() => { if (window.confirm(`Mover as aulas futuras de ${d.nome} para o horário da matrícula?`)) sincronizar(d.aluno_id, 'matricula_para_aulas'); }}>Matrícula certa: mover aulas</Botao>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Cartao>
+        )}
+
+        {loading ? (
+          <Cartao><Vazio titulo="Carregando aulas para revisão..." /></Cartao>
+        ) : grupos.length === 0 ? (
+          <Cartao><Vazio titulo="Nenhuma aula para revisar" texto="Todas as aulas passadas já têm presença marcada." /></Cartao>
+        ) : (
+          <div className="crm-table-wrap">
+            <table className="crm-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Curso · professor</th>
+                  <th>Situação</th>
+                  <th style={{ textAlign: 'right' }}>O que aconteceu?</th>
+                </tr>
+              </thead>
+              {grupos.map(g => {
+                const aberto = abertos.has(g.aluno_id);
+                return (
+                  <tbody key={g.aluno_id}>
+                    <tr style={{ background: 'var(--crm-surface)' }}>
+                      <td colSpan={4} style={{ padding: 0 }}>
+                        <button type="button" onClick={() => alternar(g.aluno_id)} className="w-full flex items-center gap-3 text-left" style={{ padding: '10px 16px', minHeight: 56 }}>
+                          {aberto ? <ChevronDown className="w-5 h-5 shrink-0" /> : <ChevronRight className="w-5 h-5 shrink-0" />}
+                          <Avatar nome={g.nome} tamanho={36} />
+                          <strong className="flex-1 truncate">{g.nome}</strong>
+                          <Pilula cor="orange">{g.aulas.length} aula(s)</Pilula>
+                        </button>
+                      </td>
+                    </tr>
+                    {aberto && g.aulas.map(a => (
+                      <tr key={a.id}>
+                        <td style={{ paddingLeft: 48 }}>
+                          <strong className="tabular-nums">{fmtData(a.data)}</strong>
+                          <span style={{ color: 'var(--crm-muted)' }}> {diaSemana(a.data)} · {a.horario}</span>
+                        </td>
+                        <td style={{ color: 'var(--crm-muted)' }}>
+                          {a.curso_nome || 'Curso'} · Prof. {a.professor_nome || '?'}
+                          {a.tipo && a.tipo !== 'regular' && <Pilula className="ml-2">{a.tipo}</Pilula>}
+                        </td>
+                        <td><Pilula cor="orange">{situacao(a.status)}</Pilula></td>
+                        <td>
+                          <div className="flex flex-wrap justify-end gap-2">
+                            <Botao pequeno disabled={processando.has(a.id)} onClick={() => decidir(a, 'realizada')} style={{ background: 'var(--crm-green)' }}><Check className="w-4 h-4" /> Realizada</Botao>
+                            <Botao pequeno disabled={processando.has(a.id)} onClick={() => decidir(a, 'reposicao')} style={{ background: 'var(--crm-blue-soft)', color: 'var(--crm-blue)' }}><RefreshCcw className="w-4 h-4" /> Reposição</Botao>
+                            <Botao pequeno variante="danger" disabled={processando.has(a.id)} onClick={() => decidir(a, 'falta')}><X className="w-4 h-4" /> Falta</Botao>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                );
+              })}
+            </table>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // ---------- CELULAR: visual antigo ----------
   if (loading) return <p className="text-center font-bold">CARREGANDO AULAS PARA REVISÃO...</p>;
 
   return (
@@ -241,6 +358,9 @@ export function Reposicoes() {
   const [reposicoes, setReposicoes] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroFila, setErroFila] = useState<string | null>(null);
+  const telaGrande = useTelaGrande();
+  const [buscaFila, setBuscaFila] = useState('');
+  const [profFila, setProfFila] = useState('');
 
   const fetchReposicoes = async () => {
     setLoading(true);
@@ -275,6 +395,103 @@ export function Reposicoes() {
       .catch(() => {});
   }, []);
 
+  const dataOriginal = (aula: any) => aula.data_original && aula.data_original !== '2099-12-31'
+    ? fmtData(aula.data_original)
+    : (aula.data && aula.data !== '2099-12-31' ? fmtData(aula.data) : 'A agendar');
+  const profsFila = Array.from(new Set(reposicoes.map(a => a.professor_nome).filter(Boolean))).sort() as string[];
+  const filaFiltrada = reposicoes.filter(a =>
+    (!buscaFila || String(a.aluno_nome || '').toLowerCase().includes(buscaFila.toLowerCase())) &&
+    (!profFila || a.professor_nome === profFila)
+  );
+
+  // ---------- TABLET / PC (>= 768px): visual novo ----------
+  if (telaGrande) {
+    return (
+      <Pagina>
+        <CabecalhoPagina
+          kicker="Aulas"
+          titulo={aba === 'revisao' ? 'Revisão de aulas' : 'Fila de reposições'}
+          subtitulo={aba === 'revisao'
+            ? 'Aulas passadas sem presença marcada: decida se foi realizada, reposição ou falta.'
+            : 'Alunos esperando um novo horário para repor aulas canceladas.'}
+          acoes={aba === 'fila' ? <Botao variante="ghost" onClick={fetchReposicoes}><RefreshCcw className="w-4 h-4" /> Atualizar</Botao> : undefined}
+        />
+
+        <Filtros<'fila' | 'revisao'>
+          opcoes={[
+            { valor: 'fila', rotulo: 'Fila de reposições', qtd: loading ? undefined : reposicoes.length },
+            { valor: 'revisao', rotulo: 'Revisão de aulas', qtd: totalRevisao ?? undefined },
+          ]}
+          valor={aba}
+          onChange={setAba}
+        />
+
+        {aba === 'revisao' ? (
+          <RevisaoAulas onCount={setTotalRevisao} />
+        ) : loading ? (
+          <Cartao><Vazio titulo="Carregando fila..." /></Cartao>
+        ) : erroFila ? (
+          <div role="alert" className="crm-card" style={{ background: 'var(--crm-red-soft)', borderColor: 'transparent' }}>
+            <p style={{ color: 'var(--crm-red)', fontWeight: 700 }}>Não foi possível carregar a fila: {erroFila}</p>
+            <Botao variante="ghost" className="mt-3" onClick={fetchReposicoes} style={{ background: 'var(--crm-surface)' }}>Tentar novamente</Botao>
+          </div>
+        ) : reposicoes.length === 0 ? (
+          <Cartao><Vazio titulo="Nenhuma reposição pendente" texto="Quando uma aula for mandada para reposição, ela aparece aqui." /></Cartao>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center gap-3">
+              <Busca valor={buscaFila} onChange={setBuscaFila} placeholder="Buscar aluno..." />
+              <select value={profFila} onChange={e => setProfFila(e.target.value)} className="crm-select" style={{ width: 'auto', minWidth: 200 }} aria-label="Professor">
+                <option value="">Todos os professores</option>
+                {profsFila.map(p => <option key={p} value={p}>{p}</option>)}
+              </select>
+              <span className="ml-auto text-sm font-bold" style={{ color: 'var(--crm-muted)' }}>{filaFiltrada.length} de {reposicoes.length} aula(s)</span>
+            </div>
+            {filaFiltrada.length === 0 ? (
+              <Cartao><Vazio titulo="Nenhum aluno encontrado" texto="Mude a busca ou o professor." /></Cartao>
+            ) : (
+              <div className="crm-table-wrap">
+                <table className="crm-table">
+                  <thead>
+                    <tr>
+                      <th>Aluno</th>
+                      <th>Professor</th>
+                      <th>Aula perdida</th>
+                      <th>Motivo</th>
+                      <th style={{ textAlign: 'right' }}>Novo horário</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filaFiltrada.map(aula => (
+                      <tr key={aula.id}>
+                        <td>
+                          <div className="flex items-center gap-3 min-w-0">
+                            <Avatar nome={aula.aluno_nome || 'Aluno'} tamanho={40} />
+                            <div className="min-w-0">
+                              <strong className="block truncate">{aula.aluno_nome || 'Aluno'}</strong>
+                              <Pilula cor="blue" style={{ padding: '1px 8px', fontSize: '.72rem' }}>{aula.status === 'a_repor' ? 'A repor' : 'Reposição'}</Pilula>
+                            </div>
+                          </div>
+                        </td>
+                        <td>{aula.professor_nome || '?'}</td>
+                        <td className="tabular-nums whitespace-nowrap">{dataOriginal(aula)}</td>
+                        <td style={{ color: 'var(--crm-muted)', maxWidth: 320 }}>{aula.motivo_cancelamento ? `“${aula.motivo_cancelamento}”` : '—'}</td>
+                        <td style={{ textAlign: 'right' }}>
+                          <Botao pequeno onClick={() => navigate('/agenda', { state: { rescheduleAula: aula } })}><Calendar className="w-4 h-4" /> Agendar horário</Botao>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
+        )}
+      </Pagina>
+    );
+  }
+
+  // ---------- CELULAR: visual antigo ----------
   return (
     <div className="p-8 font-['Space_Mono'] h-full flex flex-col bg-[#fff8f6]">
       <div className="flex items-center gap-4 mb-8 border-b-4 border-black pb-4">

@@ -342,10 +342,19 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
     setClausulas([...clausulas, "Nova cláusula (clique para editar)"]);
   };
 
+  // Tablet/PC (visual novo): campo com rótulo. Função simples (não é componente) para não perder o foco ao digitar.
+  const campoNovo = (rotulo: string, campo: React.ReactNode, className?: string) => (
+    <div className={className}>
+      <label className="crm-label">{rotulo}</label>
+      {campo}
+    </div>
+  );
+
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm md:bg-[rgb(26_19_14/55%)] md:backdrop-blur-[3px]">
       
-      <div className="bg-[#fff8f6] w-[95%] max-w-6xl max-h-[90vh] border-4 border-black shadow-[8px_8px_0_#000] overflow-hidden flex flex-col">
+      {/* ===== Celular: visual antigo (não mexer) ===== */}
+      <div className="bg-[#fff8f6] w-[95%] max-w-6xl max-h-[90vh] border-4 border-black shadow-[8px_8px_0_#000] overflow-hidden flex flex-col md:hidden">
         <div className="p-4 md:p-6 border-b-4 border-black flex flex-wrap items-center justify-between shrink-0 bg-[#feccba] gap-4">
           <div>
             <h2 className="text-xl font-black text-black uppercase italic tracking-tighter">Gerador de Contrato</h2>
@@ -525,8 +534,137 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
         </div>
       </div>
 
+      {/* ===== Tablet/PC: visual novo ===== */}
+      <div className="crm-modal hidden md:flex flex-col !overflow-hidden" style={{ width: 'min(96vw, 1360px)', height: 'min(92dvh, 900px)', maxHeight: '92dvh' }} role="dialog" aria-modal="true">
+        <div className="crm-modal-head flex-wrap shrink-0">
+          <div className="min-w-0">
+            <div className="crm-kicker !mb-1">Gerador de contrato</div>
+            <h2 className="crm-card-title !text-xl truncate">{aluno.nome}</h2>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={handleVerContrato} className="crm-btn crm-btn-ghost">
+              <Eye size={18} /> Ver contrato
+            </button>
+            <button type="button" onClick={handlePrintPdf} className="crm-btn crm-btn-ghost">
+              <Printer size={18} /> Gerar PDF
+            </button>
+            <button type="button" onClick={handleSalvar} disabled={isSaving} className="crm-btn crm-btn-soft">
+              <Save size={18} /> {isSaving ? 'Salvando...' : 'Salvar'}
+            </button>
+            <button type="button" onClick={handleSendEmail} disabled={isSending} className="crm-btn">
+              <Send size={18} /> {isSending ? 'Enviando...' : 'Enviar por e-mail'}
+            </button>
+            <button type="button" onClick={onClose} className="crm-btn crm-btn-ghost crm-btn-icon" aria-label="Fechar">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        <div className="flex-1 min-h-0 grid" style={{ gridTemplateColumns: 'minmax(360px, 5fr) 7fr' }}>
+          {/* Dados do contrato */}
+          <div className="overflow-y-auto p-5 flex flex-col gap-5 border-r" style={{ borderColor: 'var(--crm-line)', background: 'var(--crm-bg)' }}>
+            <section className="flex flex-col gap-3">
+              <h3 className="crm-stat-label">Aluno / responsável</h3>
+              {campoNovo('Responsável legal', <input type="text" value={novoResponsavel} onChange={e => setNovoResponsavel(e.target.value)} className="crm-input" />)}
+              <div className="grid grid-cols-2 gap-3">
+                {campoNovo('CPF', <input type="text" value={novoCpf} onChange={e => setNovoCpf(e.target.value)} className="crm-input" />)}
+                {campoNovo('E-mail (para enviar)', <input type="email" value={novoEmail} onChange={e => setNovoEmail(e.target.value)} className="crm-input" />)}
+              </div>
+              {campoNovo('Endereço', <input type="text" value={novoEndereco} onChange={e => setNovoEndereco(e.target.value)} className="crm-input" />)}
+            </section>
+
+            <hr className="crm-divider" />
+
+            <section className="flex flex-col gap-3">
+              <h3 className="crm-stat-label">Curso</h3>
+              {campoNovo('Curso matriculado', <input type="text" value={cursoNome} onChange={e => setCursoNome(e.target.value)} className="crm-input" />)}
+              <div className="grid grid-cols-2 gap-3">
+                {campoNovo('Duração da aula', <input type="text" value={duracaoAula} onChange={e => setDuracaoAula(e.target.value)} className="crm-input" />)}
+                {campoNovo('Aulas na semana', <input type="text" value={qtdAulas} onChange={e => setQtdAulas(e.target.value)} className="crm-input" />)}
+                {campoNovo('Total de aulas', <input type="number" value={totalAulas} onChange={e => setTotalAulas(e.target.value)} className="crm-input" />)}
+                {campoNovo('Prazo (meses)', <input type="number" value={vigenciaMeses} onChange={e => { setVigenciaManual(true); setVigenciaMeses(e.target.value); }} className="crm-input" />)}
+              </div>
+            </section>
+
+            <hr className="crm-divider" />
+
+            <section className="flex flex-col gap-3">
+              <h3 className="crm-stat-label">Pagamento</h3>
+              {campoNovo('Forma de pagamento', (
+                <select value={formaPagamento} onChange={e => setFormaPagamento(e.target.value)} className="crm-select">
+                  <option value="mensal">Mensalidades</option>
+                  <option value="cartao_credito">À vista – Cartão de crédito (parcelado na fatura)</option>
+                  <option value="pix">À vista – PIX</option>
+                  <option value="dinheiro">À vista – Dinheiro</option>
+                </select>
+              ))}
+              {aVista ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {campoNovo('Valor total (R$)', <input type="text" value={valorPlano} onChange={e => setValorPlano(e.target.value)} className="crm-input" />)}
+                  {formaPagamento === 'cartao_credito' && campoNovo('Parcelas no cartão', <input type="number" min={1} value={parcelasCartao} onChange={e => setParcelasCartao(e.target.value)} className="crm-input" />)}
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 gap-3">
+                  {campoNovo('Mensalidade (R$)', <input type="text" value={valorPlano} onChange={e => setValorPlano(e.target.value)} className="crm-input" />)}
+                  {campoNovo('Parcelas', <input type="text" value={qtdParcelas} onChange={e => setQtdParcelas(e.target.value)} className="crm-input" />)}
+                  {campoNovo('Dia do vencimento', <input type="text" value={diaVencimento} onChange={e => setDiaVencimento(e.target.value)} className="crm-input" />)}
+                </div>
+              )}
+              {campoNovo('Observações (entram no contrato)', <textarea rows={3} value={observacoes} onChange={e => setObservacoes(e.target.value)} placeholder="Ex.: Aulas combinadas às quintas, 18h." className="crm-textarea" />)}
+            </section>
+          </div>
+
+          {/* Cláusulas */}
+          <div className="flex flex-col min-h-0">
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-b shrink-0" style={{ borderColor: 'var(--crm-line)' }}>
+              <h3 className="crm-card-title">Cláusulas do contrato <span className="crm-pill">{clausulas.length}</span></h3>
+              <div className="flex gap-2">
+                <button type="button" onClick={addClause} className="crm-btn crm-btn-soft crm-btn-sm !min-h-[44px]">
+                  <Plus size={16} /> Adicionar
+                </button>
+                <button type="button" onClick={saveTemplate} disabled={loading} className="crm-btn crm-btn-ghost crm-btn-sm !min-h-[44px]" title="Usar estas cláusulas como padrão nos próximos contratos">
+                  <Save size={16} /> Salvar como padrão
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto px-5 crm-list">
+              {clausulas.map((clausula, idx) => (
+                <div key={idx} className="crm-row !items-start !py-3">
+                  <span className="crm-pill crm-pill-orange shrink-0 mt-0.5">{idx + 1}</span>
+                  {editingIndex === idx ? (
+                    <div className="flex-1 flex flex-col gap-2">
+                      <textarea
+                        value={editText}
+                        onChange={e => setEditText(e.target.value)}
+                        className="crm-textarea"
+                        rows={4}
+                      />
+                      <button type="button" onClick={() => saveEdit(idx)} className="crm-btn crm-btn-sm !min-h-[44px] self-end">
+                        <Check size={16} /> Pronto
+                      </button>
+                    </div>
+                  ) : (
+                    <p className="flex-1 text-sm leading-relaxed">{clausula}</p>
+                  )}
+                  {editingIndex !== idx && (
+                    <div className="flex gap-1.5 shrink-0">
+                      <button type="button" onClick={() => { setEditingIndex(idx); setEditText(clausula); }} className="crm-btn crm-btn-ghost crm-btn-sm !w-11 !min-h-[44px] !p-0" aria-label="Editar cláusula" title="Editar">
+                        <Edit2 size={16} />
+                      </button>
+                      <button type="button" onClick={() => removeClause(idx)} className="crm-btn crm-btn-danger crm-btn-sm !w-11 !min-h-[44px] !p-0" aria-label="Remover cláusula" title="Remover">
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+
       {previewError && (
-        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-600 text-white border-2 border-black px-4 py-2 text-[10px] font-black uppercase shadow-[4px_4px_0_#000] z-[101]">
+        <div className="absolute bottom-4 left-1/2 -translate-x-1/2 bg-red-600 text-white border-2 border-black px-4 py-2 text-[10px] font-black uppercase shadow-[4px_4px_0_#000] z-[101] md:border-0 md:rounded-full md:normal-case md:text-sm md:font-semibold md:px-5 md:py-3 md:shadow-lg">
           Erro ao gerar contrato: {previewError}
         </div>
       )}
@@ -534,16 +672,24 @@ export default function GeradorContrato({ aluno, isOpen, onClose }: GeradorContr
       {/* Visualização do contrato completo */}
       {showPreview && (
         <div className="fixed inset-0 z-[110] bg-black/80 flex items-center justify-center p-4" onClick={() => setShowPreview(false)}>
-          <div className="bg-white w-full max-w-4xl max-h-[90vh] border-4 border-black shadow-[8px_8px_0_#000] flex flex-col" onClick={e => e.stopPropagation()}>
-            <div className="flex items-center justify-between p-3 border-b-4 border-black bg-[#feccba] shrink-0">
-              <h3 className="text-sm font-black text-black uppercase">Contrato completo – {aluno.nome}</h3>
+          <div className="bg-white w-full max-w-4xl max-h-[90vh] border-4 border-black shadow-[8px_8px_0_#000] flex flex-col md:border-0 md:rounded-[22px] md:overflow-hidden md:shadow-[0_30px_80px_-20px_rgb(0_0_0/45%)]" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between p-3 border-b-4 border-black bg-[#feccba] shrink-0 md:px-5 md:py-3 md:border-b md:border-[var(--crm-line)] md:bg-[var(--crm-surface)]">
+              <h3 className="text-sm font-black text-black uppercase md:normal-case md:text-base md:font-extrabold md:text-[var(--crm-ink)]">Contrato completo – {aluno.nome}</h3>
               <div className="flex gap-2">
-                <button onClick={handlePrintPdf} className="bg-[#261812] text-white px-3 py-1.5 border-2 border-black font-black uppercase text-[10px] flex items-center gap-1">
+                <button onClick={handlePrintPdf} className="bg-[#261812] text-white px-3 py-1.5 border-2 border-black font-black uppercase text-[10px] flex items-center gap-1 md:hidden">
                   <Printer className="w-3 h-3" /> GERAR PDF
                 </button>
-                <button onClick={() => setShowPreview(false)} className="bg-white border-2 border-black p-1.5">
+                <button onClick={() => setShowPreview(false)} className="bg-white border-2 border-black p-1.5 md:hidden">
                   <X className="w-4 h-4 text-black" />
                 </button>
+                <span className="hidden md:flex gap-2">
+                  <button type="button" onClick={handlePrintPdf} className="crm-btn">
+                    <Printer size={18} /> Gerar PDF
+                  </button>
+                  <button type="button" onClick={() => setShowPreview(false)} className="crm-btn crm-btn-ghost crm-btn-icon" aria-label="Fechar">
+                    <X size={20} />
+                  </button>
+                </span>
               </div>
             </div>
             <div className="overflow-auto custom-scrollbar" dangerouslySetInnerHTML={{ __html: previewHtml }} />

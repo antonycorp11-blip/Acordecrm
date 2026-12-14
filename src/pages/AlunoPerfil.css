@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .perfil-empty { gap: 8px; min-height: 300px; color: var(--app-text); }
 .perfil-header { display: grid; gap: 16px; }
 .perfil-header > button { justify-self: start; }
@@ -26,3 +28,5 @@
 .perfil-mes-scroll { max-width: 100%; overflow-x: auto; }
 .perfil-mes { min-width: 360px; display: grid; gap: 4px; }
 .perfil-dia { width: 100%; border-radius: 6px; }
+
+}

@@ -8,6 +8,8 @@ import { AvatarPixel } from '../components/AvatarPixel';
 import { FONTS, TILES } from '../utils/avatarAssets';
 import { SeasonCountdown } from '../components/SeasonCountdown';
 import { HoraDuplaBanner } from '../components/HoraDuplaBanner';
+import { Pagina, CabecalhoPagina, Filtros, Botao, Pilula, Vazio, Janela } from '../components/crm/ui';
+import { useTelaGrande, ContagemTemporadaCrm, HoraDuplaCrm } from '../components/crm/RankingAvisos';
 
 type ViewMode = 'cards' | 'lista';
 
@@ -28,6 +30,8 @@ export default function Ranking() {
 
   const [selectedAluno, setSelectedAluno] = useState<any | null>(null);
   const [isAlunoModalOpen, setIsAlunoModalOpen] = useState(false);
+  // Tablet/PC usa o visual novo; o celular continua com o visual antigo.
+  const telaGrande = useTelaGrande();
 
   const token = localStorage.getItem('acorde_token');
   const headers = { Authorization: `Bearer ${token}` };
@@ -165,13 +169,13 @@ export default function Ranking() {
   return (
     <div className="flex flex-col flex-1 h-screen overflow-hidden" style={{ background: '#1a0a05', fontFamily: "'Space Mono', monospace" }}>
       {/* Dot background */}
-      <div className="absolute inset-0 pointer-events-none opacity-20" style={{
+      <div className="md:hidden absolute inset-0 pointer-events-none opacity-20" style={{
         backgroundImage: 'radial-gradient(circle, #ff6b00 1px, transparent 1px)',
         backgroundSize: '24px 24px'
       }} />
 
       {/* TOP BAR */}
-      <header className="relative z-10 flex items-center gap-6 px-8 py-6 border-b-8 border-black shrink-0 bg-[#feccba]">
+      <header className="md:hidden relative z-10 flex items-center gap-6 px-8 py-6 border-b-8 border-black shrink-0 bg-[#feccba]">
         <div className="flex-1">
           <h1 className="text-black font-black text-2xl tracking-tighter uppercase italic italic">Ranking_Geral</h1>
           <p className="text-[#8e7164] text-[10px] font-black uppercase tracking-widest">&gt;&gt; {temporadaAtual.nome || 'TEMPORADA 3'} (EM ANDAMENTO)</p>
@@ -182,7 +186,7 @@ export default function Ranking() {
       </header>
 
       {/* CONTENT */}
-      <div className="relative z-10 flex-1 overflow-auto px-8 py-6">
+      <div className="md:hidden relative z-10 flex-1 overflow-auto px-8 py-6">
 
         {/* BANNER DA GRANDE CAMPEÃ DA TEMPORADA 2 */}
         <div className="mb-6 relative overflow-hidden rounded-2xl border-4 border-[#ffb700] bg-gradient-to-r from-[#2b1704] via-[#422206] to-[#1a0a05] p-5 sm:p-6 shadow-[0_0_35px_rgba(255,183,0,0.3)]">
@@ -242,7 +246,7 @@ export default function Ranking() {
         </div>
 
         {/* Season Countdown Banner */}
-        <SeasonCountdown targetDate={temporadaAtual.data_fim || "2026-09-22T23:59:59-04:00"} seasonName={temporadaAtual.nome || "TEMPORADA 3"} className="mb-4" />
+        {!telaGrande && <SeasonCountdown targetDate={temporadaAtual.data_fim || "2026-09-22T23:59:59-04:00"} seasonName={temporadaAtual.nome || "TEMPORADA 3"} className="mb-4" />}
 
         {/* BANNER DE REGRAS E SUPER BÔNUS DE INDICAÇÃO (1 MILHÃO DE PONTOS) */}
         <div className="mb-6 rounded-2xl border-4 border-[#00ffcc] bg-gradient-to-r from-[#031d18] via-[#052b22] to-[#1a0a05] p-5 sm:p-6 shadow-[0_0_30px_rgba(0,255,204,0.25)] relative overflow-hidden">
@@ -326,7 +330,7 @@ export default function Ranking() {
         </div>
 
         {/* Hora Dupla Banner */}
-        <HoraDuplaBanner className="mb-6" />
+        {!telaGrande && <HoraDuplaBanner className="mb-6" />}
 
         {/* Controls Section */}
         <div className="flex items-center justify-end mb-10">
@@ -480,10 +484,208 @@ export default function Ranking() {
         )}
       </div>
 
+      {/* ===== Tablet/PC: visual novo ===== */}
+      <div className="hidden md:block relative z-10 flex-1 overflow-auto bg-[#f6efe4] text-[#21160f]" style={{ fontFamily: 'var(--crm-body)' }}>
+        <Pagina>
+          <CabecalhoPagina
+            kicker="Gamificação"
+            titulo="Ranking dos alunos"
+            subtitulo={`${temporadaAtual.nome || 'Temporada 3'} em andamento · toque em um aluno para ver o perfil`}
+            acoes={<>
+              <Filtros<ViewMode>
+                opcoes={[{ valor: 'cards', rotulo: 'Pódio' }, { valor: 'lista', rotulo: 'Lista completa', qtd: mockRanking.length }]}
+                valor={viewMode}
+                onChange={setViewMode}
+              />
+              <Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Dar conquista</Botao>
+            </>}
+          />
+
+          <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_340px] items-start">
+            {/* principal: pódio ou lista */}
+            <div className="min-w-0 flex flex-col gap-5">
+              {loading ? (
+                <div className="crm-card"><Vazio titulo="Carregando ranking..." /></div>
+              ) : mockRanking.length === 0 ? (
+                <div className="crm-card"><Vazio titulo="Nenhum aluno no ranking ainda" texto="Comece a dar conquistas para ver o progresso." /></div>
+              ) : viewMode === 'cards' ? (
+                <>
+                  <div className="grid grid-cols-3 gap-4 items-end">
+                    {[1, 0, 2].map((pos) => {
+                      const aluno = mockRanking[pos];
+                      if (!aluno) return <div key={pos} />;
+                      const av = getAvatarConfig(aluno);
+                      const primeiro = pos === 0;
+                      return (
+                        <button key={aluno.id} type="button" onClick={() => handleOpenAlunoModal(aluno)}
+                          className={`crm-card text-left flex flex-col gap-3 hover:-translate-y-1 transition-transform ${primeiro ? '!border-[#c95800] !border-2' : ''}`}>
+                          <div className={`rounded-[14px] overflow-hidden bg-[#1a130e] flex items-end ${primeiro ? 'h-[230px]' : 'h-[180px]'}`}>
+                            <AvatarPixel config={av.config} isSilhouette={av.isSilhouette} />
+                          </div>
+                          <div className="flex items-center justify-between gap-2">
+                            <Pilula cor={primeiro ? 'orange' : 'neutra'}>{primeiro ? <><Crown size={14} /> 1º lugar</> : `${pos + 1}º lugar`}</Pilula>
+                            <span className="text-[.8rem] text-[#6e5d4f] truncate">{getClasse(aluno.xp)}</span>
+                          </div>
+                          <div className="font-extrabold leading-tight truncate [font-family:Manrope,sans-serif] text-[1.05rem]">{aluno.nome}</div>
+                          <div className={`font-extrabold [font-family:Manrope,sans-serif] ${primeiro ? 'text-[1.6rem] text-[#c95800]' : 'text-[1.25rem]'}`}>{(aluno.xp || 0).toLocaleString('pt-BR')} <span className="text-[.8rem] font-bold text-[#6e5d4f]">pts</span></div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                  {mockRanking.length > 3 && (
+                    <section className="crm-card">
+                      <div className="crm-card-head">
+                        <h2 className="crm-card-title">Do 4º lugar em diante</h2>
+                        <Botao variante="ghost" pequeno onClick={() => setViewMode('lista')}><List size={16} /> Ver lista completa</Botao>
+                      </div>
+                      <div className="crm-list">
+                        {mockRanking.slice(3, 10).map((aluno, i) => {
+                          const av = getAvatarConfig(aluno);
+                          return (
+                            <button key={aluno.id} type="button" onClick={() => handleOpenAlunoModal(aluno)} className="crm-row text-left hover:bg-[#fbf6ee] rounded-[12px]">
+                              <span className="w-10 text-center font-extrabold text-[#6e5d4f] [font-family:Manrope,sans-serif]">{i + 4}º</span>
+                              <span className="w-11 h-11 rounded-full overflow-hidden bg-[#1a130e] shrink-0 flex items-start justify-center"><AvatarPixel config={av.config} isSilhouette={av.isSilhouette} /></span>
+                              <span className="flex-1 min-w-0 font-bold truncate">{aluno.nome}</span>
+                              <span className="text-[.84rem] text-[#6e5d4f] hidden xl:inline">{getInstrumento(aluno)}</span>
+                              <span className="font-extrabold w-32 text-right">{(aluno.xp || 0).toLocaleString('pt-BR')} pts</span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </section>
+                  )}
+                </>
+              ) : (
+                <div className="crm-table-wrap">
+                  <table className="crm-table">
+                    <thead>
+                      <tr><th className="w-16">Posição</th><th>Aluno</th><th>Classe</th><th>Instrumento</th><th className="!text-right">Pontos</th></tr>
+                    </thead>
+                    <tbody>
+                      {mockRanking.map((aluno, i) => {
+                        const av = getAvatarConfig(aluno);
+                        return (
+                          <tr key={aluno.id} onClick={() => handleOpenAlunoModal(aluno)} className="cursor-pointer">
+                            <td><span className={`font-extrabold text-[1.1rem] [font-family:Manrope,sans-serif] ${i === 0 ? 'text-[#c95800]' : ''}`}>{i + 1}º</span></td>
+                            <td>
+                              <div className="flex items-center gap-3">
+                                <span className="w-12 h-12 rounded-full overflow-hidden bg-[#1a130e] shrink-0 flex items-start justify-center"><AvatarPixel config={av.config} isSilhouette={av.isSilhouette} /></span>
+                                <div className="min-w-0">
+                                  <div className="font-bold">{aluno.nome}</div>
+                                  {(aluno.conquistas || []).length > 0 && (
+                                    <div className="flex flex-wrap gap-1 mt-1">
+                                      {(aluno.conquistas || []).map((c: any, idx: number) => (
+                                        <span key={idx} className="w-6 h-6 rounded-[6px] bg-[#f1e8da] overflow-hidden flex items-center justify-center" title={`${c.nome} (+${c.pontos} XP)`}>
+                                          {c.icone_url || resolveTrophyImage(c.instrumento, c.classe)
+                                            ? <img src={c.icone_url || resolveTrophyImage(c.instrumento, c.classe)} alt={c.nome} className="w-full h-full object-contain p-0.5" />
+                                            : <Trophy className="w-3 h-3 text-[#c95800]" />}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </td>
+                            <td><Pilula>{getClasse(aluno.xp)}</Pilula></td>
+                            <td className="text-[#6e5d4f]">{getInstrumento(aluno)}</td>
+                            <td className="text-right font-extrabold whitespace-nowrap">{(aluno.xp || 0).toLocaleString('pt-BR')} pts</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <div className="px-4 py-3 border-t border-[#e4d8c6] text-[.84rem] text-[#6e5d4f]">Total: <strong className="text-[#21160f]">{mockRanking.length} alunos</strong></div>
+                </div>
+              )}
+            </div>
+
+            {/* lateral: temporada, hora dupla, campeã e regras */}
+            <aside className="flex flex-col gap-4 min-w-0 md:grid md:grid-cols-2 lg:flex">
+              {telaGrande && <ContagemTemporadaCrm dataFim={temporadaAtual.data_fim || '2026-09-22T23:59:59-04:00'} nome={temporadaAtual.nome || 'Temporada 3'} />}
+              {telaGrande && <HoraDuplaCrm />}
+
+              <section className="crm-card crm-card-dark">
+                <div className="flex items-center gap-4">
+                  <div className="w-20 h-20 rounded-[14px] overflow-hidden bg-[#2b1f17] shrink-0 flex items-end">
+                    <AvatarPixel config={{ skinId: 'skin_t2_3', instrumentId: 'inst_gui_4', backgroundId: 'bg_4', tileId: 'tile_1', fontId: 'font_3' }} isSilhouette={false} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[.72rem] font-extrabold tracking-[.15em] uppercase text-[#ff9b54]">Campeã da temporada 2</div>
+                    <div className="font-extrabold leading-tight mt-1 [font-family:Manrope,sans-serif]">Kemily de Farias Oliveira</div>
+                    <div className="text-[.84rem] text-[#f9f2e6aa] mt-1">46.217.414 pontos · 1º lugar geral</div>
+                  </div>
+                </div>
+                <p className="text-[.84rem] text-[#f9f2e6cc] mt-3">Parabéns Kemily pelo desempenho incrível e dedicação exemplar em todas as aulas, treinos e desafios! 🎸🔥</p>
+              </section>
+
+              <section className="crm-card md:col-span-2 lg:col-span-1">
+                <h2 className="crm-card-title mb-3"><Sparkles size={18} className="text-[#c95800]" /> Como pontuar</h2>
+                <div className="crm-list">
+                  <div className="crm-row items-start">
+                    <span className="text-xl">💎</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold">Indicação fechada</div>
+                      <div className="text-[.82rem] text-[#6e5d4f]">Indicou e o amigo se matriculou.</div>
+                    </div>
+                    <Pilula cor="green">+1.000.000</Pilula>
+                  </div>
+                  <div className="crm-row items-start">
+                    <span className="text-xl">👑</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold">Prova final do módulo</div>
+                      <div className="text-[.82rem] text-[#6e5d4f]">Trilha EAD. Só pode fazer 1 vez.</div>
+                    </div>
+                    <Pilula cor="yellow">+100.000</Pilula>
+                  </div>
+                  <div className="crm-row items-start">
+                    <span className="text-xl">🔁</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="font-bold">Refazer questionários</div>
+                      <div className="text-[.82rem] text-[#6e5d4f]">Cada aprovação (80% ou mais), quantas vezes quiser.</div>
+                    </div>
+                    <Pilula cor="orange">+50.000</Pilula>
+                  </div>
+                </div>
+              </section>
+            </aside>
+          </div>
+        </Pagina>
+      </div>
+
+      <div className="hidden md:block">
+        <Janela
+          aberta={isModalOpen}
+          titulo={<><Trophy size={20} className="text-[#c95800]" /> Dar conquista a um aluno</>}
+          onFechar={() => setIsModalOpen(false)}
+          largura={520}
+          rodape={<>
+            <Botao variante="ghost" onClick={() => setIsModalOpen(false)}>Cancelar</Botao>
+            <Botao type="submit" form="form-atribuir-nova"><Save size={18} /> Dar pontos</Botao>
+          </>}
+        >
+          <form id="form-atribuir-nova" onSubmit={handleAssign} className="flex flex-col gap-4">
+            <div>
+              <label className="crm-label" htmlFor="rk-aluno">Aluno</label>
+              <select id="rk-aluno" required className="crm-select" value={assignData.aluno_id} onChange={e => setAssignData({ ...assignData, aluno_id: e.target.value })}>
+                <option value="">Escolha o aluno...</option>
+                {alunosList.map(a => <option key={a.id} value={a.id}>{a.nome}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="crm-label" htmlFor="rk-conquista">Conquista</label>
+              <select id="rk-conquista" required className="crm-select" value={assignData.conquista_id} onChange={e => setAssignData({ ...assignData, conquista_id: e.target.value })}>
+                <option value="">Escolha a conquista...</option>
+                {conquistasList.map(c => <option key={c.id} value={c.id}>{c.nome} (+{c.pontos} XP)</option>)}
+              </select>
+            </div>
+          </form>
+        </Janela>
+      </div>
+
       {/* FAB */}
       <button
         onClick={() => setIsModalOpen(true)}
-        className="fixed bottom-8 left-20 w-12 h-12 rounded-full flex items-center justify-center text-white text-xl font-black z-20 pressable-btn"
+        className="md:hidden fixed bottom-8 left-20 w-12 h-12 rounded-full flex items-center justify-center text-white text-xl font-black z-20 pressable-btn"
         style={{ background: '#ff6b00', border: '3px solid #261812', boxShadow: '4px 4px 0 #000' }}
       >
         +
@@ -491,7 +693,7 @@ export default function Ranking() {
 
       {/* Modal */}
       {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div className="md:hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
           <motion.div 
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -544,6 +746,7 @@ export default function Ranking() {
       {/* Aluno Profile Modal */}
       {isAlunoModalOpen && selectedAluno && (
         <PerfilEstudanteModal 
+          visualCrm={window.innerWidth >= 768}
           selectedAluno={selectedAluno} 
           user={user} 
           onClose={() => setIsAlunoModalOpen(false)} 

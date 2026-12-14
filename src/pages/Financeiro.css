@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .finance-content { display: grid; gap: 14px; }
 .finance-periodo, .finance-actions { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; }
 .finance-periodo [aria-current='date'] { background: var(--app-alt); border-color: var(--crm-brand); color: var(--crm-accent-text); }
@@ -36,3 +38,5 @@
 .finance-dialog { overflow: auto; }
 .finance-dialog:has(> button.absolute) { padding-top: 58px; }
 .finance-row-card > .flex { flex-wrap: wrap; gap: 8px; }
+
+}

@@ -1,3 +1,5 @@
+/* Visual atual do celular: só vale abaixo de 768px (tablet/PC usa src/styles/crm.css). */
+@media (max-width: 767.98px) {
 .dashboard-body { display: grid; gap: 16px; }
 .dashboard-header .dashboard-search { flex: 1 1 240px; max-width: 380px; }
 .dashboard-header .crm-actions { margin-left: auto; }
@@ -47,4 +49,6 @@
 @media (max-width: 600px) {
   .dashboard-meta-content, .dashboard-grid-two { grid-template-columns: 1fr; }
   .dashboard-header .crm-actions { margin-left: 0; }
+}
+
 }
