@@ -4,8 +4,9 @@ import { Bell, HelpCircle, Search, ChevronLeft, ChevronRight, Zap, Users, AlertT
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
-import { Pagina, CabecalhoPagina, Cartao, Pilula, Filtros, Botao, Vazio, Janela } from '../components/crm/ui';
-import { statusAula, estiloBlocoAula, ehExperimental, ehAulaEncerrada, LEGENDA_STATUS } from '../components/crm/agendaStatus';
+import { Pagina, Cartao, Pilula, Filtros, Botao, Vazio, Janela } from '../components/crm/ui';
+import { statusAula, ehExperimental } from '../components/crm/agendaStatus';
+import { QuadroAgenda, type LinhaAgenda } from '../components/crm/QuadroAgenda';
 
 const DIAS_DB = ['domingo', 'segunda', 'terca', 'quarta', 'quinta', 'sexta', 'sabado'];
 const DIA_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
@@ -371,7 +372,6 @@ export default function Agenda() {
   const aulasVisao = fonteVisao.filter(porProfessor);
   const carregandoVisao = navType === 'semana' ? carregandoSemana : loading;
 
-  const profsComAula = professores.filter(p => fonteVisao.some(a => String(a.professor_id) === String(p.id)));
   const colunasProf = professores.filter(p =>
     (selectedProfessor === 'todos' || String(p.id) === selectedProfessor) &&
     (aulasDia.some(a => String(a.professor_id) === String(p.id)) || HOURS.some(h => estaDisponivel(p, currentBaseDate, h)))
@@ -391,108 +391,81 @@ export default function Agenda() {
   const tituloVisao = navType === 'semana'
     ? `Semana de ${format(diasVisiveis[0], 'dd/MM')} a ${format(diasVisiveis[diasVisiveis.length - 1], 'dd/MM')}`
     : (ehHoje ? 'Aulas de hoje' : currentBaseDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }));
-  const subtituloVisao = navType === 'semana'
-    ? 'Toque no dia para ver o quadro por professor. Toque na aula para marcar presença, falta ou reposição.'
-    : `${currentBaseDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long', year: 'numeric' })} · toque na aula para ver todas as ações`;
 
-  const aulasNaHora = (lista: any[], h: string) => lista
-    .filter(a => horaDaAula(a).substring(0, 2) === h.substring(0, 2))
-    .sort((a, b) => horaDaAula(a).localeCompare(horaDaAula(b)));
+  const profPorChave = (chave: string) => professores.find(p => String(p.id) === chave)?.id;
+  const profDaAula = (a: any) => professores.find(p => String(p.id) === String(a.professor_id));
 
-  const nomeCurto = (a: any) => {
-    const nome = a.aluno_nome && a.aluno_nome !== 'Aula Experimental' ? a.aluno_nome : (ehExperimental(a) ? 'Experimental' : 'Aluno');
-    return nome.split(' ').slice(0, 2).join(' ');
-  };
-
-  const renderBloco = (aula: any, compacto?: boolean) => {
-    const st = statusAula(aula);
-    const riscada = st.cor === 'red';
-    const prof = professores.find(p => String(p.id) === String(aula.professor_id));
-    const podeMarcar = !compacto && !ehAulaEncerrada(aula);
-    return (
-      <div
-        key={aula.id}
-        role="button"
-        tabIndex={0}
-        draggable={!reschedulingAula && !riscada}
-        onDragStart={(e) => handleDragStart(e, aula)}
-        onDragEnd={() => setIsDragging(false)}
-        onClick={(e) => { e.stopPropagation(); setAulaAberta(aula); }}
-        onKeyDown={(e) => { if (e.key === 'Enter') setAulaAberta(aula); }}
-        className="w-full text-left rounded-xl px-2.5 py-2 cursor-pointer transition-[filter] hover:brightness-95"
-        style={{ ...estiloBlocoAula(aula), opacity: reschedulingAula ? 0.55 : 1, minHeight: 44 }}
-        title={`${horaDaAula(aula)} · ${aula.aluno_nome || 'Aula'} · ${st.rotulo}`}
-      >
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-[12px] font-bold tabular-nums" style={{ color: 'var(--crm-muted)' }}>{horaDaAula(aula)}</span>
-          <span className="text-[11px] font-bold truncate" style={{ color: `var(--crm-${st.cor})` }}>{st.rotulo}</span>
-        </div>
-        <div className={`font-bold leading-tight truncate ${compacto ? 'text-[13px]' : 'text-[14px]'} ${riscada ? 'line-through opacity-70' : ''}`}>{nomeCurto(aula)}</div>
-        {(compacto && prof) || ehExperimental(aula) || confirmedMsgIds.has(aula.id) ? (
-          <div className="flex flex-wrap items-center gap-1 mt-1">
-            {compacto && prof && (
-              <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--crm-muted)' }}>
-                <span className="w-2 h-2 rounded-full" style={{ background: prof.cor_agenda || 'var(--crm-orange)' }} />
-                {String(prof.nome || '').split(' ')[0]}
+  const linhasAgenda: LinhaAgenda[] = navType === 'dia'
+    ? (reschedulingAula ? professores.filter(p => selectedProfessor === 'todos' || String(p.id) === selectedProfessor) : colunasProf).map(p => {
+        const doProf = aulasDia.filter(a => String(a.professor_id) === String(p.id));
+        return {
+          chave: String(p.id),
+          aulas: doProf,
+          livre: (h: string) => estaDisponivel(p, currentBaseDate, h),
+          cabecalho: (
+            <>
+              <span className="flex items-center gap-1.5">
+                <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: p.cor_agenda || 'var(--crm-orange)' }} />
+                <span className="truncate">{String(p.nome || '').split(' ')[0]}</span>
               </span>
-            )}
-            {ehExperimental(aula) && <Pilula cor="yellow" style={{ padding: '1px 8px', fontSize: '.7rem' }}>Experimental</Pilula>}
-            {confirmedMsgIds.has(aula.id) && <Pilula cor="green" style={{ padding: '1px 8px', fontSize: '.7rem' }}>WhatsApp enviado</Pilula>}
-          </div>
-        ) : null}
-        {podeMarcar && (
-          <div className="flex gap-1.5 mt-2">
-            <button type="button" disabled={salvandoStatus} onClick={(e) => { e.stopPropagation(); marcarStatus(aula, 'realizada'); }}
-              className="flex-1 h-11 rounded-full grid place-items-center text-white disabled:opacity-50" style={{ background: 'var(--crm-green)' }}
-              title="Aula realizada" aria-label="Marcar aula realizada"><Check className="w-5 h-5" /></button>
-            <button type="button" disabled={salvandoStatus} onClick={(e) => { e.stopPropagation(); marcarStatus(aula, 'falta_aluno'); }}
-              className="flex-1 h-11 rounded-full grid place-items-center text-white disabled:opacity-50" style={{ background: 'var(--crm-red)' }}
-              title="Aluno faltou" aria-label="Marcar falta do aluno"><X className="w-5 h-5" /></button>
-            {!ehExperimental(aula) && (
-              <button type="button" onClick={(e) => { e.stopPropagation(); setCancelModalAula(aula); }}
-                className="flex-1 h-11 rounded-full grid place-items-center text-white" style={{ background: 'var(--crm-blue)' }}
-                title="Mandar para reposição" aria-label="Mandar para reposição"><RefreshCcw className="w-4 h-4" /></button>
-            )}
-          </div>
-        )}
-      </div>
-    );
-  };
-
-  const celulaVazia = (livre: boolean) => (
-    reschedulingAula
-      ? <div className="h-11 rounded-xl grid place-items-center text-[12px] font-bold" style={{ border: '2px dashed var(--crm-orange)', color: 'var(--crm-ember)' }}>Pôr aqui</div>
-      : livre
-        ? <div className="h-11 rounded-xl grid place-items-center text-[12px] font-semibold" style={{ background: 'var(--crm-surface-2)', color: 'var(--crm-muted)' }}>Livre</div>
-        : null
-  );
-
-  const thSticky: React.CSSProperties = { position: 'sticky', top: 0, zIndex: 3, padding: '10px 12px' };
-  const colHora: React.CSSProperties = { position: 'sticky', left: 0, zIndex: 2, background: 'var(--crm-surface-2)', padding: '10px 8px', width: 64, verticalAlign: 'top' };
+              <small>{doProf.length} {doProf.length === 1 ? 'aula' : 'aulas'}</small>
+            </>
+          ),
+        };
+      })
+    : diasVisiveis.map(d => {
+        const dStr = format(d, 'yyyy-MM-dd');
+        const doDia = aulasVisao.filter(a => dataDaAula(a) === dStr);
+        return {
+          chave: dStr,
+          aulas: doDia,
+          destaque: dStr === format(new Date(), 'yyyy-MM-dd'),
+          cabecalho: (
+            <button type="button" onClick={() => { setDiaOffset(offsetDe(d)); setNavType('dia'); }} title="Ver este dia por professor">
+              {DIA_CURTO[d.getDay()]} {format(d, 'dd/MM')}
+              <small>{doDia.length} {doDia.length === 1 ? 'aula' : 'aulas'}</small>
+            </button>
+          ),
+        };
+      });
 
   const visaoTablet = (
     <div className="hidden md:block">
-      <Pagina>
-        <CabecalhoPagina
-          kicker="Aulas"
-          titulo={<span className="capitalize">{tituloVisao}</span>}
-          subtitulo={subtituloVisao}
-          acoes={
-            <>
-              <Botao variante="ghost" className="crm-btn-icon" aria-label={navType === 'semana' ? 'Semana anterior' : 'Dia anterior'} onClick={() => setDiaOffset(o => o - (navType === 'semana' ? 7 : 1))}><ChevronLeft className="w-5 h-5" /></Botao>
-              <Botao variante={ehHoje ? 'principal' : 'ghost'} onClick={() => setDiaOffset(0)}>Hoje</Botao>
-              <Botao variante="ghost" className="crm-btn-icon" aria-label={navType === 'semana' ? 'Próxima semana' : 'Próximo dia'} onClick={() => setDiaOffset(o => o + (navType === 'semana' ? 7 : 1))}><ChevronRight className="w-5 h-5" /></Botao>
-              <input
-                type="date"
-                className="crm-input"
-                style={{ width: 170 }}
-                aria-label="Ir para a data"
-                value={dataBaseStr}
-                onChange={(e) => { if (e.target.value) setDiaOffset(offsetDe(new Date(e.target.value + 'T12:00:00'))); }}
-              />
-            </>
-          }
-        />
+      <Pagina className="agenda-tela">
+        <div className="agenda-barra">
+          <h1>{tituloVisao}</h1>
+          <Filtros<'dia' | 'semana'>
+            opcoes={[{ valor: 'dia', rotulo: 'Dia' }, { valor: 'semana', rotulo: 'Semana' }]}
+            valor={navType}
+            onChange={setNavType}
+          />
+          <Botao variante="ghost" className="crm-btn-icon" aria-label={navType === 'semana' ? 'Semana anterior' : 'Dia anterior'} onClick={() => setDiaOffset(o => o - (navType === 'semana' ? 7 : 1))}><ChevronLeft className="w-5 h-5" /></Botao>
+          <Botao variante={ehHoje ? 'principal' : 'ghost'} onClick={() => setDiaOffset(0)}>Hoje</Botao>
+          <Botao variante="ghost" className="crm-btn-icon" aria-label={navType === 'semana' ? 'Próxima semana' : 'Próximo dia'} onClick={() => setDiaOffset(o => o + (navType === 'semana' ? 7 : 1))}><ChevronRight className="w-5 h-5" /></Botao>
+          <input
+            type="date"
+            className="crm-input"
+            style={{ width: 150 }}
+            aria-label="Ir para a data"
+            value={dataBaseStr}
+            onChange={(e) => { if (e.target.value) setDiaOffset(offsetDe(new Date(e.target.value + 'T12:00:00'))); }}
+          />
+          <select className="crm-input" style={{ width: 170 }} aria-label="Professor" value={selectedProfessor} onChange={e => setSelectedProfessor(e.target.value)}>
+            <option value="todos">Todos professores</option>
+            {professores.map(p => <option key={p.id} value={String(p.id)}>{String(p.nome || '').split(' ')[0]}</option>)}
+          </select>
+        </div>
+
+        <div className="agenda-resumo">
+          <span><b>{contagem.total}</b> {contagem.total === 1 ? 'aula' : 'aulas'}</span>
+          <span><i style={{ background: 'var(--crm-orange)' }} /><b>{contagem.pendentes}</b> pendentes</span>
+          <span><i style={{ background: 'var(--crm-green)' }} /><b>{contagem.ok}</b> confirmadas ou realizadas</span>
+          <span><i style={{ background: 'var(--crm-red)' }} /><b>{contagem.faltas}</b> faltas ou canceladas</span>
+          <span><i style={{ background: 'var(--crm-blue)' }} /><b>{contagem.repor}</b> reposições</span>
+          {navType === 'semana' && professores.filter(p => aulasVisao.some(a => String(a.professor_id) === String(p.id))).map(p => (
+            <span key={p.id}><i style={{ borderRadius: '50%', background: p.cor_agenda || 'var(--crm-orange)' }} />{String(p.nome || '').split(' ')[0]}</span>
+          ))}
+        </div>
 
         {reschedulingAula && (
           <div className="crm-card flex flex-wrap items-center gap-3" style={{ background: 'var(--crm-blue-soft)', borderColor: 'transparent' }}>
@@ -505,151 +478,25 @@ export default function Agenda() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Filtros<'dia' | 'semana'>
-            opcoes={[{ valor: 'dia', rotulo: 'Dia' }, { valor: 'semana', rotulo: 'Semana' }]}
-            valor={navType}
-            onChange={setNavType}
-          />
-          <span className="w-px h-8" style={{ background: 'var(--crm-line)' }} />
-          <div className="flex-1 min-w-0">
-            <Filtros<string>
-              opcoes={[{ valor: 'todos', rotulo: 'Todos os professores' }, ...profsComAula.map(p => ({
-                valor: String(p.id),
-                rotulo: String(p.nome || '').split(' ')[0],
-                qtd: fonteVisao.filter(a => String(a.professor_id) === String(p.id)).length,
-              }))]}
-              valor={selectedProfessor}
-              onChange={setSelectedProfessor}
-            />
-          </div>
-        </div>
-
-        <div className="crm-card flex flex-wrap items-center gap-x-8 gap-y-3" style={{ paddingBlock: 14 }}>
-          <div><span className="crm-stat-label">Aulas</span><div className="text-2xl font-extrabold" style={{ fontFamily: 'var(--crm-display)' }}>{contagem.total}</div></div>
-          <div><span className="crm-stat-label">Pendentes</span><div className="text-2xl font-extrabold" style={{ fontFamily: 'var(--crm-display)', color: 'var(--crm-orange)' }}>{contagem.pendentes}</div></div>
-          <div><span className="crm-stat-label">Confirmadas / realizadas</span><div className="text-2xl font-extrabold" style={{ fontFamily: 'var(--crm-display)', color: 'var(--crm-green)' }}>{contagem.ok}</div></div>
-          <div><span className="crm-stat-label">Faltas / canceladas</span><div className="text-2xl font-extrabold" style={{ fontFamily: 'var(--crm-display)', color: 'var(--crm-red)' }}>{contagem.faltas}</div></div>
-          <div><span className="crm-stat-label">Reposições</span><div className="text-2xl font-extrabold" style={{ fontFamily: 'var(--crm-display)', color: 'var(--crm-blue)' }}>{contagem.repor}</div></div>
-          <div className="ml-auto flex flex-wrap gap-2">
-            {LEGENDA_STATUS.map(l => <Pilula key={l.cor} cor={l.cor}>{l.rotulo}</Pilula>)}
-          </div>
-        </div>
-
-        {carregandoVisao ? (
+        {carregandoVisao && fonteVisao.length === 0 ? (
           <Cartao><Vazio titulo="Carregando aulas..." /></Cartao>
-        ) : navType === 'dia' ? (
-          colunasProf.length === 0 ? (
-            <Cartao><Vazio titulo="Nenhuma aula neste dia" texto="Use as setas ou a data acima para ver outro dia." /></Cartao>
-          ) : (
-            <div className="crm-table-wrap" style={{ maxHeight: 'calc(100dvh - 250px)', minHeight: 360, overflow: 'auto' }}>
-              <table className="crm-table" style={{ tableLayout: 'fixed', minWidth: 64 + colunasProf.length * 190 }}>
-                <colgroup>
-                  <col style={{ width: 64 }} />
-                  {colunasProf.map(p => <col key={p.id} />)}
-                </colgroup>
-                <thead>
-                  <tr>
-                    <th style={{ ...thSticky, left: 0, zIndex: 4 }}>Hora</th>
-                    {colunasProf.map(p => (
-                      <th key={p.id} style={thSticky}>
-                        <span className="inline-flex items-center gap-2" style={{ textTransform: 'none', letterSpacing: 0, fontSize: '.9rem', color: 'var(--crm-ink)' }}>
-                          <span className="w-3 h-3 rounded-full shrink-0" style={{ background: p.cor_agenda || 'var(--crm-orange)' }} />
-                          <span className="truncate">{String(p.nome || '').split(' ')[0]}</span>
-                          <span style={{ color: 'var(--crm-muted)', fontWeight: 600 }}>{aulasDia.filter(a => String(a.professor_id) === String(p.id)).length}</span>
-                        </span>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {HOURS.map(h => (
-                    <tr key={h}>
-                      <td style={colHora}><span className="font-bold tabular-nums text-sm">{h}</span></td>
-                      {colunasProf.map(p => {
-                        const lista = aulasNaHora(aulasDia.filter(a => String(a.professor_id) === String(p.id)), h);
-                        return (
-                          <td
-                            key={p.id}
-                            style={{ padding: 6, verticalAlign: 'top', cursor: reschedulingAula ? 'pointer' : undefined, background: isDragging ? 'var(--crm-orange-soft)' : undefined }}
-                            onDragOver={(e) => e.preventDefault()}
-                            onDrop={(e) => soltarNoQuadro(e, dataBaseStr, h, p.id)}
-                            onClick={() => tocarHorario(dataBaseStr, h, p.id)}
-                          >
-                            <div className="flex flex-col gap-1.5">
-                              {lista.map(a => renderBloco(a))}
-                              {lista.length === 0 && celulaVazia(estaDisponivel(p, currentBaseDate, h))}
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )
+        ) : linhasAgenda.length === 0 ? (
+          <Cartao><Vazio titulo="Nenhuma aula neste dia" texto="Use as setas ou a data acima para ver outro dia." /></Cartao>
         ) : (
-          <div className="crm-table-wrap" style={{ maxHeight: 'calc(100dvh - 250px)', minHeight: 360, overflow: 'auto' }}>
-            <table className="crm-table" style={{ tableLayout: 'fixed', minWidth: 64 + diasVisiveis.length * 150 }}>
-              <colgroup>
-                <col style={{ width: 64 }} />
-                {diasVisiveis.map(d => <col key={d.toISOString()} />)}
-              </colgroup>
-              <thead>
-                <tr>
-                  <th style={{ ...thSticky, left: 0, zIndex: 4 }}>Hora</th>
-                  {diasVisiveis.map(d => {
-                    const dStr = format(d, 'yyyy-MM-dd');
-                    const qtd = aulasVisao.filter(a => dataDaAula(a) === dStr).length;
-                    const hoje = dStr === format(new Date(), 'yyyy-MM-dd');
-                    return (
-                      <th key={dStr} style={{ ...thSticky, padding: 6 }}>
-                        <button
-                          type="button"
-                          onClick={() => { setDiaOffset(offsetDe(d)); setNavType('dia'); }}
-                          className="w-full rounded-xl px-2 py-1.5 text-left"
-                          style={{ minHeight: 44, background: hoje ? 'var(--crm-ink)' : 'transparent', color: hoje ? '#f9f2e6' : 'var(--crm-ink)', textTransform: 'none', letterSpacing: 0 }}
-                          title="Ver este dia por professor"
-                        >
-                          <span className="block text-[12px] font-bold opacity-75">{DIA_CURTO[d.getDay()]}</span>
-                          <span className="flex items-baseline justify-between gap-2">
-                            <span className="text-lg font-extrabold" style={{ fontFamily: 'var(--crm-display)' }}>{format(d, 'dd/MM')}</span>
-                            <span className="text-[12px] font-semibold opacity-75">{qtd} {qtd === 1 ? 'aula' : 'aulas'}</span>
-                          </span>
-                        </button>
-                      </th>
-                    );
-                  })}
-                </tr>
-              </thead>
-              <tbody>
-                {HOURS.map(h => (
-                  <tr key={h}>
-                    <td style={colHora}><span className="font-bold tabular-nums text-sm">{h}</span></td>
-                    {diasVisiveis.map(d => {
-                      const dStr = format(d, 'yyyy-MM-dd');
-                      const lista = aulasNaHora(aulasVisao.filter(a => dataDaAula(a) === dStr), h);
-                      return (
-                        <td
-                          key={dStr}
-                          style={{ padding: 6, verticalAlign: 'top', cursor: reschedulingAula ? 'pointer' : undefined, background: isDragging ? 'var(--crm-orange-soft)' : undefined }}
-                          onDragOver={(e) => e.preventDefault()}
-                          onDrop={(e) => soltarNoQuadro(e, dStr, h)}
-                          onClick={() => tocarHorario(dStr, h)}
-                        >
-                          <div className="flex flex-col gap-1.5">
-                            {lista.map(a => renderBloco(a, true))}
-                            {lista.length === 0 && celulaVazia(false)}
-                          </div>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <QuadroAgenda
+            horas={HOURS}
+            linhas={linhasAgenda}
+            titulo={navType === 'dia' ? 'Professor' : 'Dia'}
+            compacto={navType === 'semana'}
+            remarcando={!!reschedulingAula}
+            corProfessor={a => profDaAula(a)?.cor_agenda || 'var(--crm-orange)'}
+            nomeProfessor={a => String(profDaAula(a)?.nome || a.professor_nome || '').split(' ')[0]}
+            whatsEnviado={a => confirmedMsgIds.has(a.id)}
+            onAbrir={setAulaAberta}
+            onArrastar={handleDragStart}
+            onSoltar={(e, linha, h) => navType === 'dia' ? soltarNoQuadro(e, dataBaseStr, h, profPorChave(linha)) : soltarNoQuadro(e, linha, h)}
+            onTocarHorario={(linha, h) => navType === 'dia' ? tocarHorario(dataBaseStr, h, profPorChave(linha)) : tocarHorario(linha, h)}
+          />
         )}
       </Pagina>
 
