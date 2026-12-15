@@ -389,7 +389,7 @@ export default function Agenda() {
 
   const ehHoje = diaOffset === 0;
   const tituloVisao = navType === 'semana'
-    ? `Semana de ${format(diasVisiveis[0], 'dd/MM')} a ${format(diasVisiveis[diasVisiveis.length - 1], 'dd/MM')}`
+    ? `Semana ${format(diasVisiveis[0], 'dd/MM')} a ${format(diasVisiveis[diasVisiveis.length - 1], 'dd/MM')}`
     : (ehHoje ? 'Aulas de hoje' : currentBaseDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }));
 
   const profPorChave = (chave: string) => professores.find(p => String(p.id) === chave)?.id;
@@ -450,7 +450,7 @@ export default function Agenda() {
             value={dataBaseStr}
             onChange={(e) => { if (e.target.value) setDiaOffset(offsetDe(new Date(e.target.value + 'T12:00:00'))); }}
           />
-          <select className="crm-input" style={{ width: 170 }} aria-label="Professor" value={selectedProfessor} onChange={e => setSelectedProfessor(e.target.value)}>
+          <select className="crm-input" style={{ width: 160, paddingInline: 10 }} aria-label="Professor" value={selectedProfessor} onChange={e => setSelectedProfessor(e.target.value)}>
             <option value="todos">Todos professores</option>
             {professores.map(p => <option key={p.id} value={String(p.id)}>{String(p.nome || '').split(' ')[0]}</option>)}
           </select>

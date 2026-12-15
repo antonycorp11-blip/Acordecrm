@@ -82,14 +82,22 @@ export function ConteudoMenu({ recolhido = false, onNavegar }: { recolhido?: boo
 
 export function Sidebar() {
   const location = useLocation();
-  const [recolhido, setRecolhido] = React.useState(() => localStorage.getItem('crm_menu_recolhido') === '1');
+  const [recolhidoGeral, setRecolhido] = React.useState(() => localStorage.getItem('crm_menu_recolhido') === '1');
 
   // Em telas médias (tablet em pé) começa recolhido
   React.useEffect(() => {
     if (window.innerWidth < 1100 && localStorage.getItem('crm_menu_recolhido') === null) setRecolhido(true);
   }, [location.pathname]);
 
-  const alternar = () => setRecolhido((r) => { localStorage.setItem('crm_menu_recolhido', r ? '0' : '1'); return !r; });
+  // A agenda precisa da largura toda: no tablet o menu começa recolhido nela (dá para abrir no botão)
+  const agendaApertada = location.pathname.startsWith('/agenda') && window.innerWidth < 1400;
+  const [abertoNaAgenda, setAbertoNaAgenda] = React.useState(false);
+  const recolhido = agendaApertada ? !abertoNaAgenda : recolhidoGeral;
+
+  const alternar = () => {
+    if (agendaApertada) { setAbertoNaAgenda((a) => !a); return; }
+    setRecolhido((r) => { localStorage.setItem('crm_menu_recolhido', r ? '0' : '1'); return !r; });
+  };
 
   return (
     <aside className={cn('hidden md:flex crm-sidebar h-screen sticky top-0 shrink-0 relative transition-[width] duration-200', recolhido ? 'w-[76px]' : 'w-[248px]')}>

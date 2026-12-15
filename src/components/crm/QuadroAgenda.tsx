@@ -16,19 +16,19 @@ export interface LinhaAgenda {
 
 const horaDe = (a: any) => String(a?.horario || '').substring(0, 5);
 
-const nomeNoQuadro = (a: any, curto: boolean) => {
-  const nome = a.aluno_nome && a.aluno_nome !== 'Aula Experimental' ? String(a.aluno_nome).trim() : (ehExperimental(a) ? 'Experimental' : 'Aluno');
+/** Nome em duas linhas: primeiro nome e um sobrenome (pula "de", "da"...). */
+const nomeEmLinhas = (a: any): string[] => {
+  const nome = a.aluno_nome && a.aluno_nome !== 'Aula Experimental' ? String(a.aluno_nome).trim() : (ehExperimental(a) ? 'Experim.' : 'Aluno');
   const [primeiro, ...resto] = nome.split(/\s+/);
   const segundo = resto.find(p => p.length > 2);
-  if (!segundo) return primeiro;
-  return curto ? `${primeiro} ${segundo[0]}.` : `${primeiro} ${segundo}`;
+  return segundo ? [primeiro, segundo] : [primeiro];
 };
 
 export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corProfessor, nomeProfessor, whatsEnviado, onAbrir, onArrastar, onSoltar, onTocarHorario }: {
   horas: string[];
   linhas: LinhaAgenda[];
   titulo: string;
-  /** Semana: blocos de uma linha só, com a bolinha da cor do professor. */
+  /** Semana: blocos menores, com o professor no lugar do curso. */
   compacto?: boolean;
   remarcando: boolean;
   corProfessor: (aula: any) => string;
@@ -52,6 +52,10 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
     const st = statusAula(a);
     const exp = ehExperimental(a);
     const status = String(a.status || '');
+    const icone = ['realizada', 'presente'].includes(status) ? <Check className="qa-icone" style={{ color: 'var(--crm-green)' }} aria-hidden="true" />
+      : st.cor === 'red' ? <X className="qa-icone" style={{ color: 'var(--crm-red)' }} aria-hidden="true" />
+      : st.cor === 'blue' ? <RefreshCcw className="qa-icone" style={{ color: 'var(--crm-blue)' }} aria-hidden="true" />
+      : null;
     const quebrada = !horaDe(a).endsWith(':00');
     const dica = [horaDe(a), a.aluno_nome || 'Aula', a.curso_nome, `Prof. ${nomeProfessor(a)}`, st.rotulo, whatsEnviado(a) ? 'WhatsApp enviado' : ''].filter(Boolean).join(' · ');
     return (
@@ -68,18 +72,14 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
         title={dica}
         aria-label={dica}
       >
-        <span className="qa-nome">
+        {nomeEmLinhas(a).map((parte, i) => <span key={i} className={i === 0 ? 'qa-nome' : 'qa-nome qa-sobrenome'}>{parte}</span>)}
+        <span className="qa-detalhe">
+          {icone}
           {compacto && <i className="qa-bolinha" style={{ background: corProfessor(a) }} />}
-          <span>{nomeNoQuadro(a, !!compacto)}</span>
-          {['realizada', 'presente'].includes(status) && <Check className="qa-icone" style={{ color: 'var(--crm-green)' }} aria-hidden="true" />}
-          {st.cor === 'red' && <X className="qa-icone" style={{ color: 'var(--crm-red)' }} aria-hidden="true" />}
-          {st.cor === 'blue' && <RefreshCcw className="qa-icone" style={{ color: 'var(--crm-blue)' }} aria-hidden="true" />}
+          {quebrada ? `${horaDe(a)} ` : ''}
+          {compacto ? nomeProfessor(a) : (exp ? 'Experim.' : (a.curso_nome || ''))}
         </span>
-        {!compacto && (
-          <span className="qa-detalhe">
-            {quebrada ? `${horaDe(a)} ` : ''}{exp ? 'Experimental' : (a.curso_nome || '')}{whatsEnviado(a) ? ' · avisado' : ''}
-          </span>
-        )}
+        {!compacto && whatsEnviado(a) && <span className="qa-detalhe">Avisado</span>}
       </button>
     );
   };
