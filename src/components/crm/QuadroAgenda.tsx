@@ -1,10 +1,11 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Check, RefreshCcw, X } from 'lucide-react';
 import { ehExperimental, estiloBlocoAula, statusAula } from './agendaStatus';
 import './quadro-agenda.css';
 
 // Agenda HORIZONTAL do tablet/PC: horários no topo, professores (dia) ou dias (semana) nas linhas.
-// Tudo se ajusta para caber em uma tela só; horário sem aula fica estreito para dar espaço aos outros.
+// TODOS os horários ficam sempre visíveis e com a mesma largura (é neles que se marca/remarca aula).
+// A altura da linha acompanha só o conteúdo: nada de linha esticada com espaço sobrando.
 
 export interface LinhaAgenda {
   chave: string;
@@ -16,15 +17,23 @@ export interface LinhaAgenda {
 
 const horaDe = (a: any) => String(a?.horario || '').substring(0, 5);
 
-/** Nome em duas linhas: primeiro nome e um sobrenome (pula "de", "da"...). */
-const nomeEmLinhas = (a: any): string[] => {
-  const nome = a.aluno_nome && a.aluno_nome !== 'Aula Experimental' ? String(a.aluno_nome).trim() : (ehExperimental(a) ? 'Experim.' : 'Aluno');
-  const [primeiro, ...resto] = nome.split(/\s+/);
-  const segundo = resto.find(p => p.length > 2);
-  return segundo ? [primeiro, segundo] : [primeiro];
+/** "Gabriela Souza" se couber na largura do bloco; senão "Gabriela S.". Nunca quebra a linha. */
+const tela = typeof document !== 'undefined' ? document.createElement('canvas').getContext('2d') : null;
+const larguraTexto = (t: string): number => {
+  if (!tela) return t.length * 7;
+  tela.font = "700 12.8px 'DM Sans', system-ui, sans-serif";
+  return tela.measureText(t).width - t.length * 0.32; // mesmo tamanho e espaçamento do .qa-nome
 };
 
-export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corProfessor, nomeProfessor, whatsEnviado, onAbrir, onArrastar, onSoltar, onTocarHorario }: {
+const nomeNoQuadro = (a: any, largura: number): string => {
+  const nome = a.aluno_nome && a.aluno_nome !== 'Aula Experimental' ? String(a.aluno_nome).trim() : (ehExperimental(a) ? 'Experimental' : 'Aluno');
+  const [primeiro, ...resto] = nome.split(/\s+/);
+  const segundo = resto.find(p => p.length > 2);
+  if (!segundo) return primeiro;
+  return [`${primeiro} ${segundo}`, `${primeiro} ${segundo[0]}.`].find(t => larguraTexto(t) <= largura) || primeiro;
+};
+
+export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corProfessor, nomeProfessor, whatsEnviado, abertaId, onAbrir, onArrastar, onSoltar, onTocarHorario }: {
   horas: string[];
   linhas: LinhaAgenda[];
   titulo: string;
@@ -34,19 +43,30 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
   corProfessor: (aula: any) => string;
   nomeProfessor: (aula: any) => string;
   whatsEnviado: (aula: any) => boolean;
-  onAbrir: (aula: any) => void;
+  /** Aula com o menu aberto (fica destacada). */
+  abertaId?: string | number | null;
+  /** Recebe a posição do bloco na tela, para o menu abrir ao lado dele. */
+  onAbrir: (aula: any, bloco: DOMRect) => void;
   onArrastar: (e: React.DragEvent, aula: any) => void;
   onSoltar: (e: React.DragEvent, linha: string, hora: string) => void;
   onTocarHorario: (linha: string, hora: string) => void;
 }) {
+  // Espaço para o nome dentro do bloco: largura da coluna menos margens e bordas
+  const caixa = useRef<HTMLDivElement>(null);
+  const [largura, setLargura] = useState(70);
+  useEffect(() => {
+    const el = caixa.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const medir = () => setLargura(Math.floor((el.clientWidth - 88) / horas.length) - 16);
+    medir();
+    const ro = new ResizeObserver(medir);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [horas.length]);
+
   const naHora = (aulas: any[], h: string) => aulas
     .filter(a => horaDe(a).substring(0, 2) === h.substring(0, 2))
     .sort((a, b) => horaDe(a).localeCompare(horaDe(b)));
-
-  // Corta as pontas do dia sem nada marcado nem disponível (na remarcação mostra todos os horários)
-  const temAula = (h: string) => linhas.some(l => naHora(l.aulas, h).length > 0);
-  const usada = horas.map(h => temAula(h) || linhas.some(l => l.livre?.(h)));
-  const visiveis = remarcando || !usada.includes(true) ? horas : horas.slice(usada.indexOf(true), usada.lastIndexOf(true) + 1);
 
   const renderAula = (a: any) => {
     const st = statusAula(a);
@@ -65,14 +85,15 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
         className="qa-aula"
         data-riscada={st.cor === 'red' || undefined}
         data-exp={exp || undefined}
+        data-aberta={abertaId === a.id || undefined}
         style={{ ...estiloBlocoAula(a), opacity: remarcando ? 0.55 : undefined }}
         draggable={!remarcando && st.cor !== 'red'}
         onDragStart={e => onArrastar(e, a)}
-        onClick={e => { if (remarcando) return; e.stopPropagation(); onAbrir(a); }}
+        onClick={e => { if (remarcando) return; e.stopPropagation(); onAbrir(a, e.currentTarget.getBoundingClientRect()); }}
         title={dica}
         aria-label={dica}
       >
-        {nomeEmLinhas(a).map((parte, i) => <span key={i} className={i === 0 ? 'qa-nome' : 'qa-nome qa-sobrenome'}>{parte}</span>)}
+        <span className="qa-nome">{nomeNoQuadro(a, largura)}</span>
         <span className="qa-detalhe">
           {icone}
           {compacto && <i className="qa-bolinha" style={{ background: corProfessor(a) }} />}
@@ -85,23 +106,23 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
   };
 
   return (
-    <div className="qa" data-compacto={compacto || undefined}>
+    <div ref={caixa} className="qa" data-compacto={compacto || undefined}>
       <table>
         <colgroup>
           <col className="qa-col-linha" />
-          {visiveis.map(h => <col key={h} className={!remarcando && !temAula(h) ? 'qa-col-vazia' : undefined} />)}
+          {horas.map(h => <col key={h} />)}
         </colgroup>
         <thead>
           <tr>
             <th scope="col">{titulo}</th>
-            {visiveis.map(h => <th key={h} scope="col" aria-label={h}>{h.substring(0, 2)}h</th>)}
+            {horas.map(h => <th key={h} scope="col" aria-label={h}>{h.substring(0, 2)}h</th>)}
           </tr>
         </thead>
         <tbody>
           {linhas.map(l => (
             <tr key={l.chave} data-destaque={l.destaque || undefined}>
               <th scope="row">{l.cabecalho}</th>
-              {visiveis.map(h => {
+              {horas.map(h => {
                 const aulas = naHora(l.aulas, h);
                 const livre = aulas.length === 0 && !!l.livre?.(h);
                 return (

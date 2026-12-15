@@ -177,7 +177,7 @@ export default function Agenda() {
   };
 
   useEffect(() => {
-    const handleClickOutside = () => setSelectedAula(null);
+    const handleClickOutside = () => { setSelectedAula(null); setAulaAberta(null); };
     window.addEventListener('click', handleClickOutside);
     return () => window.removeEventListener('click', handleClickOutside);
   }, []);
@@ -191,7 +191,7 @@ export default function Agenda() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setReschedulingAula(null);
+      if (e.key === 'Escape') { setReschedulingAula(null); setAulaAberta(null); }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -372,10 +372,8 @@ export default function Agenda() {
   const aulasVisao = fonteVisao.filter(porProfessor);
   const carregandoVisao = navType === 'semana' ? carregandoSemana : loading;
 
-  const colunasProf = professores.filter(p =>
-    (selectedProfessor === 'todos' || String(p.id) === selectedProfessor) &&
-    (aulasDia.some(a => String(a.professor_id) === String(p.id)) || HOURS.some(h => estaDisponivel(p, currentBaseDate, h)))
-  );
+  // Todos os professores aparecem, mesmo sem aula no dia: é na linha deles que se marca um horário novo
+  const colunasProf = professores.filter(p => selectedProfessor === 'todos' || String(p.id) === selectedProfessor);
   const temDomingo = aulasSemana.some(a => new Date(dataDaAula(a) + 'T12:00:00').getDay() === 0);
   const diasVisiveis = temDomingo ? diasDaSemana : diasDaSemana.slice(0, 6);
 
@@ -392,11 +390,20 @@ export default function Agenda() {
     ? `Semana ${format(diasVisiveis[0], 'dd/MM')} a ${format(diasVisiveis[diasVisiveis.length - 1], 'dd/MM')}`
     : (ehHoje ? 'Aulas de hoje' : currentBaseDate.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'long' }));
 
+  // Menu ao lado do aluno: à direita do bloco; se não couber, à esquerda
+  const abrirMenuAula = (aula: any, bloco: DOMRect) => {
+    if (aulaAberta?.id === aula.id) { setAulaAberta(null); return; }
+    const LARGURA = 232, ALTURA = 372;
+    const x = bloco.right + 6 + LARGURA <= window.innerWidth ? bloco.right + 6 : Math.max(8, bloco.left - LARGURA - 6);
+    setMenuPos({ x, y: Math.max(8, Math.min(bloco.top, window.innerHeight - ALTURA - 8)) });
+    setAulaAberta(aula);
+  };
+
   const profPorChave = (chave: string) => professores.find(p => String(p.id) === chave)?.id;
   const profDaAula = (a: any) => professores.find(p => String(p.id) === String(a.professor_id));
 
   const linhasAgenda: LinhaAgenda[] = navType === 'dia'
-    ? (reschedulingAula ? professores.filter(p => selectedProfessor === 'todos' || String(p.id) === selectedProfessor) : colunasProf).map(p => {
+    ? colunasProf.map(p => {
         const doProf = aulasDia.filter(a => String(a.professor_id) === String(p.id));
         return {
           chave: String(p.id),
@@ -492,7 +499,8 @@ export default function Agenda() {
             corProfessor={a => profDaAula(a)?.cor_agenda || 'var(--crm-orange)'}
             nomeProfessor={a => String(profDaAula(a)?.nome || a.professor_nome || '').split(' ')[0]}
             whatsEnviado={a => confirmedMsgIds.has(a.id)}
-            onAbrir={setAulaAberta}
+            abertaId={aulaAberta?.id}
+            onAbrir={abrirMenuAula}
             onArrastar={handleDragStart}
             onSoltar={(e, linha, h) => navType === 'dia' ? soltarNoQuadro(e, dataBaseStr, h, profPorChave(linha)) : soltarNoQuadro(e, linha, h)}
             onTocarHorario={(linha, h) => navType === 'dia' ? tocarHorario(dataBaseStr, h, profPorChave(linha)) : tocarHorario(linha, h)}
@@ -500,63 +508,30 @@ export default function Agenda() {
         )}
       </Pagina>
 
-      {/* Janela da aula: ações rápidas e demais ações */}
-      <Janela
-        aberta={!!aulaAberta}
-        titulo={aulaAberta ? (aulaAberta.aluno_nome || (ehExperimental(aulaAberta) ? 'Aula experimental' : 'Aula')) : ''}
-        onFechar={() => setAulaAberta(null)}
-        largura={560}
-      >
-        {aulaAberta && (() => {
-          const a = aulaAberta;
-          const st = statusAula(a);
-          const prof = professores.find(p => String(p.id) === String(a.professor_id));
-          const dataTxt = dataDaAula(a) ? new Date(dataDaAula(a) + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' }) : '';
-          return (
-            <>
-              <div className="flex flex-wrap items-center gap-2">
-                <Pilula cor={st.cor}>{st.rotulo}</Pilula>
-                {ehExperimental(a) && <Pilula cor="yellow">Experimental</Pilula>}
-                {confirmedMsgIds.has(a.id) && <Pilula cor="green">WhatsApp enviado</Pilula>}
-              </div>
-              <p style={{ color: 'var(--crm-muted)' }}>
-                <span className="capitalize">{dataTxt}</span> às <strong style={{ color: 'var(--crm-ink)' }}>{horaDaAula(a)}</strong>
-                {' · '}Prof. {prof ? String(prof.nome || '').split(' ')[0] : (a.professor_nome || '?')}
-                {a.curso_nome ? ` · ${a.curso_nome}` : ''}
-              </p>
-
-              <div>
-                <span className="crm-label">Como foi a aula?</span>
-                <div className="grid grid-cols-3 gap-2">
-                  <Botao disabled={salvandoStatus} onClick={() => marcarStatus(a, 'realizada')} style={{ background: 'var(--crm-green)' }}><Check className="w-5 h-5" /> Realizada</Botao>
-                  <Botao variante="danger" disabled={salvandoStatus} onClick={() => marcarStatus(a, 'falta_aluno')}><X className="w-5 h-5" /> Aluno faltou</Botao>
-                  {!ehExperimental(a) ? (
-                    <Botao onClick={() => { setAulaAberta(null); setCancelModalAula(a); }} style={{ background: 'var(--crm-blue-soft)', color: 'var(--crm-blue)' }}><RefreshCcw className="w-4 h-4" /> Reposição</Botao>
-                  ) : <span />}
-                </div>
-              </div>
-
-              <div>
-                <span className="crm-label">Confirmar com o aluno</span>
-                <div className="flex flex-wrap gap-2">
-                  <Botao variante="whatsapp" onClick={() => { confirmarNoWhats(a); setAulaAberta(null); }}><MessageCircle className="w-5 h-5" /> Confirmar no WhatsApp</Botao>
-                  <Botao variante="soft" onClick={() => confirmarAula(a)}><Zap className="w-4 h-4" /> Confirmar aula</Botao>
-                  {a.type === 'regular' && <Botao variante="ghost" onClick={() => pedirConfirmacao(a)}><Bell className="w-4 h-4" /> Pedir confirmação no app</Botao>}
-                </div>
-              </div>
-
-              <div>
-                <span className="crm-label">Mais</span>
-                <div className="flex flex-wrap gap-2">
-                  <Botao variante="ghost" onClick={() => abrirPerfil(a)}><Users className="w-4 h-4" /> {ehExperimental(a) ? 'Editar lead' : 'Perfil do aluno'}</Botao>
-                  <Botao variante="ghost" onClick={() => { setReschedulingAula(a); setAulaAberta(null); }}><CalendarClock className="w-4 h-4" /> Remarcar</Botao>
-                  <Botao variante="danger" onClick={() => { setCancelModalAula(a); setAulaAberta(null); }}><Trash2 className="w-4 h-4" /> Cancelar aula</Botao>
-                </div>
-              </div>
-            </>
-          );
-        })()}
-      </Janela>
+      {/* Menu da aula: abre ao lado do aluno */}
+      {aulaAberta && menuPos && (() => {
+        const a = aulaAberta;
+        const fechar = () => setAulaAberta(null);
+        return (
+          <div className="agenda-menu" role="menu" style={{ left: menuPos.x, top: menuPos.y }} onClick={e => e.stopPropagation()}>
+            <header>
+              <b>{a.aluno_nome || 'Aula'}</b>
+              {horaDaAula(a)} · Prof. {String(profDaAula(a)?.nome || a.professor_nome || '?').split(' ')[0]}{a.curso_nome ? ` · ${a.curso_nome}` : ''} · {statusAula(a).rotulo}
+            </header>
+            <div className="agenda-menu-presenca">
+              <button type="button" disabled={salvandoStatus} onClick={() => marcarStatus(a, 'realizada')} style={{ background: 'var(--crm-green)', color: '#fff' }}><Check className="w-4 h-4" /> Realizada</button>
+              <button type="button" disabled={salvandoStatus} onClick={() => marcarStatus(a, 'falta_aluno')} style={{ background: 'var(--crm-red-soft)', color: 'var(--crm-red)' }}><X className="w-4 h-4" /> Faltou</button>
+              {!ehExperimental(a) && <button type="button" onClick={() => { setCancelModalAula(a); fechar(); }} style={{ background: 'var(--crm-blue-soft)', color: 'var(--crm-blue)' }}><RefreshCcw className="w-4 h-4" /> Reposição</button>}
+            </div>
+            <button type="button" role="menuitem" onClick={() => { confirmarNoWhats(a); fechar(); }}><MessageCircle className="w-4 h-4" style={{ color: '#1f8f4e' }} /> Confirmar no WhatsApp</button>
+            <button type="button" role="menuitem" onClick={() => { confirmarAula(a); fechar(); }}><Zap className="w-4 h-4" /> Confirmar aula</button>
+            {a.type === 'regular' && <button type="button" role="menuitem" onClick={() => { pedirConfirmacao(a); fechar(); }}><Bell className="w-4 h-4" /> Pedir confirmação no app</button>}
+            <button type="button" role="menuitem" onClick={() => { setReschedulingAula(a); fechar(); }}><CalendarClock className="w-4 h-4" /> Remarcar</button>
+            <button type="button" role="menuitem" onClick={() => abrirPerfil(a)}><Users className="w-4 h-4" /> {ehExperimental(a) ? 'Editar lead' : 'Ver perfil'}</button>
+            <button type="button" role="menuitem" onClick={() => { setCancelModalAula(a); fechar(); }} style={{ color: 'var(--crm-red)' }}><Trash2 className="w-4 h-4" /> Cancelar aula</button>
+          </div>
+        );
+      })()}
 
       {/* Janela de cancelar / mandar para reposição */}
       <Janela

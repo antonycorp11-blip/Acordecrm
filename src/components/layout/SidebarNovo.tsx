@@ -59,7 +59,7 @@ export function ConteudoMenu({ recolhido = false, onNavegar }: { recolhido?: boo
           ? <span className="crm-avatar" style={{ background: 'var(--crm-ember)', color: '#fff' }}>SA</span>
           : <img src="/site/marca-branca.webp" alt="Studio Acorde" width={1000} height={155} />}
       </div>
-      <nav className="flex-1 overflow-y-auto pb-2">
+      <nav className="flex-1 overflow-y-auto pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         <div className="crm-nav">{menuPrincipal.map(link)}</div>
         {!recolhido ? <div className="crm-sidebar-section">Gestão</div> : <div className="h-4" />}
         <div className="crm-nav">{menuGestao.filter((i) => !i.hideFor?.includes(user?.role || '')).map(link)}</div>
@@ -89,8 +89,8 @@ export function Sidebar() {
     if (window.innerWidth < 1100 && localStorage.getItem('crm_menu_recolhido') === null) setRecolhido(true);
   }, [location.pathname]);
 
-  // A agenda precisa da largura toda: no tablet o menu começa recolhido nela (dá para abrir no botão)
-  const agendaApertada = location.pathname.startsWith('/agenda') && window.innerWidth < 1400;
+  // A agenda precisa da largura toda: o menu começa recolhido nela (dá para abrir no botão)
+  const agendaApertada = location.pathname.startsWith('/agenda') && window.innerWidth < 1700;
   const [abertoNaAgenda, setAbertoNaAgenda] = React.useState(false);
   const recolhido = agendaApertada ? !abertoNaAgenda : recolhidoGeral;
 
