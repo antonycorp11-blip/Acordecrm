@@ -216,3 +216,53 @@
 
 }
 }
+
+/* ---------- Enxuto (tablet/PC): conteúdo primeiro ----------
+   Título em uma linha, números em faixa fina, cartões sem sombra e tabelas baixas.
+   Fica em camada própria, depois das regras de cima, e não muda nada no celular. */
+@layer components {
+@media (min-width: 768px) {
+  .crm { --crm-radius: 12px; --crm-radius-sm: 9px; --crm-shadow: none; }
+  .crm-page { max-width: none; padding: 12px 16px 68px; gap: 12px; }
+  .crm-header { align-items: center; gap: 8px 12px; }
+  .crm-header > div:first-child { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; min-width: 0; }
+  .crm-kicker { display: none; }
+  .crm-title { font-size: 1.3rem; line-height: 1.2; letter-spacing: -.025em; }
+  .crm-subtitle { margin: 0; font-size: .86rem; }
+  .crm-actions { gap: 8px; }
+
+  .crm-card { padding: 12px 14px; }
+  .crm-card-head { margin-bottom: 8px; }
+  .crm-card-title { font-size: .98rem; }
+  .crm-grid { gap: 12px; }
+
+  .crm-btn { min-height: 42px; padding: 7px 15px; font-size: .88rem; border-radius: 10px; }
+  .crm-btn-sm { min-height: 38px; padding: 5px 12px; font-size: .83rem; }
+  .crm-btn-icon { width: 42px; padding: 0; }
+  .crm-filter { min-height: 40px; padding: 6px 13px; border-radius: 10px; }
+  .crm :is(.crm-input, .crm-select) { min-height: 42px; padding-block: 7px; }
+  .crm-search .crm-input { border-radius: 10px; }
+  .crm-select { padding-inline: 10px 6px; }
+
+  /* Faixa de números: uma linha só, sem um cartão para cada número */
+  .crm-grid-stats { display: flex; flex-wrap: wrap; gap: 0; background: var(--crm-surface); border: 1px solid var(--crm-line); border-radius: var(--crm-radius); overflow: hidden; }
+  .crm-grid-stats > * { flex: 1 1 130px; min-width: 0; padding: 8px 14px; border: 0; border-radius: 0; background: none; box-shadow: inset 1px 0 0 var(--crm-line); text-align: left; }
+  .crm-grid-stats > button:hover { background: var(--crm-surface-2); }
+  .crm-grid-stats svg { display: none; }
+  .crm-grid-stats .crm-stat-value { font-size: 1.15rem; margin-top: 1px; letter-spacing: -.02em; }
+  .crm-stat-label { font-size: .76rem; letter-spacing: 0; text-transform: none; }
+  .crm-stat-hint { font-size: .76rem; margin-top: 1px; }
+  .crm-grid-stats .crm-stat-hint { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .crm-header .crm-subtitle:has(.crm-filters) { align-self: center; }
+
+  .crm-table { font-size: .88rem; }
+  .crm-table th { padding: 7px 12px; font-size: .76rem; letter-spacing: 0; text-transform: none; }
+  .crm-table td { padding: 5px 12px; }
+  .crm-row { min-height: 48px; padding: 6px 4px; }
+  .crm-avatar { width: 34px; height: 34px; font-size: .8rem; }
+
+  /* Linha de ferramentas: abas, filtros e busca lado a lado */
+  .crm-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+  .crm-linha > .crm-filters { flex: 0 1 auto; min-width: 0; }
+}
+}

@@ -87,8 +87,9 @@ export function AssistenteIA() {
       {!aberto && (
         <button
           onClick={() => setAberto(true)}
-          className={k("fixed bottom-5 right-5 z-[90] flex items-center gap-2 bg-[#ff6b00] text-white px-4 py-3 border-4 border-black shadow-[4px_4px_0_#000] font-black text-xs uppercase hover:translate-y-0.5 transition-transform", "crm-btn fixed bottom-6 right-6 z-[90] !min-h-[52px] !px-5 shadow-[0_12px_30px_-10px_rgb(33_22_15/55%)]")}
+          className={k("fixed bottom-5 right-5 z-[90] flex items-center gap-2 bg-[#ff6b00] text-white px-4 py-3 border-4 border-black shadow-[4px_4px_0_#000] font-black text-xs uppercase hover:translate-y-0.5 transition-transform", "crm-btn fixed bottom-3 right-3 z-[90] !w-12 !min-h-[48px] !p-0 !rounded-full !text-[0px] !gap-0 shadow-[0_6px_18px_-8px_rgb(33_22_15/60%)]")}
           title="Assistente de IA"
+          aria-label="Assistente de IA"
         >
           <Bot className="w-5 h-5" /> Assistente
         </button>

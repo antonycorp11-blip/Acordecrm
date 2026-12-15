@@ -49,7 +49,7 @@ export function InicioDivulgacao() {
   const completo = feitos === dados.total;
 
   return (
-    <section className="crm-card flex flex-wrap items-center gap-x-5 gap-y-3" style={{ paddingBlock: 14 }}>
+    <section className="crm-card flex flex-wrap items-center gap-x-4 gap-y-2" style={{ paddingBlock: 8 }}>
       <div className="flex items-center gap-3 shrink-0">
         <span className="crm-avatar" style={completo ? { background: 'var(--crm-green-soft)', color: 'var(--crm-green)' } : undefined}>
           <Megaphone size={20} />

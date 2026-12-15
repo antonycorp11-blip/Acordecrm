@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { DisponibilidadeModal } from './DisponibilidadeModal';
-import { Pagina, CabecalhoPagina, Numero, Pilula, Filtros, Botao, Busca, Avatar, Vazio, Janela } from '@/src/components/crm/ui';
+import { Pagina, CabecalhoPagina, Pilula, Filtros, Botao, Busca, Avatar, Vazio, Janela } from '@/src/components/crm/ui';
 
 const listaEspecialidades = (p: any): string[] =>
   (Array.isArray(p.especialidades) ? p.especialidades : (typeof p.especialidades === 'string' ? p.especialidades.split(',') : []))
@@ -307,15 +307,9 @@ export default function Professores() {
           <CabecalhoPagina
             kicker="Equipe"
             titulo="Professores"
-            subtitulo="Corpo docente, especialidades e horários de cada professor."
+            subtitulo={`${qtdAtivos} ativos · saldo a pagar ${brl(saldoTotal)}`}
             acoes={<Botao onClick={abrirNovo}><Plus size={18} /> Novo professor</Botao>}
           />
-
-          <div className="crm-grid crm-grid-stats">
-            <Numero rotulo="Professores ativos" valor={qtdAtivos} dica={`${professores.length} cadastrados`} icone={<Users size={20} />} cor="green" onClick={() => setFiltroStatus('ativo')} />
-            <Numero rotulo="Inativos" valor={professores.length - qtdAtivos} icone={<Briefcase size={20} />} onClick={() => setFiltroStatus('inativo')} />
-            <Numero rotulo="Saldo a pagar" valor={brl(saldoTotal)} dica="Soma do saldo dos professores" icone={<Music size={20} />} cor="orange" />
-          </div>
 
           <div className="flex flex-wrap items-center gap-3">
             <Busca valor={searchTerm} onChange={setSearchTerm} placeholder="Buscar por nome ou e-mail..." />
@@ -346,7 +340,6 @@ export default function Professores() {
                     <th>Especialidades</th>
                     <th className="!text-right">Valor/aula</th>
                     <th className="!text-right">Saldo</th>
-                    <th>Situação</th>
                     <th className="!text-right">Ações</th>
                   </tr>
                 </thead>
@@ -362,7 +355,7 @@ export default function Professores() {
                               <span className="absolute -bottom-0.5 -right-0.5 w-4 h-4 rounded-full border-2 border-white" style={{ backgroundColor: p.cor_agenda || '#c95800' }} title="Cor na agenda" />
                             </span>
                             <span className="min-w-0">
-                              <span className="block font-bold truncate max-w-[220px]">{p.nome}</span>
+                              <span className="block font-bold truncate max-w-[220px]">{p.nome}{p.status !== 'ativo' && <Pilula className="ml-2">Inativo</Pilula>}</span>
                               <span className="block text-sm truncate max-w-[220px]" style={{ color: 'var(--crm-muted)' }}>{p.email || 'Sem e-mail'}</span>
                             </span>
                           </button>
@@ -373,21 +366,14 @@ export default function Professores() {
                           ) : <span style={{ color: 'var(--crm-muted)' }}>—</span>}
                         </td>
                         <td>
-                          <div className="flex flex-wrap gap-1.5 max-w-[320px]">
-                            {esps.length === 0 ? <span style={{ color: 'var(--crm-muted)' }}>—</span> : esps.map((esp, i) => (
-                              <Pilula key={i}>{esp}</Pilula>
-                            ))}
-                          </div>
+                          <span className="block max-w-[200px]">{esps.join(', ') || '—'}</span>
                         </td>
                         <td className="text-right whitespace-nowrap">{brl(p.valor_aula)}</td>
                         <td className="text-right whitespace-nowrap font-bold" style={{ color: 'var(--crm-orange)' }}>{brl(p.saldo)}</td>
                         <td>
-                          <Pilula cor={p.status === 'ativo' ? 'green' : 'neutra'}>{p.status === 'ativo' ? 'Ativo' : 'Inativo'}</Pilula>
-                        </td>
-                        <td>
                           <div className="flex justify-end gap-2">
                             <Botao variante="soft" pequeno onClick={() => { setSelectedProfForDisp(p); setDispModalOpen(true); }} title="Horários disponíveis">
-                              <CalendarDays size={16} /> Horários
+                              Horários
                             </Botao>
                             <Botao variante="ghost" pequeno onClick={() => handleEdit(p)}>Editar</Botao>
                             <Botao variante="danger" pequeno className="crm-btn-icon !w-11 !min-h-[44px]" onClick={() => handleDelete(p.id)} aria-label="Excluir professor" title="Excluir">

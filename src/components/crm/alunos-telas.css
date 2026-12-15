@@ -58,7 +58,7 @@
 
   /* Peças desta tela */
   .crm-ap-tabs { display: flex; gap: 8px; flex-wrap: wrap; }
-  .crm-ap-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px 24px; }
+  .crm-ap-dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px 18px; }
   .crm-ap-dl dt { font-size: .78rem; font-weight: 700; color: var(--crm-muted, #6e5d4f); margin-bottom: 2px; }
   .crm-ap-dl dd { font-weight: 600; color: var(--crm-ink, #21160f); overflow-wrap: anywhere; }
 

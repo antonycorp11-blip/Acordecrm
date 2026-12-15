@@ -1259,20 +1259,20 @@ export default function AlunoPerfil() {
 
   const cabecalhoNovo = (
     <section className="hidden md:block shrink-0 relative z-10" style={{ background: 'var(--crm-surface)', borderBottom: '1px solid var(--crm-line)' }}>
-      <div className="max-w-[1440px] mx-auto w-full px-[clamp(16px,2.6vw,36px)] pt-4 pb-3 flex flex-col gap-4">
+      <div className="w-full px-4 pt-2.5 pb-2 flex flex-col gap-2">
         <div className="flex items-center gap-4 flex-wrap">
           <Botao variante="ghost" className="crm-btn-icon" onClick={() => navigate('/alunos')} aria-label="Voltar para a lista de alunos" title="Voltar para a lista">
             <ArrowLeft size={20} />
           </Botao>
           <label className="relative cursor-pointer group shrink-0" title="Trocar foto">
-            <CrmAvatar nome={aluno.nome} foto={aluno.foto_url} tamanho={72} />
+            <CrmAvatar nome={aluno.nome} foto={aluno.foto_url} tamanho={48} />
             <span className="absolute inset-0 rounded-full bg-black/55 text-white text-xs font-bold hidden group-hover:flex items-center justify-center">{uploadingAvatar ? '...' : 'Trocar foto'}</span>
             {uploadingAvatar && <span className="absolute inset-0 rounded-full bg-black/55 text-white text-xs font-bold flex items-center justify-center">...</span>}
             <input type="file" accept="image/*" className="hidden" onChange={handleAvatarUpload} />
           </label>
           <div className="flex-1 min-w-[240px]">
-            <h1 className="crm-title truncate" style={{ fontSize: 'clamp(1.5rem, 2.4vw, 2.1rem)' }}>{aluno.nome}</h1>
-            <div className="flex flex-wrap items-center gap-2 mt-2">
+            <h1 className="crm-title truncate" >{aluno.nome}</h1>
+            <div className="flex flex-wrap items-center gap-1.5 mt-1">
               <Pilula cor={aluno.status === 'ativo' ? 'green' : 'neutra'}>{statusRotulo}</Pilula>
               {matAtual?.cursos?.nome && <Pilula cor="orange">{matAtual.cursos.nome}</Pilula>}
               {profAtual?.nome && <Pilula>Prof. {String(profAtual.nome).split(' ').slice(0, 2).join(' ')}</Pilula>}
@@ -1309,8 +1309,8 @@ export default function AlunoPerfil() {
   );
 
   const geralNovo = (
-    <div className="hidden md:grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
-      <div className="lg:col-span-2 flex flex-col gap-5">
+    <div className="hidden md:grid grid-cols-1 lg:grid-cols-3 gap-3 items-start">
+      <div className="lg:col-span-2 flex flex-col gap-3">
         <Cartao titulo="Dados do aluno" icone={<User size={18} />} extra={<Botao variante="ghost" pequeno onClick={abrirEditar}><Edit size={16} /> Editar</Botao>}>
           <dl className="crm-ap-dl">
             <Campo rotulo="Telefone" valor={aluno.telefone} />
@@ -1347,7 +1347,7 @@ export default function AlunoPerfil() {
         </Cartao>
       </div>
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-3">
         <Cartao variante="dark">
           <div className="crm-stat-label" style={{ color: 'var(--crm-peach)' }}>Próxima aula</div>
           {proxAula ? (

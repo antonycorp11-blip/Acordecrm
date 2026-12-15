@@ -19,7 +19,7 @@ export function CabecalhoPagina({ kicker, titulo, subtitulo, acoes }: {
       <div>
         {kicker && <div className="crm-kicker">{kicker}</div>}
         <h1 className="crm-title">{titulo}</h1>
-        {subtitulo && <p className="crm-subtitle">{subtitulo}</p>}
+        {subtitulo && <div className="crm-subtitle">{subtitulo}</div>}
       </div>
       {acoes && <div className="crm-actions">{acoes}</div>}
     </header>

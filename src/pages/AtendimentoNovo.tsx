@@ -29,7 +29,7 @@ import { WeeklyCalendar } from '../components/calendar/WeeklyCalendar';
 import { DndContext, useSensor, useSensors, PointerSensor, TouchSensor, DragOverlay } from '@dnd-kit/core';
 import { useDroppable } from '@dnd-kit/core';
 import { useDraggable } from '@dnd-kit/core';
-import { Pagina, CabecalhoPagina, Cartao, Filtros, Botao, Busca, Pilula, Vazio, Janela } from '../components/crm/ui';
+import { Pagina, Cartao, Filtros, Botao, Busca, Pilula, Vazio, Janela } from '../components/crm/ui';
 import {
   STATUS_LEAD, ORIGENS_LEAD, statusDoLead, origemDoLead, linkWhatsLead,
   LinhaLead, PainelLead, ColunaQuadro, CartaoQuadro, JanelaFormLead, JanelaLinkCadastro, JanelaExperimental,
@@ -695,28 +695,21 @@ export default function Atendimento() {
     return (
       <div className="flex-1 min-w-0">
         <Pagina>
-          <CabecalhoPagina
-            kicker="Atendimento"
-            titulo="Leads"
-            subtitulo={`${totalLeads} interessados · ${conversaoRate}% viraram matrícula`}
-            acoes={
-              <>
-                <Botao variante="ghost" onClick={() => setIsLinkModalOpen(true)}><Link2 size={18} /> Link de cadastro</Botao>
-                <a href="/remarketing" className="crm-btn crm-btn-ghost"><Megaphone size={18} /> Remarketing</a>
-                <Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo lead</Botao>
-              </>
-            }
-          />
-
-          <Filtros<'leads' | 'vagas' | 'experimentais'>
-            opcoes={[
-              { valor: 'leads', rotulo: 'Leads', qtd: processedLeads.length },
-              { valor: 'vagas', rotulo: 'Busca de vagas' },
-              { valor: 'experimentais', rotulo: 'Calendário de experimentais' },
-            ]}
-            valor={activeTab}
-            onChange={(v) => setActiveTab(v)}
-          />
+          <div className="crm-linha">
+            <h1 className="crm-title">Atendimento</h1>
+            <Filtros<'leads' | 'vagas' | 'experimentais'>
+              opcoes={[
+                { valor: 'leads', rotulo: 'Leads', qtd: processedLeads.length },
+                { valor: 'vagas', rotulo: 'Busca de vagas' },
+                { valor: 'experimentais', rotulo: 'Experimentais' },
+              ]}
+              valor={activeTab}
+              onChange={(v) => setActiveTab(v)}
+            />
+            <span className="mr-auto" />
+            <Botao variante="ghost" onClick={() => setIsLinkModalOpen(true)}><Link2 size={18} /> Link</Botao>
+            <Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo lead</Botao>
+          </div>
 
           {activeTab === 'leads' && (
             <>
@@ -748,13 +741,13 @@ export default function Atendimento() {
               )}
 
               {/* Funil + busca + origem + modo de ver */}
-              <div className="flex flex-col gap-3">
+              <div className="crm-linha">
                 <Filtros<'todos' | StatusLead> opcoes={opcoesFunil} valor={filtroStatus} onChange={(v) => setFiltroStatus(v)} />
-                <div className="flex flex-wrap items-center gap-3">
-                  <Busca valor={searchTerm} onChange={setSearchTerm} placeholder="Buscar por nome ou últimos 4 dígitos do telefone" />
+                <div className="crm-linha flex-1 min-w-[420px]">
+                  <Busca valor={searchTerm} onChange={setSearchTerm} placeholder="Nome ou 4 últimos dígitos" />
                   {searchTerm && <Botao variante="ghost" onClick={() => setSearchTerm('')}><X size={16} /> Limpar</Botao>}
                   <select
-                    className="crm-select !w-auto min-w-[220px]"
+                    className="crm-select !w-[180px]"
                     value={filtroOrigem}
                     onChange={(e) => setFiltroOrigem(e.target.value)}
                     aria-label="Filtrar por origem"
@@ -787,7 +780,7 @@ export default function Atendimento() {
                         acao={<Botao onClick={() => setIsModalOpen(true)}><Plus size={18} /> Novo lead</Botao>}
                       />
                     ) : (
-                      <div className="max-h-[calc(100dvh-330px)] min-h-[320px] overflow-y-auto">
+                      <div className="max-h-[calc(100dvh-150px)] min-h-[320px] overflow-y-auto">
                         {leadsVisiveis.map((l) => (
                           <LinhaLead key={l.id} lead={l} cursos={cursos} ativo={String(l.id) === leadAbertoId} onAbrir={() => abrirLead(l)} />
                         ))}
@@ -900,7 +893,7 @@ export default function Atendimento() {
           )}
 
           {activeTab === 'experimentais' && (
-            <section className="crm-card !p-0 overflow-hidden h-[calc(100dvh-230px)] min-h-[560px] bg-white">
+            <section className="crm-card !p-0 overflow-hidden h-[calc(100dvh-90px)] min-h-[480px] bg-white">
               <WeeklyCalendar visualNovo />
             </section>
           )}

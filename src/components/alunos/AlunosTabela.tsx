@@ -1,7 +1,7 @@
 // Lista de alunos no TABLET/PC (visual novo). O celular continua usando a tela antiga em src/pages/Alunos.tsx.
 import React, { useEffect, useMemo, useState } from 'react';
-import { Plus, Search, BellRing, RefreshCcw, Archive, ChevronRight, MessageCircle } from 'lucide-react';
-import { Pagina, CabecalhoPagina, Filtros, Botao, Avatar, Pilula, Vazio } from '../crm/ui';
+import { Plus, Search, BellRing, RefreshCcw, Archive, MessageCircle } from 'lucide-react';
+import { Pagina, Filtros, Botao, Avatar, Pilula, Vazio } from '../crm/ui';
 import { apiFetch } from '../../services/apiClient';
 import '../crm/alunos-telas.css';
 
@@ -149,57 +149,38 @@ export function AlunosTabela({
   return (
     <div className="hidden md:block flex-1 overflow-auto crm-ap">
       <Pagina>
-        <CabecalhoPagina
-          kicker="Escola"
-          titulo="Alunos"
-          subtitulo={statusFilter === 'ativos' ? `${alunos.length} alunos ativos` : `${alunos.length} alunos arquivados`}
-          acoes={<Botao onClick={onNovo}><Plus size={18} /> Novo aluno</Botao>}
-        />
-
-        {/* Busca grande em destaque */}
-        <label className="crm-search" style={{ flex: 'none' }}>
-          <Search size={20} />
-          <input
-            className="crm-input"
-            style={{ minHeight: 58, fontSize: '1.08rem', paddingLeft: 46 }}
-            value={busca}
-            onChange={(e) => onBusca(e.target.value)}
-            placeholder="Buscar aluno por nome, e-mail ou telefone..."
-            autoComplete="off"
-          />
-        </label>
-
-        {/* Filtros em pílulas */}
-        <div className="flex flex-col gap-3">
+        <div className="crm-linha">
+          <h1 className="crm-title">Alunos <span className="crm-subtitle">{alunos.length}</span></h1>
+          <label className="crm-search">
+            <Search size={18} />
+            <input
+              className="crm-input"
+              value={busca}
+              onChange={(e) => onBusca(e.target.value)}
+              placeholder="Buscar por nome, e-mail ou telefone..."
+              autoComplete="off"
+            />
+          </label>
+          <Botao onClick={onNovo}><Plus size={18} /> Novo aluno</Botao>
+        </div>
+        <div className="crm-linha">
           <Filtros<FiltroStatus>
             valor={filtroAtual}
             onChange={mudarFiltro}
             opcoes={[
               { valor: 'ativos', rotulo: 'Ativos' },
-              { valor: 'arquivados', rotulo: 'Arquivados' },
               { valor: 'devendo', rotulo: dividasCarregadas ? 'Devendo' : 'Devendo…', qtd: qtdDevendo },
+              { valor: 'arquivados', rotulo: 'Arquivados' },
             ]}
           />
-          {instrumentos.length > 0 && (
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="crm-label" style={{ margin: 0, minWidth: 92 }}>Instrumento</span>
-              <Filtros<string>
-                valor={instrumento}
-                onChange={setInstrumento}
-                opcoes={[{ valor: 'todos', rotulo: 'Todos' }, ...instrumentos.map((i) => ({ valor: i, rotulo: i }))]}
-              />
-            </div>
-          )}
-          {professoresDaLista.length > 0 && (
-            <div className="flex items-center gap-3 min-w-0">
-              <span className="crm-label" style={{ margin: 0, minWidth: 92 }}>Professor</span>
-              <Filtros<string>
-                valor={professorId}
-                onChange={setProfessorId}
-                opcoes={[{ valor: 'todos', rotulo: 'Todos' }, ...professoresDaLista.map((p) => ({ valor: p.id, rotulo: p.nome }))]}
-              />
-            </div>
-          )}
+          <select className="crm-select" style={{ width: 200 }} aria-label="Instrumento" value={instrumento} onChange={(e) => setInstrumento(e.target.value)}>
+            <option value="todos">Todos instrumentos</option>
+            {instrumentos.map((i) => <option key={i} value={i}>{i}</option>)}
+          </select>
+          <select className="crm-select" style={{ width: 200 }} aria-label="Professor" value={professorId} onChange={(e) => setProfessorId(e.target.value)}>
+            <option value="todos">Todos professores</option>
+            {professoresDaLista.map((p) => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
         </div>
 
         {/* Tabela */}
@@ -287,9 +268,6 @@ export function AlunosTabela({
                               <Archive size={18} />
                             </Botao>
                           )}
-                          <Botao variante="soft" className="crm-btn-icon" title="Abrir perfil" aria-label="Abrir perfil" onClick={() => onAbrir(aluno.id)}>
-                            <ChevronRight size={20} />
-                          </Botao>
                         </div>
                       </td>
                     </tr>

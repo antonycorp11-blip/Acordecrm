@@ -527,7 +527,7 @@ export default function Financeiro() {
   // ===== Ajudantes do visual novo (tablet/PC). Mesma lógica das ações antigas. =====
   const brl = (v: any) => `R$ ${Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
   const tamanhoValor: React.CSSProperties = { fontSize: 'clamp(1.25rem, 1.9vw, 1.75rem)' };
-  const toque44: React.CSSProperties = { minHeight: 44 };
+  const toque44: React.CSSProperties = { minHeight: 38 };
 
   const telefoneCobranca = (p: any): string => {
     const telClean = String(p?.aluno?.responsavel_telefone || p?.aluno?.telefone || '').replace(/\D/g, '');
@@ -1406,20 +1406,16 @@ export default function Financeiro() {
         <Pagina>
           <CabecalhoPagina
             kicker="Financeiro"
-            titulo="Contas a receber"
-            subtitulo={<>Mensalidades, despesas e folha dos professores de <strong className="capitalize">{nomeMesAtual}</strong>.</>}
+            titulo="Financeiro"
+            subtitulo={<Filtros opcoes={opcoesAbas} valor={activeTab} onChange={setActiveTab} />}
             acoes={
               <>
-                <div className="flex items-center gap-1 rounded-full border border-[var(--crm-line)] bg-[var(--crm-surface)] p-1">
-                  <button type="button" onClick={() => setMonthByDate(prevMonthDate)} className="crm-btn crm-btn-ghost crm-btn-icon border-0" aria-label="Mês anterior" title={formatMonthBtn(prevMonthDate)}><ChevronLeft size={20} /></button>
-                  <span className="min-w-[150px] text-center font-extrabold capitalize" style={{ fontFamily: 'var(--crm-display)' }}>{nomeMesAtual}</span>
-                  <button type="button" onClick={() => setMonthByDate(nextMonthDate)} className="crm-btn crm-btn-ghost crm-btn-icon border-0" aria-label="Próximo mês" title={formatMonthBtn(nextMonthDate)}><ChevronRight size={20} /></button>
+                <div className="flex items-center rounded-[10px] border border-[var(--crm-line)] bg-[var(--crm-surface)]">
+                  <button type="button" onClick={() => setMonthByDate(prevMonthDate)} className="crm-btn crm-btn-ghost crm-btn-icon !w-9 border-0" aria-label="Mês anterior" title={formatMonthBtn(prevMonthDate)}><ChevronLeft size={20} /></button>
+                  <span className="min-w-[112px] text-center text-sm font-extrabold whitespace-nowrap first-letter:uppercase inline-block">{nomeMesAtual}</span>
+                  <button type="button" onClick={() => setMonthByDate(nextMonthDate)} className="crm-btn crm-btn-ghost crm-btn-icon !w-9 border-0" aria-label="Próximo mês" title={formatMonthBtn(nextMonthDate)}><ChevronRight size={20} /></button>
                 </div>
-                <Botao variante={descontoDia10 ? 'soft' : 'ghost'} aria-pressed={descontoDia10} onClick={() => setDescontoDia10(!descontoDia10)} title="Mostrar valores com o desconto de quem paga até o dia 10">
-                  {descontoDia10 ? <CheckCircle2 size={18} /> : <span className="inline-block w-[18px] h-[18px] rounded-full border-2 border-current" />}
-                  Desconto dia 10
-                </Botao>
-                <Botao onClick={() => setShowExtraModal(true)}><Plus size={18} /> Lançar extra</Botao>
+                <Botao onClick={() => setShowExtraModal(true)}><Plus size={18} /> Extra</Botao>
               </>
             }
           />
@@ -1444,31 +1440,33 @@ export default function Financeiro() {
               onClick={() => setActiveTab('professores')} />
           </div>
 
-          {/* Abas */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Filtros opcoes={opcoesAbas} valor={activeTab} onChange={setActiveTab} />
-            {activeTab === 'despesas' && (
+          {activeTab === 'despesas' && (
+            <div className="crm-linha justify-end">
               <Botao onClick={() => setShowDespesaModal(true)}><Plus size={18} /> Nova despesa</Botao>
-            )}
-          </div>
+            </div>
+          )}
 
           {activeTab === 'receitas' ? (
             <>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="crm-linha">
                 <Filtros opcoes={opcoesStatus} valor={statusFilter} onChange={setStatusFilter} />
-                <div className="flex-1 min-w-[240px]">
+                <div className="flex-1 min-w-[200px] flex">
                   <Busca valor={search} onChange={setSearch} placeholder="Buscar aluno, tipo ou mês..." />
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-[var(--crm-muted)] mr-1">Lista para WhatsApp:</span>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-sm font-bold text-[var(--crm-muted)]">Listas:</span>
                 <Botao variante="ghost" pequeno style={toque44} onClick={() => setWhatsappModal('pendentes')}><MessageCircle size={16} /> A receber</Botao>
                 <Botao variante="ghost" pequeno style={toque44} onClick={() => setWhatsappModal('recebidos')}><MessageCircle size={16} /> Recebidos</Botao>
                 <Botao variante="ghost" pequeno style={toque44} onClick={() => setWhatsappModal('geral')}><MessageCircle size={16} /> Geral</Botao>
                 <span className="flex-1" />
+                <Botao pequeno style={toque44} variante={descontoDia10 ? 'soft' : 'ghost'} aria-pressed={descontoDia10} onClick={() => setDescontoDia10(!descontoDia10)} title="Mostrar valores com o desconto de quem paga até o dia 10">
+                  {descontoDia10 ? <CheckCircle2 size={16} /> : <span className="inline-block w-4 h-4 rounded-full border-2 border-current" />}
+                  Desconto dia 10
+                </Botao>
                 <Botao variante="ghost" pequeno style={toque44} onClick={handleDownloadCSV} title="Baixar planilha (CSV)"><Download size={16} /> Planilha</Botao>
-                <Botao variante="ghost" pequeno style={toque44} onClick={() => { setEditMensagemForm({ ...mensagemConfig }); setShowMensagemConfigModal(true); }}><MessageSquareText size={16} /> Mensagem de cobrança</Botao>
-                <Botao variante="danger" pequeno style={toque44} onClick={() => setMuralVergonhaOpen(true)}><ShieldAlert size={16} /> Mural da vergonha</Botao>
+                <Botao variante="ghost" pequeno style={toque44} onClick={() => { setEditMensagemForm({ ...mensagemConfig }); setShowMensagemConfigModal(true); }}><MessageSquareText size={16} /> Mensagem</Botao>
+                <Botao variante="danger" pequeno style={toque44} onClick={() => setMuralVergonhaOpen(true)}><ShieldAlert size={16} /> Mural</Botao>
               </div>
 
               <div className="crm-table-wrap">

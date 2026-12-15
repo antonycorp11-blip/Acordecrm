@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Bell, HelpCircle, Search, AlertTriangle, Megaphone, Clock, ChevronRight, HardDrive,
-  CalendarCheck, UserPlus, Wallet, RefreshCcw, Package, Users, Smartphone, Banknote, Activity, GraduationCap
+  Bell, Search, AlertTriangle, Megaphone, Clock, ChevronRight, HardDrive,
+  UserPlus, Wallet, Users, Smartphone, Banknote, Activity, GraduationCap
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -45,20 +45,20 @@ const STATUS_LEAD: Record<string, { rotulo: string; cor: CorPilula }> = {
 const statusLead = (s?: string) => STATUS_LEAD[s || 'em_atendimento'] || { rotulo: (s || '').replace(/_/g, ' '), cor: 'neutra' as CorPilula };
 const leadEsperando = (l: any) => !l.status || l.status === 'em_atendimento' || l.status === 'iniciado';
 
-/** Número do topo (toque abre a área). */
+/** Número da faixa do topo (toque abre a área). */
 function Bloco({ rotulo, valor, dica, icone, cor, onClick }: {
   rotulo: string; valor: React.ReactNode; dica?: React.ReactNode; icone: React.ReactNode;
   cor?: 'orange' | 'green' | 'red' | 'blue'; onClick: () => void;
 }) {
   const corTexto = cor ? `var(--crm-${cor})` : 'var(--crm-ink)';
   return (
-    <button type="button" onClick={onClick} className="crm-card text-left flex flex-col min-w-0 hover:-translate-y-0.5 transition-transform" style={{ padding: '14px 16px' }}>
+    <button type="button" onClick={onClick}>
       <span className="flex items-center justify-between gap-2">
-        <span className="crm-stat-label truncate" style={{ fontSize: '.7rem' }}>{rotulo}</span>
+        <span className="crm-stat-label truncate" >{rotulo}</span>
         <span className="shrink-0" style={{ color: cor ? corTexto : 'var(--crm-orange)' }}>{icone}</span>
       </span>
-      <span className="crm-stat-value truncate" style={{ color: corTexto, fontSize: 'clamp(1.5rem, 2.3vw, 2.1rem)' }}>{valor}</span>
-      {dica && <span className="crm-stat-hint truncate">{dica}</span>}
+      <span className="crm-stat-value truncate block" style={{ color: corTexto }}>{valor}</span>
+      {dica && <span className="crm-stat-hint truncate block">{dica}</span>}
     </button>
   );
 }
@@ -248,7 +248,6 @@ export default function Dashboard() {
       {/* CABEÇALHO */}
       <header className="crm-header" style={{ alignItems: 'center' }}>
         <div className="min-w-0">
-          <div className="crm-kicker">Início · {temporada.nome || 'Temporada'}</div>
           <h1 className="crm-title">{saudacao}{primeiroNome ? `, ${primeiroNome}` : ''}</h1>
           <p className="crm-subtitle first-letter:uppercase">{dataHoje}</p>
         </div>
@@ -290,8 +289,8 @@ export default function Dashboard() {
               </div>
             )}
           </div>
-          <Botao variante="ghost" onClick={() => setShowDriveModal(true)} title="Configurar Armazenamento no Google Drive">
-            <HardDrive size={18} /> Google Drive
+          <Botao variante="ghost" className="crm-btn-icon" onClick={() => setShowDriveModal(true)} title="Google Drive (vídeos)" aria-label="Google Drive">
+            <HardDrive size={18} />
           </Botao>
           <Botao variante="ghost" className="crm-btn-icon relative" onClick={avisoBell} title="Avisos" aria-label="Avisos">
             <Bell size={19} />
@@ -299,16 +298,6 @@ export default function Dashboard() {
               <span className="absolute top-2.5 right-3 w-2.5 h-2.5 rounded-full" style={{ background: 'var(--crm-orange)' }} />
             )}
           </Botao>
-          <Botao
-            variante="ghost"
-            className="crm-btn-icon"
-            onClick={() => toast('Dica: toque em qualquer número ou cartão para abrir a área dele.')}
-            title="Ajuda"
-            aria-label="Ajuda"
-          >
-            <HelpCircle size={19} />
-          </Botao>
-          <Avatar nome={user?.nome || 'A'} />
         </div>
       </header>
 
@@ -332,19 +321,8 @@ export default function Dashboard() {
         </button>
       )}
 
-      {/* ATALHOS DO DIA */}
-      <div className="flex flex-wrap gap-2.5">
-        <Botao onClick={() => navigate('/agenda')}><CalendarCheck size={18} /> Marcar presença</Botao>
-        <Botao variante="soft" onClick={() => navigate('/atendimento')}><UserPlus size={18} /> Novo lead</Botao>
-        <Botao variante="soft" onClick={() => navigate('/remarketing')}><Megaphone size={18} /> Missão do dia</Botao>
-        <Botao variante="soft" onClick={() => navigate('/financeiro')}><Wallet size={18} /> Registrar pagamento</Botao>
-        <Botao variante="ghost" onClick={() => navigate('/reposicoes')}><RefreshCcw size={18} /> Reposições</Botao>
-        <Botao variante="ghost" disabled title="Em breve"><Megaphone size={18} /> Enviar comunicado (em breve)</Botao>
-        <Botao variante="ghost" disabled title="Em breve"><Package size={18} /> Estoque de instrumentos (em breve)</Botao>
-      </div>
-
       {/* NÚMEROS DO DIA (uma fileira; toque abre a área) */}
-      <div className="grid gap-3 md:grid-cols-3 lg:grid-cols-6">
+      <div className="crm-grid-stats">
         <Bloco rotulo="Aulas hoje" valor={stats?.aulasHoje || 0} dica="Abrir agenda" icone={<Clock size={18} />} onClick={() => navigate('/agenda')} />
         <Bloco
           rotulo="Sem presença"
@@ -373,28 +351,13 @@ export default function Dashboard() {
         <Bloco rotulo="Recebido no mês" valor={brlInteiro(faturamento)} dica="mensalidades pagas" icone={<Banknote size={18} />} cor="green" onClick={() => navigate('/financeiro')} />
       </div>
 
-      {/* DIVULGAÇÃO DO DIA (marcar com um toque) */}
-      <InicioDivulgacao />
-
       {/* AULAS DE HOJE + LEADS */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] items-start">
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0' }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0' }}>
             <h2 className="crm-card-title"><Clock size={18} style={{ color: 'var(--crm-orange)' }} /> Aulas de hoje ({proximasAulas.length})</h2>
             <Botao variante="ghost" pequeno style={{ minHeight: 44 }} onClick={() => navigate('/agenda')}>Ver agenda completa <ChevronRight size={16} /></Botao>
           </div>
-          {aulasSemStatus.length > 0 && (
-            <button
-              type="button"
-              onClick={() => navigate('/agenda')}
-              className="mx-5 mb-3 flex items-center gap-3 rounded-[12px] px-4 text-left text-sm font-bold"
-              style={{ background: 'var(--crm-orange-soft)', color: 'var(--crm-ember)', minHeight: 48 }}
-            >
-              <AlertTriangle size={18} className="shrink-0" />
-              <span className="flex-1">{aulasSemStatus.length} aula(s) passada(s) sem presença ou falta marcada</span>
-              <ChevronRight size={18} />
-            </button>
-          )}
           {proximasAulas.length > 0 ? (
             <div className="overflow-y-auto max-h-[440px]">
               <table className="crm-table">
@@ -431,17 +394,17 @@ export default function Dashboard() {
         </section>
 
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0' }}>
-            <h2 className="crm-card-title"><UserPlus size={18} style={{ color: 'var(--crm-orange)' }} /> Leads deste mês ({leadsDoMes.length})</h2>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0' }}>
+            <h2 className="crm-card-title"><UserPlus size={18} style={{ color: 'var(--crm-orange)' }} /> Leads do mês ({leadsDoMes.length})</h2>
             <Botao variante="ghost" pequeno style={{ minHeight: 44 }} onClick={() => navigate('/atendimento')}>Atendimento <ChevronRight size={16} /></Botao>
           </div>
           {leadsEsperando > 0 && (
-            <p className="px-5 mb-2 text-sm font-semibold" style={{ color: 'var(--crm-ember)' }}>
+            <p className="px-3.5 mb-2 text-sm font-semibold" style={{ color: 'var(--crm-ember)' }}>
               {leadsEsperando} ainda em atendimento: responda primeiro estes.
             </p>
           )}
           {leadsDoMes.length > 0 ? (
-            <div className="overflow-y-auto max-h-[440px] px-5 pb-2">
+            <div className="overflow-y-auto max-h-[440px] px-3.5 pb-2">
               <div className="crm-list">
                 {leadsOrdenados.map((lead: any) => {
                   const d = lead.created_at || lead.data_criacao;
@@ -466,18 +429,21 @@ export default function Dashboard() {
         </section>
       </div>
 
+      {/* DIVULGAÇÃO DO DIA (marcar com um toque) */}
+      <InicioDivulgacao />
+
       {/* META DE MATRÍCULAS + EQUIPE (tempo real) */}
       <PainelMetaEquipe />
 
       {/* DINHEIRO: QUEM ESTÁ DEVENDO, PARCELAS E PLANOS ACABANDO */}
-      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3 items-start">
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3 items-start">
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0', marginBottom: 8 }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0', marginBottom: 8 }}>
             <h2 className="crm-card-title"><AlertTriangle size={18} style={{ color: 'var(--crm-red)' }} /> Alunos em atraso ({alunosEmAtraso.length})</h2>
             <span className="font-extrabold shrink-0" style={{ fontFamily: 'var(--crm-display)', color: 'var(--crm-red)' }}>{brl(totalEmAtraso)}</span>
           </div>
           {alunosEmAtraso.length > 0 ? (
-            <div className="overflow-y-auto max-h-[380px] px-5 pb-2">
+            <div className="overflow-y-auto max-h-[380px] px-3.5 pb-2">
               <div className="crm-list">
                 {alunosEmAtraso.map((a: any) => (
                   <button key={a.aluno_id} type="button" onClick={() => navigate(`/alunos/${a.aluno_id}`)} className="crm-row w-full text-left">
@@ -501,11 +467,11 @@ export default function Dashboard() {
         </section>
 
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0', marginBottom: 8 }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0', marginBottom: 8 }}>
             <h2 className="crm-card-title"><Wallet size={18} style={{ color: 'var(--crm-orange)' }} /> Parcelas em atraso ({faturasPendentes.length})</h2>
           </div>
           {faturasPendentes.length > 0 ? (
-            <div className="overflow-y-auto max-h-[380px] px-5 pb-2">
+            <div className="overflow-y-auto max-h-[380px] px-3.5 pb-2">
               <div className="crm-list">
                 {faturasPendentes.map((fat: any) => (
                   <button
@@ -534,14 +500,14 @@ export default function Dashboard() {
         </section>
 
         <section className="crm-card flex flex-col md:col-span-2 xl:col-span-1" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0', marginBottom: 4 }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0', marginBottom: 4 }}>
             <h2 className="crm-card-title"><Clock size={18} style={{ color: 'var(--crm-blue)' }} /> Sem mensalidade no mês que vem ({aulasSemMensalidade.length})</h2>
           </div>
-          <p className="px-5 text-xs mb-1" style={{ color: 'var(--crm-muted)' }}>
+          <p className="px-3.5 text-xs mb-1" style={{ color: 'var(--crm-muted)' }}>
             Têm aula este mês{aulasSemMensalidade[0]?.mes_atual ? ` (${aulasSemMensalidade[0].mes_atual})` : ''} e nenhuma mensalidade em {aulasSemMensalidade[0]?.proximo_mes || 'o mês que vem'}. Renove o plano ou gere as parcelas.
           </p>
           {aulasSemMensalidade.length > 0 ? (
-            <div className="overflow-y-auto max-h-[380px] px-5 pb-2">
+            <div className="overflow-y-auto max-h-[380px] px-3.5 pb-2">
               <div className="crm-list">
                 {aulasSemMensalidade.map((a: any) => (
                   <button key={a.aluno_id} type="button" onClick={() => navigate(`/alunos/${a.aluno_id}`)} className="crm-row w-full text-left">
@@ -566,12 +532,12 @@ export default function Dashboard() {
       </div>
 
       {/* FEED + APP DOS ALUNOS */}
-      <div className="grid gap-5 lg:grid-cols-2 items-start">
+      <div className="grid gap-3 lg:grid-cols-2 items-start">
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0', marginBottom: 8 }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0', marginBottom: 8 }}>
             <h2 className="crm-card-title"><Activity size={18} style={{ color: 'var(--crm-orange)' }} /> Feed do CRM</h2>
           </div>
-          <div className="overflow-y-auto max-h-[400px] px-5 pb-2">
+          <div className="overflow-y-auto max-h-[400px] px-3.5 pb-2">
             {loadingFeed ? (
               <p className="py-6 text-sm" style={{ color: 'var(--crm-muted)' }}>Carregando...</p>
             ) : feed.length === 0 ? (
@@ -597,14 +563,14 @@ export default function Dashboard() {
         </section>
 
         <section className="crm-card flex flex-col" style={{ padding: 0 }}>
-          <div className="crm-card-head" style={{ padding: '18px 20px 0', marginBottom: 8 }}>
+          <div className="crm-card-head" style={{ padding: '10px 14px 0', marginBottom: 8 }}>
             <h2 className="crm-card-title"><Smartphone size={18} style={{ color: 'var(--crm-orange)' }} /> App dos alunos</h2>
             <span className="text-sm font-semibold shrink-0" style={{ color: semApp > 0 ? 'var(--crm-red)' : 'var(--crm-green)' }}>
               {semApp > 0 ? `${semApp} sem o app` : 'todos com o app'}
             </span>
           </div>
           {alunosApp.length > 0 ? (
-            <div className="overflow-y-auto max-h-[400px] px-5 pb-2">
+            <div className="overflow-y-auto max-h-[400px] px-3.5 pb-2">
               <div className="grid xl:grid-cols-2 gap-x-6">
                 {alunosApp.map((aluno: any, idx: number) => (
                   <button
