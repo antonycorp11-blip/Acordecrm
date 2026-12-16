@@ -8,6 +8,13 @@ import { useTelaGrande } from '../components/crm/useTelaGrande';
 const DIAS = ['DOM', 'SEG', 'TER', 'QUA', 'QUI', 'SEX', 'SÁB'];
 const fmtData = (d: string) => d.split('-').reverse().join('/');
 const diaSemana = (d: string) => DIAS[new Date(d + 'T12:00:00').getDay()];
+const SEM_DATA = '2090-01-01'; // reposição sem data fica em 2099-12-31
+const hojeISO = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Cuiaba' });
+type SituacaoRepos = 'sem_data' | 'marcada' | 'presenca';
+/** Uma reposição só sai da fila quando recebe presença ou falta. */
+const situacaoRepos = (a: any): SituacaoRepos => !a.data || a.data >= SEM_DATA ? 'sem_data' : a.data < hojeISO() ? 'presenca' : 'marcada';
+const ehReposicaoAberta = (a: any) => ['reposicao', 'a_repor'].includes(a.status)
+  || (['pendente', 'confirmada', 'aguardando_confirmacao'].includes(a.status) && (a.tipo === 'reposicao' || !!a.data_original));
 const authHeaders = () => ({ 'Content-Type': 'application/json', 'Authorization': `Bearer ${localStorage.getItem('acorde_token')}` });
 
 // ============================================================
@@ -361,19 +368,27 @@ export function Reposicoes() {
   const telaGrande = useTelaGrande();
   const [buscaFila, setBuscaFila] = useState('');
   const [profFila, setProfFila] = useState('');
+  const [situacaoFila, setSituacaoFila] = useState<'' | SituacaoRepos>('');
 
   const fetchReposicoes = async () => {
     setLoading(true);
     setErroFila(null);
     try {
-      const token = localStorage.getItem('acorde_token');
-      const res = await fetch('/api/agenda?status=reposicao', { 
-        headers: { 'Authorization': `Bearer ${token}` }
-      });
-      const data = await res.json().catch(() => null);
-      if (!res.ok) throw new Error(data?.error || `Erro ao carregar a fila (HTTP ${res.status}).`);
-      if (!Array.isArray(data)) throw new Error('Resposta inválida ao carregar a fila.');
-      setReposicoes(data.filter((a: any) => a.status === 'reposicao' || a.status === 'a_repor'));
+      const buscar = async (status: string) => {
+        const res = await fetch(`/api/agenda?status=${status}`, { headers: authHeaders() });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || `Erro ao carregar a fila (HTTP ${res.status}).`);
+        if (!Array.isArray(data)) throw new Error('Resposta inválida ao carregar a fila.');
+        return data;
+      };
+      // Reposição já marcada e confirmada pelo aluno continua na fila até ter presença ou falta
+      const listas = await Promise.all(['reposicao', 'confirmada', 'aguardando_confirmacao'].map(buscar));
+      const porId = new Map<string, any>();
+      listas.flat().filter(ehReposicaoAberta).forEach(a => porId.set(String(a.id), { ...a, data: String(a.data || '').split('T')[0] }));
+      const ordem = { presenca: 0, sem_data: 1, marcada: 2 };
+      setReposicoes([...porId.values()].sort((a, b) =>
+        ordem[situacaoRepos(a)] - ordem[situacaoRepos(b)] || String(a.aluno_nome || '').localeCompare(String(b.aluno_nome || ''))
+        || String(a.data_original || '').localeCompare(String(b.data_original || ''))));
     } catch (e) {
       console.error(e);
       setErroFila(e instanceof Error ? e.message : 'Erro de conexão ao carregar a fila.');
@@ -395,13 +410,28 @@ export function Reposicoes() {
       .catch(() => {});
   }, []);
 
+  const marcarPresenca = async (aula: any, status: 'realizada' | 'falta_aluno') => {
+    const id = aula.originalId ?? String(aula.id).replace(/^[a-z]+-/, '');
+    try {
+      const res = await fetch(`/api/aulas/${id}/status`, { method: 'PATCH', headers: authHeaders(), body: JSON.stringify({ status, type: aula.type }) });
+      if (!res.ok) throw new Error((await res.json().catch(() => null))?.error);
+      setReposicoes(prev => prev.filter(a => a.id !== aula.id));
+      toast.success(status === 'realizada' ? 'Reposição feita. Saiu da fila.' : 'Falta registrada. Saiu da fila.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Não foi possível salvar.');
+    }
+  };
+  const marcadaPara = (a: any) => `${diaSemana(a.data)} ${fmtData(a.data).slice(0, 5)} às ${String(a.horario || '').slice(0, 5)}`;
+  const qtd = (s: SituacaoRepos) => reposicoes.filter(a => situacaoRepos(a) === s).length;
+
   const dataOriginal = (aula: any) => aula.data_original && aula.data_original !== '2099-12-31'
     ? fmtData(aula.data_original)
-    : (aula.data && aula.data !== '2099-12-31' ? fmtData(aula.data) : 'A agendar');
+    : 'Sem registro';
   const profsFila = Array.from(new Set(reposicoes.map(a => a.professor_nome).filter(Boolean))).sort() as string[];
   const filaFiltrada = reposicoes.filter(a =>
     (!buscaFila || String(a.aluno_nome || '').toLowerCase().includes(buscaFila.toLowerCase())) &&
-    (!profFila || a.professor_nome === profFila)
+    (!profFila || a.professor_nome === profFila) &&
+    (!situacaoFila || situacaoRepos(a) === situacaoFila)
   );
 
   // ---------- TABLET / PC (>= 768px): visual novo ----------
@@ -413,7 +443,7 @@ export function Reposicoes() {
           titulo={aba === 'revisao' ? 'Revisão de aulas' : 'Fila de reposições'}
           subtitulo={aba === 'revisao'
             ? 'Aulas passadas sem presença marcada: decida se foi realizada, reposição ou falta.'
-            : 'Alunos esperando um novo horário para repor aulas canceladas.'}
+            : 'A aula só sai daqui quando a reposição recebe presença ou falta.'}
           acoes={aba === 'fila' ? <Botao variante="ghost" onClick={fetchReposicoes}><RefreshCcw className="w-4 h-4" /> Atualizar</Botao> : undefined}
         />
 
@@ -445,6 +475,12 @@ export function Reposicoes() {
                 <option value="">Todos os professores</option>
                 {profsFila.map(p => <option key={p} value={p}>{p}</option>)}
               </select>
+              <select value={situacaoFila} onChange={e => setSituacaoFila(e.target.value as '' | SituacaoRepos)} className="crm-select" style={{ width: 'auto', minWidth: 200 }} aria-label="Situação">
+                <option value="">Todas as situações</option>
+                <option value="sem_data">Sem data ({qtd('sem_data')})</option>
+                <option value="marcada">Já marcadas ({qtd('marcada')})</option>
+                <option value="presenca">Falta marcar presença ({qtd('presenca')})</option>
+              </select>
               <span className="ml-auto text-sm font-bold" style={{ color: 'var(--crm-muted)' }}>{filaFiltrada.length} de {reposicoes.length} aula(s)</span>
             </div>
             {filaFiltrada.length === 0 ? (
@@ -458,7 +494,8 @@ export function Reposicoes() {
                       <th>Professor</th>
                       <th>Aula perdida</th>
                       <th>Motivo</th>
-                      <th style={{ textAlign: 'right' }}>Novo horário</th>
+                      <th>Reposição</th>
+                      <th style={{ textAlign: 'right' }}>Ação</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -469,15 +506,28 @@ export function Reposicoes() {
                             <Avatar nome={aula.aluno_nome || 'Aluno'} tamanho={40} />
                             <div className="min-w-0">
                               <strong className="block truncate">{aula.aluno_nome || 'Aluno'}</strong>
-                              <Pilula cor="blue" style={{ padding: '1px 8px', fontSize: '.72rem' }}>{aula.status === 'a_repor' ? 'A repor' : 'Reposição'}</Pilula>
+                              <span className="text-sm" style={{ color: 'var(--crm-muted)' }}>{aula.curso_nome || ''}</span>
                             </div>
                           </div>
                         </td>
                         <td>{aula.professor_nome || '?'}</td>
                         <td className="tabular-nums whitespace-nowrap">{dataOriginal(aula)}</td>
                         <td style={{ color: 'var(--crm-muted)', maxWidth: 320 }}>{aula.motivo_cancelamento ? `“${aula.motivo_cancelamento}”` : '—'}</td>
-                        <td style={{ textAlign: 'right' }}>
-                          <Botao pequeno onClick={() => navigate('/agenda', { state: { rescheduleAula: aula } })}><Calendar className="w-4 h-4" /> Agendar horário</Botao>
+                        <td className="whitespace-nowrap">
+                          {situacaoRepos(aula) === 'sem_data' ? <Pilula cor="orange">Sem data</Pilula>
+                            : <Pilula cor={situacaoRepos(aula) === 'marcada' ? 'blue' : 'red'}>{marcadaPara(aula)}</Pilula>}
+                        </td>
+                        <td>
+                          <div className="flex justify-end gap-2">
+                            {situacaoRepos(aula) === 'presenca' ? (
+                              <>
+                                <Botao pequeno onClick={() => marcarPresenca(aula, 'realizada')} style={{ background: 'var(--crm-green)' }}><Check className="w-4 h-4" /> Feita</Botao>
+                                <Botao pequeno variante="danger" onClick={() => marcarPresenca(aula, 'falta_aluno')}><X className="w-4 h-4" /> Faltou</Botao>
+                              </>
+                            ) : (
+                              <Botao pequeno variante={situacaoRepos(aula) === 'marcada' ? 'ghost' : 'principal'} onClick={() => navigate('/agenda', { state: { rescheduleAula: aula } })}><Calendar className="w-4 h-4" /> {situacaoRepos(aula) === 'marcada' ? 'Remarcar' : 'Marcar'}</Botao>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -565,7 +615,7 @@ export function Reposicoes() {
                 </div>
 
                 <div className="border-t-4 border-dashed border-[#ff6b00]/20 pt-4 mt-auto">
-                  <p className="text-xs font-black uppercase text-[#ff6b00] mb-2">Aguardando reagendamento</p>
+                  <p className="text-xs font-black uppercase text-[#ff6b00] mb-2">{situacaoRepos(aula) === 'sem_data' ? 'Aguardando reagendamento' : `Marcada: ${marcadaPara(aula)}${situacaoRepos(aula) === 'presenca' ? ' (falta a presença)' : ''}`}</p>
                   <button 
                     onClick={() => navigate('/agenda', { state: { rescheduleAula: aula } })}
                     className="w-full py-3 bg-[#ff6b00] text-white font-black uppercase border-4 border-black shadow-[4px_4px_0_#000] hover:-translate-y-1 hover:shadow-[6px_6px_0_#000] active:translate-y-1 active:shadow-none transition-all"

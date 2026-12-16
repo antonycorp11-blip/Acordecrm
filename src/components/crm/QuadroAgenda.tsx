@@ -11,6 +11,8 @@ export interface LinhaAgenda {
   chave: string;
   cabecalho: React.ReactNode;
   destaque?: boolean;
+  /** Dia de recesso: fica acinzentado. */
+  fechado?: boolean;
   aulas: any[];
   livre?: (hora: string) => boolean;
 }
@@ -33,13 +35,18 @@ const nomeNoQuadro = (a: any, largura: number): string => {
   return [`${primeiro} ${segundo}`, `${primeiro} ${segundo[0]}.`].find(t => larguraTexto(t) <= largura) || primeiro;
 };
 
-export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corProfessor, nomeProfessor, whatsEnviado, abertaId, onAbrir, onArrastar, onSoltar, onTocarHorario }: {
+export function QuadroAgenda({ horas, linhas, titulo, compacto, pc, movendo, mostraAgora, corProfessor, nomeProfessor, whatsEnviado, abertaId, onAbrir, onArrastar, onSoltar, onTocarHorario }: {
   horas: string[];
   linhas: LinhaAgenda[];
   titulo: string;
   /** Semana: blocos menores, com o professor no lugar do curso. */
   compacto?: boolean;
-  remarcando: boolean;
+  /** Computador: letras e linhas maiores, e o horário novo aparece ao passar o mouse. */
+  pc?: boolean;
+  /** Aula que está sendo remarcada. */
+  movendo?: any;
+  /** Destaca a coluna da hora atual. */
+  mostraAgora?: boolean;
   corProfessor: (aula: any) => string;
   nomeProfessor: (aula: any) => string;
   whatsEnviado: (aula: any) => boolean;
@@ -51,18 +58,21 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
   onSoltar: (e: React.DragEvent, linha: string, hora: string) => void;
   onTocarHorario: (linha: string, hora: string) => void;
 }) {
+  const remarcando = !!movendo;
+  const horaAgora = mostraAgora ? String(new Date().getHours()).padStart(2, '0') : '';
+  const colLinha = pc ? 112 : 88;
   // Espaço para o nome dentro do bloco: largura da coluna menos margens e bordas
   const caixa = useRef<HTMLDivElement>(null);
   const [largura, setLargura] = useState(70);
   useEffect(() => {
     const el = caixa.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const medir = () => setLargura(Math.floor((el.clientWidth - 88) / horas.length) - 16);
+    const medir = () => setLargura(Math.floor((el.clientWidth - colLinha) / horas.length) - (pc ? 20 : 16));
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [horas.length]);
+  }, [horas.length, colLinha, pc]);
 
   const naHora = (aulas: any[], h: string) => aulas
     .filter(a => horaDe(a).substring(0, 2) === h.substring(0, 2))
@@ -86,7 +96,8 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
         data-riscada={st.cor === 'red' || undefined}
         data-exp={exp || undefined}
         data-aberta={abertaId === a.id || undefined}
-        style={{ ...estiloBlocoAula(a), opacity: remarcando ? 0.55 : undefined }}
+        data-movendo={(remarcando && String(movendo.id) === String(a.id)) || undefined}
+        style={estiloBlocoAula(a)}
         draggable={!remarcando && st.cor !== 'red'}
         onDragStart={e => onArrastar(e, a)}
         onClick={e => { if (remarcando) return; e.stopPropagation(); onAbrir(a, e.currentTarget.getBoundingClientRect()); }}
@@ -106,21 +117,21 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
   };
 
   return (
-    <div ref={caixa} className="qa" data-compacto={compacto || undefined}>
+    <div ref={caixa} className="qa" data-compacto={compacto || undefined} data-pc={pc || undefined} data-remarcando={remarcando || undefined}>
       <table>
         <colgroup>
-          <col className="qa-col-linha" />
+          <col style={{ width: colLinha }} />
           {horas.map(h => <col key={h} />)}
         </colgroup>
         <thead>
           <tr>
             <th scope="col">{titulo}</th>
-            {horas.map(h => <th key={h} scope="col" aria-label={h}>{h.substring(0, 2)}h</th>)}
+            {horas.map(h => <th key={h} scope="col" aria-label={h} data-agora={h.startsWith(horaAgora) && !!horaAgora || undefined}>{h.substring(0, 2)}h</th>)}
           </tr>
         </thead>
         <tbody>
           {linhas.map(l => (
-            <tr key={l.chave} data-destaque={l.destaque || undefined}>
+            <tr key={l.chave} data-destaque={l.destaque || undefined} data-fechado={l.fechado || undefined}>
               <th scope="row">{l.cabecalho}</th>
               {horas.map(h => {
                 const aulas = naHora(l.aulas, h);
@@ -128,6 +139,7 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
                 return (
                   <td
                     key={h}
+                    data-agora={(!!horaAgora && h.startsWith(horaAgora)) || undefined}
                     data-livre={livre || undefined}
                     title={livre ? `${h} livre` : undefined}
                     data-remarcando={remarcando || undefined}
@@ -139,7 +151,7 @@ export function QuadroAgenda({ horas, linhas, titulo, compacto, remarcando, corP
                     {(aulas.length > 0 || remarcando) && (
                       <div className="qa-celula">
                         {aulas.map(renderAula)}
-                        {remarcando && aulas.length === 0 && <button type="button" className="qa-por" aria-label={`Pôr às ${h}`}>Pôr</button>}
+                        {remarcando && aulas.length === 0 && <button type="button" className="qa-por" aria-label={`Pôr às ${h}`}>{pc ? nomeNoQuadro(movendo, largura) : 'Pôr'}</button>}
                       </div>
                     )}
                   </td>
