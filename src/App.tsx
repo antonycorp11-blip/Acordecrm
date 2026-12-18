@@ -45,6 +45,7 @@ import Remarketing from './pages/Remarketing';
 import { ehDominioDoSite } from './pages/siteConfig';
 
 const SiteEscola = React.lazy(() => import('./pages/SiteEscola'));
+const VisorPublico = React.lazy(() => import('./pages/VisorPublico'));
 
 import { Toaster } from 'sonner';
 
@@ -113,6 +114,7 @@ export default function App() {
           <Route path="/privacidade" element={<Privacidade tipo="privacidade" />} />
           <Route path="/termos" element={<Privacidade tipo="termos" />} />
           <Route path="/cadastro" element={<CadastroLead />} />
+          <Route path="/visor" element={<React.Suspense fallback={<div className="min-h-screen bg-[#fff8f6]" />}><VisorPublico /></React.Suspense>} />
           <Route path="/site" element={<React.Suspense fallback={<div className="min-h-screen bg-[#fff8ef]" />}><SiteEscola /></React.Suspense>} />
           <Route path="/" element={<PaginaInicial />} />
           <Route path="/entrar-teste/:chave" element={<EntrarTeste />} />

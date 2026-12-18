@@ -566,7 +566,8 @@ const authenticateToken = (req: any, res: any, next: any) => {
         (req.method === 'GET' && /^\/api\/contratos\/[0-9a-f-]{36}$/i.test(req.path)) ||
         (req.method === 'POST' && /^\/api\/contratos\/[0-9a-f-]{36}\/assinar$/i.test(req.path))
     );
-    if (publicRoutes.includes(req.path) || isPublicContrato) return next();
+    const isPublicVisor = req.method === 'GET' && /^\/api\/publico\/visor\/[0-9a-f-]{36}$/i.test(req.path);
+    if (publicRoutes.includes(req.path) || isPublicContrato || isPublicVisor) return next();
     
     // A gamificação/upload pode precisar de token também
     // O import-pdf é protected
@@ -3850,6 +3851,187 @@ async function startServer() {
         } catch (error: any) {
             console.error('[GET /api/leads] Erro inesperado:', error);
             res.status(500).json({ error: error.message || 'Erro ao buscar leads' });
+        }
+    });
+
+    // =====================================================================
+    // VISOR DE AFINAÇÃO: exercícios montados pelos professores e resultados
+    // dos treinos dos alunos. Tabelas: visor_exercicios e visor_resultados.
+    // =====================================================================
+    const limparNotasVisor = (notas: any) => {
+        if (!Array.isArray(notas)) return null;
+        const limpas = notas.slice(0, 120).map((n: any) => ({
+            m: Math.round(Number(n?.m)),
+            d: Math.round(Number(n?.d) * 2) / 2,
+        })).filter((n) => Number.isFinite(n.m) && n.m >= 24 && n.m <= 96 && Number.isFinite(n.d) && n.d >= 0.5 && n.d <= 16);
+        return limpas.length ? limpas : null;
+    };
+    const dadosExercicioVisor = (body: any) => {
+        const notas = limparNotasVisor(body?.notas);
+        const nome = String(body?.nome || '').trim().slice(0, 80);
+        if (!notas || !nome) return null;
+        const bpm = Math.min(160, Math.max(40, Math.round(Number(body?.bpm) || 70)));
+        const tolerancia = Math.min(60, Math.max(10, Math.round(Number(body?.tolerancia) || 25)));
+        return { nome, notas, bpm, tolerancia };
+    };
+    const professorIdDoUsuario = async (req: any): Promise<number | null> => {
+        const email = String(req.user?.email || '').toLowerCase().trim();
+        if (!email) return null;
+        const { data } = await supabase.from('professores').select('id').ilike('email', escapeLike(email)).limit(1).maybeSingle();
+        return data?.id ?? null;
+    };
+    const exercicioVisorParaApp = (e: any) => ({
+        id: e.id, nome: e.nome, notas: e.notas, bpm: e.bpm, tolerancia: e.tolerancia,
+        link_token: e.link_token, professor_id: e.professor_id,
+        professor_nome: (Array.isArray(e.professores) ? e.professores[0] : e.professores)?.nome ?? null,
+    });
+
+    app.get('/api/visor/exercicios', async (_req, res) => {
+        try {
+            const { data, error } = await supabase
+                .from('visor_exercicios')
+                .select('id, nome, notas, bpm, tolerancia, link_token, professor_id, professores(nome)')
+                .eq('ativo', true)
+                .order('atualizado_em', { ascending: false })
+                .limit(200);
+            if (error) throw error;
+            res.json((data || []).map(exercicioVisorParaApp));
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    app.post('/api/visor/exercicios', requireStaff, async (req, res) => {
+        try {
+            const dados = dadosExercicioVisor(req.body);
+            if (!dados) return res.status(400).json({ error: 'Dê um nome e pelo menos uma nota ao exercício.' });
+            const professor_id = await professorIdDoUsuario(req);
+            const { data, error } = await supabase
+                .from('visor_exercicios')
+                .insert({ ...dados, professor_id })
+                .select('id, nome, notas, bpm, tolerancia, link_token, professor_id, professores(nome)')
+                .single();
+            if (error) throw error;
+            res.json(exercicioVisorParaApp(data));
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    app.put('/api/visor/exercicios/:id', requireStaff, async (req, res) => {
+        try {
+            const id = Number(req.params.id);
+            const dados = dadosExercicioVisor(req.body);
+            if (!id || !dados) return res.status(400).json({ error: 'Dê um nome e pelo menos uma nota ao exercício.' });
+            const { data, error } = await supabase
+                .from('visor_exercicios')
+                .update({ ...dados, atualizado_em: new Date().toISOString() })
+                .eq('id', id)
+                .select('id, nome, notas, bpm, tolerancia, link_token, professor_id, professores(nome)')
+                .single();
+            if (error) throw error;
+            res.json(exercicioVisorParaApp(data));
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    // "Apagar" só tira da lista (os resultados antigos continuam com o nome do exercício)
+    app.delete('/api/visor/exercicios/:id', requireStaff, async (req, res) => {
+        try {
+            const id = Number(req.params.id);
+            if (!id) return res.status(400).json({ error: 'Exercício inválido.' });
+            const { error } = await supabase.from('visor_exercicios').update({ ativo: false, atualizado_em: new Date().toISOString() }).eq('id', id);
+            if (error) throw error;
+            res.json({ ok: true });
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    // Link público de um exercício (sem login)
+    app.get('/api/publico/visor/:token', async (req, res) => {
+        try {
+            const token = String(req.params.token || '');
+            if (!/^[0-9a-f-]{36}$/i.test(token)) return res.status(404).json({ error: 'Exercício não encontrado.' });
+            const { data } = await supabase
+                .from('visor_exercicios')
+                .select('id, nome, notas, bpm, tolerancia, link_token, professor_id, professores(nome)')
+                .eq('link_token', token)
+                .eq('ativo', true)
+                .maybeSingle();
+            if (!data) return res.status(404).json({ error: 'Exercício não encontrado.' });
+            const ex = exercicioVisorParaApp(data);
+            res.json({ ...ex, id: undefined, professor_id: undefined });
+        } catch {
+            res.status(404).json({ error: 'Exercício não encontrado.' });
+        }
+    });
+
+    app.post('/api/visor/resultados', async (req, res) => {
+        try {
+            const alunoId = await getAlunoIdDoUsuario(req);
+            if (!alunoId) return res.status(404).json({ error: 'Estudante não encontrado.' });
+            const nota = Math.min(100, Math.max(0, Math.round(Number(req.body?.nota))));
+            if (!Number.isFinite(nota)) return res.status(400).json({ error: 'Resultado inválido.' });
+            const exercicioId = Number(req.body?.exercicio_id) || null;
+            const detalhes = Array.isArray(req.body?.detalhes)
+                ? req.body.detalhes.slice(0, 120).map((d: any) => ({
+                    m: Math.round(Number(d?.m)) || 0,
+                    acerto: Math.min(100, Math.max(0, Math.round(Number(d?.acerto)) || 0)),
+                    tendencia: ['certo', 'alto', 'baixo', 'sem_voz'].includes(d?.tendencia) ? d.tendencia : 'sem_voz',
+                }))
+                : [];
+            const { data, error } = await supabase
+                .from('visor_resultados')
+                .insert({
+                    aluno_id: alunoId,
+                    exercicio_id: exercicioId,
+                    exercicio_nome: String(req.body?.exercicio_nome || 'Exercício').slice(0, 80),
+                    nota,
+                    detalhes,
+                })
+                .select('id, aluno_id, exercicio_id, exercicio_nome, nota, criado_em')
+                .single();
+            if (error) throw error;
+            res.json(data);
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    app.get('/api/visor/resultados/me', async (req, res) => {
+        try {
+            const alunoId = await getAlunoIdDoUsuario(req);
+            if (!alunoId) return res.json([]);
+            const { data, error } = await supabase
+                .from('visor_resultados')
+                .select('id, aluno_id, exercicio_id, exercicio_nome, nota, criado_em')
+                .eq('aluno_id', alunoId)
+                .order('criado_em', { ascending: false })
+                .limit(200);
+            if (error) throw error;
+            res.json(data || []);
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
+        }
+    });
+
+    app.get('/api/visor/resultados', requireStaff, async (_req, res) => {
+        try {
+            const { data, error } = await supabase
+                .from('visor_resultados')
+                .select('id, aluno_id, exercicio_id, exercicio_nome, nota, criado_em, alunos(nome)')
+                .order('criado_em', { ascending: false })
+                .limit(100);
+            if (error) throw error;
+            res.json((data || []).map((r: any) => ({
+                ...r,
+                alunos: undefined,
+                aluno_nome: (Array.isArray(r.alunos) ? r.alunos[0] : r.alunos)?.nome ?? null,
+            })));
+        } catch (error: any) {
+            res.status(500).json({ error: error.message });
         }
     });
 

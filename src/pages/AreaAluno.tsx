@@ -41,6 +41,7 @@ import { getMediaStreamUrl } from '../utils/mediaUtils';
 import { getStoredCache, setStoredCache, APP_RESUMED_EVENT, apiFetch } from '../services/apiClient';
 import { useAppTheme } from '../utils/useAppTheme';
 import '../styles/area-app.css';
+const VisorAfinacaoApp = React.lazy(() => import('../components/visorAfinacao/VisorAfinacaoApp'));
 declare global {
   interface Window {
     YT: any;
@@ -160,6 +161,7 @@ export default function AreaAluno() {
     setShowTools(true);
   };
   const [selectedFicha, setSelectedFicha] = useState<any | null>(null);
+  const [visorAberto, setVisorAberto] = useState(false);
 
   // Estados EAD Trilha Candy Crush
   const [trilhaModulos, setTrilhaModulos] = useState<any[]>(() => getStoredCache('aluno_trilha_modulos', []));
@@ -2163,6 +2165,8 @@ export default function AreaAluno() {
                 </div>
                 <div className="feature-art" aria-hidden="true">🎸</div>
               </div>
+              <button className="compact-row w-full text-left" onClick={() => setVisorAberto(true)}><span className="icon-box">🎤</span><span className="flex-1"><strong>Visor de afinação</strong><small>Cante e veja na hora se está afinado</small></span><b>→</b></button>
+              {visorAberto && <React.Suspense fallback={null}><VisorAfinacaoApp modo="aluno" onFechar={() => setVisorAberto(false)} /></React.Suspense>}
               <div className="section-row"><h4>Meu treino</h4></div>
 
               {/* Header Retro */}

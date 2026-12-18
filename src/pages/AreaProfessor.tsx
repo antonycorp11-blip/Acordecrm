@@ -297,6 +297,7 @@ const getAulaLocalDateStr = (aula: any) => {
 import { getStoredCache, setStoredCache, APP_RESUMED_EVENT, apiFetch } from '../services/apiClient';
 import { useAppTheme } from '../utils/useAppTheme';
 import '../styles/area-app.css';
+const VisorAfinacaoApp = React.lazy(() => import('../components/visorAfinacao/VisorAfinacaoApp'));
 import AccordLand from '../components/acordeland/AccordLand';
 import JogoDaVila, { type RecompensaVila } from '../components/jogos/JogoDaVila';
 import ArenaVila from '../components/jogos/ArenaVila';
@@ -345,6 +346,7 @@ export default function AreaProfessor() {
 
   // Estados de navegação e Modo Apresentação do Professor
   const [showAccordLand, setShowAccordLand] = useState(false);
+  const [visorAberto, setVisorAberto] = useState(false);
   const [activeProfessorTab, setActiveProfessorTab] = useState<'home' | 'jogos' | 'agenda' | 'perfil' | 'playground' | 'ranking' | 'alunos'>('home');
   const [studentSection, setStudentSection] = useState<'fichas' | 'treinos'>('fichas');
   const { theme, choice, setTheme } = useAppTheme();
@@ -4414,6 +4416,9 @@ export default function AreaProfessor() {
                       Olá, {String(professorData?.nome || 'professor').split(' ')[0]}.
                     </h1>
                   </div>
+
+                  <button type="button" className="compact-row w-full text-left" onClick={() => setVisorAberto(true)}><span className="icon-box">🎤</span><span className="flex-1"><strong>Visor de afinação</strong><small>Monte exercícios de canto e veja os treinos dos alunos</small></span><b>→</b></button>
+                  {visorAberto && <React.Suspense fallback={null}><VisorAfinacaoApp modo="professor" onFechar={() => setVisorAberto(false)} /></React.Suspense>}
 
                   {/* 1. Pendências em 3 blocos com número */}
                   <div>
